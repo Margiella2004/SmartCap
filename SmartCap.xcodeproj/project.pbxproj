@@ -1,0 +1,656 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 77;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		03963D770AAAFCD721E879F0 /* SpaceSceneBuilder.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9F300DFB97DD974D4F82E4C2 /* SpaceSceneBuilder.swift */; };
+		064AC72560A13A1ECE94BB01 /* CameraFeed.swift in Sources */ = {isa = PBXBuildFile; fileRef = B1101DFAD19171B6F5C66A21 /* CameraFeed.swift */; };
+		131F32B7C2C83615DC96F754 /* CapService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0BE77928EDD8F674356DBAEB /* CapService.swift */; };
+		14F0DFBA17527544F4DAFC5C /* ScanMiniSpaceView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2C1E7C54AA2A8D0381DD9676 /* ScanMiniSpaceView.swift */; };
+		15B648589C21007F8EB42122 /* BottleNotificationService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 61DFC7F042279C7CCB884D10 /* BottleNotificationService.swift */; };
+		1770E93432706E2A0791803D /* Domain.swift in Sources */ = {isa = PBXBuildFile; fileRef = C97812EB05B85C737B9CB13B /* Domain.swift */; };
+		1C08B418A9451DFC9E457FAE /* SmartCapApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 023152A34673348AEA285427 /* SmartCapApp.swift */; };
+		225E4EF0A4A9D2C5F5E167B6 /* OnboardingModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = F02FB4B8B8255AEAC44626A5 /* OnboardingModel.swift */; };
+		29035A8B111269F65C2F4814 /* Route.swift in Sources */ = {isa = PBXBuildFile; fileRef = A7B396A7F6ED2A781538DE5F /* Route.swift */; };
+		29A6AFF4F601B58D7950257C /* SnapTracker.swift in Sources */ = {isa = PBXBuildFile; fileRef = 55DE31EA562680DB7F4A5A26 /* SnapTracker.swift */; };
+		303865FF4A7F2D458448B219 /* ScanSetupScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = D4B6C22DC82A2D68F2786DBA /* ScanSetupScreens.swift */; };
+		350231DD059C8D6395B86298 /* SpaceModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2E3AEB22F59DF2159790CCE /* SpaceModel.swift */; };
+		39C50358444067DC8EBD9D5B /* PremadeApartment.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3A2B6E2A17B6BAB2E1C369A5 /* PremadeApartment.swift */; };
+		3BD60D487FA2E2F67490F9A4 /* SpaceSceneController.swift in Sources */ = {isa = PBXBuildFile; fileRef = 953753084A03401FF85E444A /* SpaceSceneController.swift */; };
+		4B2E9952D405854B7B2FE204 /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 852DE13F0D78E26F96ACFD18 /* RootView.swift */; };
+		50F0B8CD670EA76466B72DBD /* PrototypeScenario.swift in Sources */ = {isa = PBXBuildFile; fileRef = BBC5C2A22562D8C56C7AF59E /* PrototypeScenario.swift */; };
+		5B11E593547E37C0A59D06CC /* ScanScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 94F16B20BF8CE8E27D0C63B7 /* ScanScreen.swift */; };
+		61DFCD005E7128A2E3A61491 /* Components.swift in Sources */ = {isa = PBXBuildFile; fileRef = DA287BC222B1BBF6878A95BD /* Components.swift */; };
+		6A4DD24A2A84F196182D6A08 /* PairingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C2C92392B28BBEB404878A9F /* PairingScreen.swift */; };
+		6BF99C4B724B36F1BA9BADC1 /* FloorPlanView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 5C6837D3FAC0FAC55AFBD3FF /* FloorPlanView.swift */; };
+		6C05275E537F49959A2EC1A0 /* PlaceholderScreens.swift in Sources */ = {isa = PBXBuildFile; fileRef = 2F4DAF24AED5CC058D872C66 /* PlaceholderScreens.swift */; };
+		6D5F96313B72075435EA66AC /* RoutineScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = A6ADBC73B51D0DFD5AB410F9 /* RoutineScreen.swift */; };
+		705561B9112A728F1B1E43E7 /* DebugGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278328629E24937C35259AE1 /* DebugGesture.swift */; };
+		739AB94C3C87AB2D9CDD2C12 /* Screen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C6B10B260BF09109BCFC4AF /* Screen.swift */; };
+		7BE14A5A9DDA9B736E2E443B /* ScanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8019AE9FDE82DD3983736E64 /* ScanService.swift */; };
+		86705FF215A8379F9D2469EF /* RoutineLocationScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */; };
+		8BEBB4244E78A9B7B833FF9D /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FFE9D001BB4184A2FFF63F /* FlowTests.swift */; };
+		8CED5BF5BA794F00E65E5BCC /* OrthoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EE1B16E3FFCC2B40AD78AE /* OrthoCamera.swift */; };
+		8F98759214C3E4A0402740DE /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3913BDCAE985C4BB143B52 /* CheckInScreen.swift */; };
+		98ACEEAAD4554A8E1D0BEA92 /* PrototypeControls.swift in Sources */ = {isa = PBXBuildFile; fileRef = 59E4CA86F88E44729DEC0423 /* PrototypeControls.swift */; };
+		99846DBE553428B662E0434B /* WelcomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = C0BF44444AF49250D8FB9F47 /* WelcomeScreen.swift */; };
+		9B6439EA42B11A3403FF3E34 /* ScanArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = F0FFD8ACAA755629253DB0D1 /* ScanArt.swift */; };
+		AC2400D993989EA014BD6317 /* SpaceScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 607CE80208125DA9F050E7C5 /* SpaceScreen.swift */; };
+		ACD4891C0AFBE0EFD95CE44D /* SpaceStore.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6A5237EE9A37F92F91AAE91D /* SpaceStore.swift */; };
+		B8A650B7B2ABB8017458310D /* Buttons.swift in Sources */ = {isa = PBXBuildFile; fileRef = F29BD4D816FE7D21566CA9E5 /* Buttons.swift */; };
+		BB61D9100358CDFA0AB51D06 /* Theme.swift in Sources */ = {isa = PBXBuildFile; fileRef = A960594E7DEC9932398CD60F /* Theme.swift */; };
+		BCCB73F8045974AC6F58AF68 /* Inputs.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9EE6B699360FAFD0478B8B32 /* Inputs.swift */; };
+		C13ADA47E8A39D42BB6BC2F0 /* TimingScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 82A4C4D28BC80C188DA80CC7 /* TimingScreen.swift */; };
+		C34A4D18397DDED7461E9D4E /* BottleSession.swift in Sources */ = {isa = PBXBuildFile; fileRef = 9BF98FA94CF8761632EDCF06 /* BottleSession.swift */; };
+		CC95675846695E00A6EDE95A /* ScanSensorMonitor.swift in Sources */ = {isa = PBXBuildFile; fileRef = 3182E13E50CA7FBB5BA0B8D5 /* ScanSensorMonitor.swift */; };
+		CE21EBF271BD645870B62B49 /* SpaceSceneView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 968AC7BC39E62C0EDF24BC74 /* SpaceSceneView.swift */; };
+		D712DED7C340CCA8D1BF1994 /* DebugMenu.swift in Sources */ = {isa = PBXBuildFile; fileRef = 0D7DC5C69DF12CECA7C119FD /* DebugMenu.swift */; };
+		D770F65925AC1C6E5B847B83 /* CapArt.swift in Sources */ = {isa = PBXBuildFile; fileRef = 178C22F89BA3C53547F678F1 /* CapArt.swift */; };
+		DE772AD184571AE55A2EF5FC /* Spring.swift in Sources */ = {isa = PBXBuildFile; fileRef = 401F92397F861C4E1095AF80 /* Spring.swift */; };
+		F1449798C0A38C32D7445BE4 /* EventLog.swift in Sources */ = {isa = PBXBuildFile; fileRef = CA80EEC6A0DD6D8B79B7ADCE /* EventLog.swift */; };
+		F1B865DA3153CF036DF7CD8B /* BottleRig.swift in Sources */ = {isa = PBXBuildFile; fileRef = A78AE39790CB3FC4E23328D7 /* BottleRig.swift */; };
+		F29F87616A1F7DCC7B1F72CF /* MedicationScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CC037EDB9D7C3B7DE5EFD063 /* MedicationScreen.swift */; };
+		F9DF0E3DCFD1A8E188E9E5E9 /* Haptics.swift in Sources */ = {isa = PBXBuildFile; fileRef = 441ABB3EECD603F2FBF7600C /* Haptics.swift */; };
+		FC6FC07E756EC1DBCF6C74D0 /* Recommendation.swift in Sources */ = {isa = PBXBuildFile; fileRef = 847018F0ADA43C4EF4A104E3 /* Recommendation.swift */; };
+		FDE015223B02CF53F7FFF2DC /* HomeScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = EC08CC3449790397E5BEDEF6 /* HomeScreen.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXContainerItemProxy section */
+		CCCFBC444BD67487D5A28384 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 8A6F5EB70FAD9CC92B4E89DB /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = 4E421BE10925932A1EA3FE0C;
+			remoteInfo = SmartCap;
+		};
+/* End PBXContainerItemProxy section */
+
+/* Begin PBXFileReference section */
+		023152A34673348AEA285427 /* SmartCapApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SmartCapApp.swift; sourceTree = "<group>"; };
+		0BE77928EDD8F674356DBAEB /* CapService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapService.swift; sourceTree = "<group>"; };
+		0D7DC5C69DF12CECA7C119FD /* DebugMenu.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugMenu.swift; sourceTree = "<group>"; };
+		178C22F89BA3C53547F678F1 /* CapArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CapArt.swift; sourceTree = "<group>"; };
+		278328629E24937C35259AE1 /* DebugGesture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = DebugGesture.swift; sourceTree = "<group>"; };
+		27EE1B16E3FFCC2B40AD78AE /* OrthoCamera.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OrthoCamera.swift; sourceTree = "<group>"; };
+		2C1E7C54AA2A8D0381DD9676 /* ScanMiniSpaceView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanMiniSpaceView.swift; sourceTree = "<group>"; };
+		2EAD6F74CD1EDE65A2284BAE /* SmartCapTests.xctest */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.cfbundle; path = SmartCapTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		2F4DAF24AED5CC058D872C66 /* PlaceholderScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceholderScreens.swift; sourceTree = "<group>"; };
+		3182E13E50CA7FBB5BA0B8D5 /* ScanSensorMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanSensorMonitor.swift; sourceTree = "<group>"; };
+		3A2B6E2A17B6BAB2E1C369A5 /* PremadeApartment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremadeApartment.swift; sourceTree = "<group>"; };
+		3EFF655E8DA41DC5B503FD91 /* SmartCap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartCap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		401F92397F861C4E1095AF80 /* Spring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spring.swift; sourceTree = "<group>"; };
+		441ABB3EECD603F2FBF7600C /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
+		55DE31EA562680DB7F4A5A26 /* SnapTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapTracker.swift; sourceTree = "<group>"; };
+		59E4CA86F88E44729DEC0423 /* PrototypeControls.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrototypeControls.swift; sourceTree = "<group>"; };
+		5C6837D3FAC0FAC55AFBD3FF /* FloorPlanView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FloorPlanView.swift; sourceTree = "<group>"; };
+		607CE80208125DA9F050E7C5 /* SpaceScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceScreen.swift; sourceTree = "<group>"; };
+		61DFC7F042279C7CCB884D10 /* BottleNotificationService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottleNotificationService.swift; sourceTree = "<group>"; };
+		6A5237EE9A37F92F91AAE91D /* SpaceStore.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceStore.swift; sourceTree = "<group>"; };
+		6C6B10B260BF09109BCFC4AF /* Screen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Screen.swift; sourceTree = "<group>"; };
+		8019AE9FDE82DD3983736E64 /* ScanService.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanService.swift; sourceTree = "<group>"; };
+		82A4C4D28BC80C188DA80CC7 /* TimingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = TimingScreen.swift; sourceTree = "<group>"; };
+		83FFE9D001BB4184A2FFF63F /* FlowTests.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = FlowTests.swift; sourceTree = "<group>"; };
+		847018F0ADA43C4EF4A104E3 /* Recommendation.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Recommendation.swift; sourceTree = "<group>"; };
+		852DE13F0D78E26F96ACFD18 /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		94F16B20BF8CE8E27D0C63B7 /* ScanScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanScreen.swift; sourceTree = "<group>"; };
+		953753084A03401FF85E444A /* SpaceSceneController.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceSceneController.swift; sourceTree = "<group>"; };
+		968AC7BC39E62C0EDF24BC74 /* SpaceSceneView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceSceneView.swift; sourceTree = "<group>"; };
+		9BF98FA94CF8761632EDCF06 /* BottleSession.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottleSession.swift; sourceTree = "<group>"; };
+		9EE6B699360FAFD0478B8B32 /* Inputs.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Inputs.swift; sourceTree = "<group>"; };
+		9F300DFB97DD974D4F82E4C2 /* SpaceSceneBuilder.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceSceneBuilder.swift; sourceTree = "<group>"; };
+		A6ADBC73B51D0DFD5AB410F9 /* RoutineScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineScreen.swift; sourceTree = "<group>"; };
+		A78AE39790CB3FC4E23328D7 /* BottleRig.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = BottleRig.swift; sourceTree = "<group>"; };
+		A7B396A7F6ED2A781538DE5F /* Route.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Route.swift; sourceTree = "<group>"; };
+		A960594E7DEC9932398CD60F /* Theme.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Theme.swift; sourceTree = "<group>"; };
+		B1101DFAD19171B6F5C66A21 /* CameraFeed.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CameraFeed.swift; sourceTree = "<group>"; };
+		BBC5C2A22562D8C56C7AF59E /* PrototypeScenario.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PrototypeScenario.swift; sourceTree = "<group>"; };
+		C0BF44444AF49250D8FB9F47 /* WelcomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = WelcomeScreen.swift; sourceTree = "<group>"; };
+		C2C92392B28BBEB404878A9F /* PairingScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PairingScreen.swift; sourceTree = "<group>"; };
+		C2E3AEB22F59DF2159790CCE /* SpaceModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpaceModel.swift; sourceTree = "<group>"; };
+		C97812EB05B85C737B9CB13B /* Domain.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Domain.swift; sourceTree = "<group>"; };
+		CA80EEC6A0DD6D8B79B7ADCE /* EventLog.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = EventLog.swift; sourceTree = "<group>"; };
+		CC037EDB9D7C3B7DE5EFD063 /* MedicationScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MedicationScreen.swift; sourceTree = "<group>"; };
+		CF3913BDCAE985C4BB143B52 /* CheckInScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckInScreen.swift; sourceTree = "<group>"; };
+		D4B6C22DC82A2D68F2786DBA /* ScanSetupScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanSetupScreens.swift; sourceTree = "<group>"; };
+		DA287BC222B1BBF6878A95BD /* Components.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Components.swift; sourceTree = "<group>"; };
+		EA4213DCB4DA4E2E79D97134 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist; path = Info.plist; sourceTree = "<group>"; };
+		EC08CC3449790397E5BEDEF6 /* HomeScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HomeScreen.swift; sourceTree = "<group>"; };
+		F02FB4B8B8255AEAC44626A5 /* OnboardingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingModel.swift; sourceTree = "<group>"; };
+		F0FFD8ACAA755629253DB0D1 /* ScanArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanArt.swift; sourceTree = "<group>"; };
+		F29BD4D816FE7D21566CA9E5 /* Buttons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buttons.swift; sourceTree = "<group>"; };
+		FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineLocationScreen.swift; sourceTree = "<group>"; };
+/* End PBXFileReference section */
+
+/* Begin PBXGroup section */
+		0A01F529C2CB5244836B91E9 /* SmartCap */ = {
+			isa = PBXGroup;
+			children = (
+				EA4213DCB4DA4E2E79D97134 /* Info.plist */,
+				A1060CC850BB184B4F474A2B /* App */,
+				8318ACB2CDCDFD4B394A5FBE /* Art */,
+				D5FF35CECE5D03FD8BF08B06 /* Debug */,
+				ACB73CA508F554B8F1E569C0 /* Model */,
+				CB6BCC9A79E8CE5D1C470FCD /* Screens */,
+				677CF71EB258EEB316C3D9EF /* Services */,
+				E7B648FE6A0F7895284F2727 /* Space */,
+				67666500065F2E58AB3C1556 /* Style */,
+			);
+			path = SmartCap;
+			sourceTree = "<group>";
+		};
+		222520EAA86B1446BBCAE842 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				3EFF655E8DA41DC5B503FD91 /* SmartCap.app */,
+				2EAD6F74CD1EDE65A2284BAE /* SmartCapTests.xctest */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+		4E189FAEB20D1747D83B4641 = {
+			isa = PBXGroup;
+			children = (
+				0A01F529C2CB5244836B91E9 /* SmartCap */,
+				D0D0E4492F8F6C2B9C922515 /* SmartCapTests */,
+				222520EAA86B1446BBCAE842 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		67666500065F2E58AB3C1556 /* Style */ = {
+			isa = PBXGroup;
+			children = (
+				F29BD4D816FE7D21566CA9E5 /* Buttons.swift */,
+				DA287BC222B1BBF6878A95BD /* Components.swift */,
+				9EE6B699360FAFD0478B8B32 /* Inputs.swift */,
+				6C6B10B260BF09109BCFC4AF /* Screen.swift */,
+				A960594E7DEC9932398CD60F /* Theme.swift */,
+			);
+			path = Style;
+			sourceTree = "<group>";
+		};
+		677CF71EB258EEB316C3D9EF /* Services */ = {
+			isa = PBXGroup;
+			children = (
+				61DFC7F042279C7CCB884D10 /* BottleNotificationService.swift */,
+				B1101DFAD19171B6F5C66A21 /* CameraFeed.swift */,
+				0BE77928EDD8F674356DBAEB /* CapService.swift */,
+				CA80EEC6A0DD6D8B79B7ADCE /* EventLog.swift */,
+				441ABB3EECD603F2FBF7600C /* Haptics.swift */,
+				3182E13E50CA7FBB5BA0B8D5 /* ScanSensorMonitor.swift */,
+				8019AE9FDE82DD3983736E64 /* ScanService.swift */,
+				6A5237EE9A37F92F91AAE91D /* SpaceStore.swift */,
+			);
+			path = Services;
+			sourceTree = "<group>";
+		};
+		8318ACB2CDCDFD4B394A5FBE /* Art */ = {
+			isa = PBXGroup;
+			children = (
+				178C22F89BA3C53547F678F1 /* CapArt.swift */,
+				5C6837D3FAC0FAC55AFBD3FF /* FloorPlanView.swift */,
+				F0FFD8ACAA755629253DB0D1 /* ScanArt.swift */,
+			);
+			path = Art;
+			sourceTree = "<group>";
+		};
+		A1060CC850BB184B4F474A2B /* App */ = {
+			isa = PBXGroup;
+			children = (
+				852DE13F0D78E26F96ACFD18 /* RootView.swift */,
+				023152A34673348AEA285427 /* SmartCapApp.swift */,
+			);
+			path = App;
+			sourceTree = "<group>";
+		};
+		ACB73CA508F554B8F1E569C0 /* Model */ = {
+			isa = PBXGroup;
+			children = (
+				C97812EB05B85C737B9CB13B /* Domain.swift */,
+				F02FB4B8B8255AEAC44626A5 /* OnboardingModel.swift */,
+				3A2B6E2A17B6BAB2E1C369A5 /* PremadeApartment.swift */,
+				847018F0ADA43C4EF4A104E3 /* Recommendation.swift */,
+				A7B396A7F6ED2A781538DE5F /* Route.swift */,
+				C2E3AEB22F59DF2159790CCE /* SpaceModel.swift */,
+			);
+			path = Model;
+			sourceTree = "<group>";
+		};
+		CB6BCC9A79E8CE5D1C470FCD /* Screens */ = {
+			isa = PBXGroup;
+			children = (
+				CF3913BDCAE985C4BB143B52 /* CheckInScreen.swift */,
+				EC08CC3449790397E5BEDEF6 /* HomeScreen.swift */,
+				CC037EDB9D7C3B7DE5EFD063 /* MedicationScreen.swift */,
+				C2C92392B28BBEB404878A9F /* PairingScreen.swift */,
+				2F4DAF24AED5CC058D872C66 /* PlaceholderScreens.swift */,
+				FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */,
+				A6ADBC73B51D0DFD5AB410F9 /* RoutineScreen.swift */,
+				94F16B20BF8CE8E27D0C63B7 /* ScanScreen.swift */,
+				D4B6C22DC82A2D68F2786DBA /* ScanSetupScreens.swift */,
+				607CE80208125DA9F050E7C5 /* SpaceScreen.swift */,
+				82A4C4D28BC80C188DA80CC7 /* TimingScreen.swift */,
+				C0BF44444AF49250D8FB9F47 /* WelcomeScreen.swift */,
+			);
+			path = Screens;
+			sourceTree = "<group>";
+		};
+		D0D0E4492F8F6C2B9C922515 /* SmartCapTests */ = {
+			isa = PBXGroup;
+			children = (
+				83FFE9D001BB4184A2FFF63F /* FlowTests.swift */,
+			);
+			path = SmartCapTests;
+			sourceTree = "<group>";
+		};
+		D5FF35CECE5D03FD8BF08B06 /* Debug */ = {
+			isa = PBXGroup;
+			children = (
+				278328629E24937C35259AE1 /* DebugGesture.swift */,
+				0D7DC5C69DF12CECA7C119FD /* DebugMenu.swift */,
+				59E4CA86F88E44729DEC0423 /* PrototypeControls.swift */,
+				BBC5C2A22562D8C56C7AF59E /* PrototypeScenario.swift */,
+			);
+			path = Debug;
+			sourceTree = "<group>";
+		};
+		E7B648FE6A0F7895284F2727 /* Space */ = {
+			isa = PBXGroup;
+			children = (
+				A78AE39790CB3FC4E23328D7 /* BottleRig.swift */,
+				9BF98FA94CF8761632EDCF06 /* BottleSession.swift */,
+				27EE1B16E3FFCC2B40AD78AE /* OrthoCamera.swift */,
+				2C1E7C54AA2A8D0381DD9676 /* ScanMiniSpaceView.swift */,
+				55DE31EA562680DB7F4A5A26 /* SnapTracker.swift */,
+				9F300DFB97DD974D4F82E4C2 /* SpaceSceneBuilder.swift */,
+				953753084A03401FF85E444A /* SpaceSceneController.swift */,
+				968AC7BC39E62C0EDF24BC74 /* SpaceSceneView.swift */,
+				401F92397F861C4E1095AF80 /* Spring.swift */,
+			);
+			path = Space;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		4E421BE10925932A1EA3FE0C /* SmartCap */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 46B3B007A90A6ACEF748D47D /* Build configuration list for PBXNativeTarget "SmartCap" */;
+			buildPhases = (
+				A6D7B2A7C8EC9CF54DE7ECEA /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = SmartCap;
+			packageProductDependencies = (
+			);
+			productName = SmartCap;
+			productReference = 3EFF655E8DA41DC5B503FD91 /* SmartCap.app */;
+			productType = "com.apple.product-type.application";
+		};
+		9DF4BBAD631C18C407B73259 /* SmartCapTests */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = D7365B4ABBC29517E9B79232 /* Build configuration list for PBXNativeTarget "SmartCapTests" */;
+			buildPhases = (
+				4C3848CD2748E63DA4DE48B3 /* Sources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+				04475C94554C1220CE589F55 /* PBXTargetDependency */,
+			);
+			name = SmartCapTests;
+			packageProductDependencies = (
+			);
+			productName = SmartCapTests;
+			productReference = 2EAD6F74CD1EDE65A2284BAE /* SmartCapTests.xctest */;
+			productType = "com.apple.product-type.bundle.unit-test";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		8A6F5EB70FAD9CC92B4E89DB /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = YES;
+				LastUpgradeCheck = 1600;
+				TargetAttributes = {
+					4E421BE10925932A1EA3FE0C = {
+						ProvisioningStyle = Automatic;
+					};
+				};
+			};
+			buildConfigurationList = A2F9AC0D97528EB0865AB534 /* Build configuration list for PBXProject "SmartCap" */;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				Base,
+				en,
+			);
+			mainGroup = 4E189FAEB20D1747D83B4641;
+			minimizedProjectReferenceProxies = 1;
+			preferredProjectObjectVersion = 77;
+			productRefGroup = 222520EAA86B1446BBCAE842 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				4E421BE10925932A1EA3FE0C /* SmartCap */,
+				9DF4BBAD631C18C407B73259 /* SmartCapTests */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXSourcesBuildPhase section */
+		4C3848CD2748E63DA4DE48B3 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				8BEBB4244E78A9B7B833FF9D /* FlowTests.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		A6D7B2A7C8EC9CF54DE7ECEA /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				15B648589C21007F8EB42122 /* BottleNotificationService.swift in Sources */,
+				F1B865DA3153CF036DF7CD8B /* BottleRig.swift in Sources */,
+				C34A4D18397DDED7461E9D4E /* BottleSession.swift in Sources */,
+				B8A650B7B2ABB8017458310D /* Buttons.swift in Sources */,
+				064AC72560A13A1ECE94BB01 /* CameraFeed.swift in Sources */,
+				D770F65925AC1C6E5B847B83 /* CapArt.swift in Sources */,
+				131F32B7C2C83615DC96F754 /* CapService.swift in Sources */,
+				8F98759214C3E4A0402740DE /* CheckInScreen.swift in Sources */,
+				61DFCD005E7128A2E3A61491 /* Components.swift in Sources */,
+				705561B9112A728F1B1E43E7 /* DebugGesture.swift in Sources */,
+				D712DED7C340CCA8D1BF1994 /* DebugMenu.swift in Sources */,
+				1770E93432706E2A0791803D /* Domain.swift in Sources */,
+				F1449798C0A38C32D7445BE4 /* EventLog.swift in Sources */,
+				6BF99C4B724B36F1BA9BADC1 /* FloorPlanView.swift in Sources */,
+				F9DF0E3DCFD1A8E188E9E5E9 /* Haptics.swift in Sources */,
+				FDE015223B02CF53F7FFF2DC /* HomeScreen.swift in Sources */,
+				BCCB73F8045974AC6F58AF68 /* Inputs.swift in Sources */,
+				F29F87616A1F7DCC7B1F72CF /* MedicationScreen.swift in Sources */,
+				225E4EF0A4A9D2C5F5E167B6 /* OnboardingModel.swift in Sources */,
+				8CED5BF5BA794F00E65E5BCC /* OrthoCamera.swift in Sources */,
+				6A4DD24A2A84F196182D6A08 /* PairingScreen.swift in Sources */,
+				6C05275E537F49959A2EC1A0 /* PlaceholderScreens.swift in Sources */,
+				39C50358444067DC8EBD9D5B /* PremadeApartment.swift in Sources */,
+				98ACEEAAD4554A8E1D0BEA92 /* PrototypeControls.swift in Sources */,
+				50F0B8CD670EA76466B72DBD /* PrototypeScenario.swift in Sources */,
+				FC6FC07E756EC1DBCF6C74D0 /* Recommendation.swift in Sources */,
+				4B2E9952D405854B7B2FE204 /* RootView.swift in Sources */,
+				29035A8B111269F65C2F4814 /* Route.swift in Sources */,
+				86705FF215A8379F9D2469EF /* RoutineLocationScreen.swift in Sources */,
+				6D5F96313B72075435EA66AC /* RoutineScreen.swift in Sources */,
+				9B6439EA42B11A3403FF3E34 /* ScanArt.swift in Sources */,
+				14F0DFBA17527544F4DAFC5C /* ScanMiniSpaceView.swift in Sources */,
+				5B11E593547E37C0A59D06CC /* ScanScreen.swift in Sources */,
+				CC95675846695E00A6EDE95A /* ScanSensorMonitor.swift in Sources */,
+				7BE14A5A9DDA9B736E2E443B /* ScanService.swift in Sources */,
+				303865FF4A7F2D458448B219 /* ScanSetupScreens.swift in Sources */,
+				739AB94C3C87AB2D9CDD2C12 /* Screen.swift in Sources */,
+				1C08B418A9451DFC9E457FAE /* SmartCapApp.swift in Sources */,
+				29A6AFF4F601B58D7950257C /* SnapTracker.swift in Sources */,
+				350231DD059C8D6395B86298 /* SpaceModel.swift in Sources */,
+				03963D770AAAFCD721E879F0 /* SpaceSceneBuilder.swift in Sources */,
+				3BD60D487FA2E2F67490F9A4 /* SpaceSceneController.swift in Sources */,
+				CE21EBF271BD645870B62B49 /* SpaceSceneView.swift in Sources */,
+				AC2400D993989EA014BD6317 /* SpaceScreen.swift in Sources */,
+				ACD4891C0AFBE0EFD95CE44D /* SpaceStore.swift in Sources */,
+				DE772AD184571AE55A2EF5FC /* Spring.swift in Sources */,
+				BB61D9100358CDFA0AB51D06 /* Theme.swift in Sources */,
+				C13ADA47E8A39D42BB6BC2F0 /* TimingScreen.swift in Sources */,
+				99846DBE553428B662E0434B /* WelcomeScreen.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin PBXTargetDependency section */
+		04475C94554C1220CE589F55 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = 4E421BE10925932A1EA3FE0C /* SmartCap */;
+			targetProxy = CCCFBC444BD67487D5A28384 /* PBXContainerItemProxy */;
+		};
+/* End PBXTargetDependency section */
+
+/* Begin XCBuildConfiguration section */
+		14628C6BA7A87D92F75DA564 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"$(inherited)",
+					"DEBUG=1",
+				);
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		2A23DEE0BDE0FDD44DAD1DE4 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = design.prototype.smartcap.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SmartCap.app/SmartCap";
+			};
+			name = Release;
+		};
+		3E1458B3C988FD99562394DF /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ANALYZER_NUMBER_OBJECT_CONVERSION = YES_AGGRESSIVE;
+				CLANG_CXX_LANGUAGE_STANDARD = "gnu++14";
+				CLANG_CXX_LIBRARY = "libc++";
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_ENABLE_OBJC_WEAK = YES;
+				CLANG_WARN_BLOCK_CAPTURE_AUTORELEASING = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_COMMA = YES;
+				CLANG_WARN_CONSTANT_CONVERSION = YES;
+				CLANG_WARN_DEPRECATED_OBJC_IMPLEMENTATIONS = YES;
+				CLANG_WARN_DIRECT_OBJC_ISA_USAGE = YES_ERROR;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				CLANG_WARN_EMPTY_BODY = YES;
+				CLANG_WARN_ENUM_CONVERSION = YES;
+				CLANG_WARN_INFINITE_RECURSION = YES;
+				CLANG_WARN_INT_CONVERSION = YES;
+				CLANG_WARN_NON_LITERAL_NULL_CONVERSION = YES;
+				CLANG_WARN_OBJC_IMPLICIT_RETAIN_SELF = YES;
+				CLANG_WARN_OBJC_LITERAL_CONVERSION = YES;
+				CLANG_WARN_OBJC_ROOT_CLASS = YES_ERROR;
+				CLANG_WARN_QUOTED_INCLUDE_IN_FRAMEWORK_HEADER = YES;
+				CLANG_WARN_RANGE_LOOP_ANALYSIS = YES;
+				CLANG_WARN_STRICT_PROTOTYPES = YES;
+				CLANG_WARN_SUSPICIOUS_MOVE = YES;
+				CLANG_WARN_UNGUARDED_AVAILABILITY = YES_AGGRESSIVE;
+				CLANG_WARN_UNREACHABLE_CODE = YES;
+				CLANG_WARN__DUPLICATE_METHOD_MATCH = YES;
+				COPY_PHASE_STRIP = NO;
+				CURRENT_PROJECT_VERSION = 1;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_WARN_64_TO_32_BIT_CONVERSION = YES;
+				GCC_WARN_ABOUT_RETURN_TYPE = YES_ERROR;
+				GCC_WARN_UNDECLARED_SELECTOR = YES;
+				GCC_WARN_UNINITIALIZED_AUTOS = YES_AGGRESSIVE;
+				GCC_WARN_UNUSED_FUNCTION = YES;
+				GCC_WARN_UNUSED_VARIABLE = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 0.1;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+		54C3B12527730F91042964E6 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 978L4DSK8Y;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SmartCap/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = design.prototype.smartcap;
+				PRODUCT_NAME = SmartCap;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Debug;
+		};
+		B9DF2945694248CD9EE3F3CD /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = "";
+				CODE_SIGN_IDENTITY = "iPhone Developer";
+				CODE_SIGN_STYLE = Automatic;
+				DEVELOPMENT_TEAM = 978L4DSK8Y;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = SmartCap/Info.plist;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = design.prototype.smartcap;
+				PRODUCT_NAME = SmartCap;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+			};
+			name = Release;
+		};
+		D49C1E7FB945042BF0496F6C /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				BUNDLE_LOADER = "$(TEST_HOST)";
+				GENERATE_INFOPLIST_FILE = YES;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@loader_path/Frameworks",
+				);
+				PRODUCT_BUNDLE_IDENTIFIER = design.prototype.smartcap.tests;
+				SDKROOT = iphoneos;
+				TARGETED_DEVICE_FAMILY = "1,2";
+				TEST_HOST = "$(BUILT_PRODUCTS_DIR)/SmartCap.app/SmartCap";
+			};
+			name = Debug;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		46B3B007A90A6ACEF748D47D /* Build configuration list for PBXNativeTarget "SmartCap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				54C3B12527730F91042964E6 /* Debug */,
+				B9DF2945694248CD9EE3F3CD /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		A2F9AC0D97528EB0865AB534 /* Build configuration list for PBXProject "SmartCap" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				14628C6BA7A87D92F75DA564 /* Debug */,
+				3E1458B3C988FD99562394DF /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+		D7365B4ABBC29517E9B79232 /* Build configuration list for PBXNativeTarget "SmartCapTests" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				D49C1E7FB945042BF0496F6C /* Debug */,
+				2A23DEE0BDE0FDD44DAD1DE4 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Debug;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 8A6F5EB70FAD9CC92B4E89DB /* Project object */;
+}

@@ -1,0 +1,13 @@
+# Commit SmartCap's shared project so reviewers can open it without XcodeGen.
+# Other generated projects and per-user Xcode settings stay local.
+*.xcodeproj
+!SmartCap.xcodeproj/
+build/
+DerivedData/
+xcuserdata/
+.DS_Store
+*.xcuserstate
+__pycache__/
+*.pyc
+/verification/
+design/figma-export/*-uploads.json

@@ -1,0 +1,819 @@
+{
+  "fileKey": "t8iDP4U3ZD4GYikvq4ebLE",
+  "sessionId": "0eeb41a3-4fd1-4c81-9803-31b058256ea2",
+  "cover": "7:1200",
+  "gallery": "8:485",
+  "screens": [
+    {
+      "id": "7:45",
+      "name": "A / Welcome",
+      "width": 402,
+      "height": 874,
+      "descendants": 18,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 4,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:58",
+          "name": "Captured content asset / cap",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 285
+        }
+      ]
+    },
+    {
+      "id": "7:68",
+      "name": "B1 / Connect your cap",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 6,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:82",
+          "name": "Captured content asset / bottle-dark",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:94",
+      "name": "B2 / Looking for your cap",
+      "width": 402,
+      "height": 874,
+      "descendants": 18,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 4,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:108",
+          "name": "Captured content asset / bottle-dark",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:117",
+      "name": "B3 / Your cap is connected",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 6,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:131",
+          "name": "Captured content asset / bottle-dark",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:141",
+      "name": "B4 / We can't find your cap",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 6,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:155",
+          "name": "Captured content asset / bottle-dark",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:167",
+      "name": "B5 / Bluetooth is off",
+      "width": 402,
+      "height": 874,
+      "descendants": 20,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:181",
+          "name": "Captured content asset / bottle-dark",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:195",
+      "name": "C / Medication",
+      "width": 402,
+      "height": 874,
+      "descendants": 41,
+      "types": {
+        "INSTANCE": 3,
+        "FRAME": 13,
+        "TEXT": 13,
+        "VECTOR": 3,
+        "RECTANGLE": 9
+      },
+      "images": []
+    },
+    {
+      "id": "7:241",
+      "name": "C0 / No medication selected",
+      "width": 402,
+      "height": 874,
+      "descendants": 33,
+      "types": {
+        "INSTANCE": 10,
+        "FRAME": 6,
+        "TEXT": 12,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:279",
+      "name": "D / Dose timing",
+      "width": 402,
+      "height": 874,
+      "descendants": 25,
+      "types": {
+        "INSTANCE": 6,
+        "FRAME": 6,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:309",
+      "name": "D2 / Timing \u00b7 not sure",
+      "width": 402,
+      "height": 874,
+      "descendants": 26,
+      "types": {
+        "INSTANCE": 6,
+        "FRAME": 6,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:340",
+      "name": "E / Your routine",
+      "width": 402,
+      "height": 874,
+      "descendants": 35,
+      "types": {
+        "INSTANCE": 8,
+        "FRAME": 6,
+        "TEXT": 16,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:383",
+      "name": "F / Scan choice",
+      "width": 402,
+      "height": 874,
+      "descendants": 23,
+      "types": {
+        "INSTANCE": 4,
+        "FRAME": 6,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:411",
+      "name": "G / Room suggestion",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 6,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:425",
+          "name": "Captured content asset / room-plan",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 300
+        }
+      ]
+    },
+    {
+      "id": "7:437",
+      "name": "H1 / Get ready",
+      "width": 402,
+      "height": 874,
+      "descendants": 19,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:451",
+          "name": "Captured content asset / scan-ready-art",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 250
+        }
+      ]
+    },
+    {
+      "id": "7:461",
+      "name": "H2 / Hold it like this",
+      "width": 402,
+      "height": 874,
+      "descendants": 19,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:475",
+          "name": "Captured content asset / phone-pan",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 260
+        }
+      ]
+    },
+    {
+      "id": "7:488",
+      "name": "H3 / Scanning",
+      "width": 402,
+      "height": 874,
+      "descendants": 26,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 11,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "8:464",
+          "name": "3D capture / 01-scanning",
+          "type": "RECTANGLE",
+          "width": 152,
+          "height": 124
+        }
+      ]
+    },
+    {
+      "id": "7:514",
+      "name": "H4 / Scan paused",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 8,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:539",
+      "name": "H3b / Room ready",
+      "width": 402,
+      "height": 874,
+      "descendants": 25,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 10,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "8:474",
+          "name": "3D capture / 03-scanning-walls",
+          "type": "RECTANGLE",
+          "width": 152,
+          "height": 124
+        }
+      ]
+    },
+    {
+      "id": "7:564",
+      "name": "H3c / Scan complete",
+      "width": 402,
+      "height": 874,
+      "descendants": 18,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:587",
+      "name": "H5 / Mapping your space",
+      "width": 402,
+      "height": 874,
+      "descendants": 17,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 6,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:612",
+      "name": "J / Your 3D space",
+      "width": 402,
+      "height": 874,
+      "descendants": 24,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 8,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:627",
+          "name": "Captured content asset / space-overview",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 475
+        }
+      ]
+    },
+    {
+      "id": "7:637",
+      "name": "K / Focused kitchen",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:653",
+          "name": "Captured content asset / space-focused",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 475
+        }
+      ]
+    },
+    {
+      "id": "7:661",
+      "name": "L1 / The reveal",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:687",
+      "name": "L2 / Choose a different spot",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:713",
+      "name": "L3 / Put it there now",
+      "width": 402,
+      "height": 874,
+      "descendants": 19,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 6,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:740",
+      "name": "M / Home",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:767",
+      "name": "M2 / Home \u00b7 scan skipped",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:794",
+      "name": "M3 / Low stock",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:821",
+      "name": "M4 / Empty bottle",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:848",
+      "name": "M5 / Dose recorded",
+      "width": 402,
+      "height": 874,
+      "descendants": 26,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 8,
+        "TEXT": 11,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:879",
+      "name": "M6 / Unpaired",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 9,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:906",
+      "name": "N1 / Detecting cap\u2026",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:921",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:932",
+      "name": "N2 / Unlocking\u2026",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 1,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:947",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:958",
+      "name": "N3 / Bottle unlocked",
+      "width": 402,
+      "height": 874,
+      "descendants": 23,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:973",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:986",
+      "name": "N4 / Can't find your cap",
+      "width": 402,
+      "height": 874,
+      "descendants": 23,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:1001",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:1014",
+      "name": "N5 / Bluetooth is off",
+      "width": 402,
+      "height": 874,
+      "descendants": 23,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:1029",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:1042",
+      "name": "N6 / Medication taken",
+      "width": 402,
+      "height": 874,
+      "descendants": 23,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 8,
+        "VECTOR": 3,
+        "RECTANGLE": 3
+      },
+      "images": [
+        {
+          "id": "7:1057",
+          "name": "Captured content asset / bottle-light",
+          "type": "RECTANGLE",
+          "width": 354,
+          "height": 270
+        }
+      ]
+    },
+    {
+      "id": "7:1073",
+      "name": "S1 / No cap / help",
+      "width": 402,
+      "height": 874,
+      "descendants": 17,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 4,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:1095",
+      "name": "S2 / Refill / edit count",
+      "width": 402,
+      "height": 874,
+      "descendants": 21,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:1121",
+      "name": "S3 / Write your own activity",
+      "width": 402,
+      "height": 874,
+      "descendants": 22,
+      "types": {
+        "INSTANCE": 3,
+        "FRAME": 7,
+        "TEXT": 7,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:1148",
+      "name": "Q / Check-in",
+      "width": 402,
+      "height": 874,
+      "descendants": 27,
+      "types": {
+        "INSTANCE": 5,
+        "FRAME": 6,
+        "TEXT": 11,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "7:1180",
+      "name": "Q2 / Mood journal notice",
+      "width": 402,
+      "height": 874,
+      "descendants": 18,
+      "types": {
+        "INSTANCE": 2,
+        "FRAME": 6,
+        "TEXT": 5,
+        "VECTOR": 3,
+        "RECTANGLE": 2
+      },
+      "images": []
+    },
+    {
+      "id": "9:587",
+      "name": "H3d / Move more slowly",
+      "width": 402,
+      "height": 874
+    },
+    {
+      "id": "9:609",
+      "name": "H3e / Room too dark",
+      "width": 402,
+      "height": 874
+    },
+    {
+      "id": "9:631",
+      "name": "H3f / Camera access denied",
+      "width": 402,
+      "height": 874
+    },
+    {
+      "id": "9:653",
+      "name": "H3g / Stop scan confirmation",
+      "width": 402,
+      "height": 874
+    }
+  ],
+  "fontFamilies": [
+    "SF Pro"
+  ],
+  "screenCount": 46,
+  "conditionalSection": "9:581"
+}

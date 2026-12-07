@@ -1,0 +1,56 @@
+name: SmartCap
+
+options:
+  bundleIdPrefix: design.prototype
+  deploymentTarget:
+    iOS: "18.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+
+settings:
+  base:
+    SWIFT_VERSION: "6.0"
+    IPHONEOS_DEPLOYMENT_TARGET: "18.0"
+    TARGETED_DEVICE_FAMILY: "1"
+    MARKETING_VERSION: "0.1"
+    CURRENT_PROJECT_VERSION: "1"
+
+targets:
+  SmartCap:
+    type: application
+    platform: iOS
+    sources:
+      - path: SmartCap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap
+        PRODUCT_NAME: SmartCap
+        INFOPLIST_FILE: SmartCap/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        ASSETCATALOG_COMPILER_APPICON_NAME: ""
+
+  SmartCapTests:
+    type: bundle.unit-test
+    platform: iOS
+    sources:
+      - path: SmartCapTests
+    dependencies:
+      - target: SmartCap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap.tests
+        GENERATE_INFOPLIST_FILE: YES
+
+schemes:
+  SmartCap:
+    build:
+      targets:
+        SmartCap: all
+        SmartCapTests: [test]
+    run:
+      config: Debug
+    test:
+      config: Debug
+      targets:
+        - SmartCapTests
