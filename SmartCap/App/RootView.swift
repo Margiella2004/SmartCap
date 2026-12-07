@@ -112,7 +112,6 @@ struct RouteView: View {
         case .medication: MedicationScreen()
         case .timing: TimingScreen()
         case .routine: RoutineScreen()
-        case .routineLocation: RoutineLocationScreen()
         case .scanChoice: ScanChoiceScreen()
         case .roomSuggestion: RoomSuggestionScreen()
         case .scanReady: ScanReadyScreen()

@@ -329,8 +329,7 @@ final class OnboardingModel {
         case .pairing: push(.medication)
         case .medication: push(.timing)
         case .timing: push(.routine)
-        case .routine: push(.routineLocation)
-        case .routineLocation: push(.scanChoice)
+        case .routine: push(.scanChoice)
         case .scanChoice: chooseScan()
         case .roomSuggestion: saveSuggestedRoom()
         case .scanReady: push(.scanHold)
@@ -480,8 +479,9 @@ final class OnboardingModel {
         isRoutineEdited = true
     }
 
-    /// The activities grouped by room, in the order each room first appears in the
-    /// routine: the same order the scan walks them. Unassigned activities come last.
+    /// The activities grouped by room, for the tags above each room in the 3D space.
+    /// Rooms come in the order they first appear in the routine: the same order the
+    /// scan walks them. Unassigned activities come last.
     var routineGroups: [RoutineGroup] {
         let activities = routine.filter { !$0.isDose }
         var rooms: [RoomKind] = []
@@ -774,7 +774,7 @@ final class OnboardingModel {
         beginRoom(scan.index + 1)
     }
 
-    /// The Pause button, the app going to the background mid-scan, or the debug menu.
+    /// The app went to the background mid-scan, or the debug menu asked for it.
     func pauseScan() {
         guard isScanPresented, !scan.isFinished, !isScanPaused, !scan.isBlockedByCamera else { return }
         scanTask?.cancel()
@@ -943,15 +943,30 @@ final class OnboardingModel {
         path = Route.trail(to: .spot)
     }
 
-    /// L1 "Use this spot": straight to the instruction for the recommended surface.
+    /// L1's list: the best spot first, then every other surface free of warnings,
+    /// nearest the dose first.
+    var spotOptions: [SpotRecommendation] {
+        guard let space else { return [] }
+        return recommendSpots(routine: routine, space: space, pins: pins)
+    }
+
+    /// L1 "Use this spot" with the best spot.
     func useRecommendedSpot() {
         guard let recommendation = spotRecommendation else {
             chooseDifferentSpot()
             return
         }
-        chosenSpotID = recommendation.object.id
-        keptSuggestion = true
-        log.record("spot_confirmed", ["object": recommendation.object.id, "recommended": "true"])
+        useSpot(recommendation.object.id)
+    }
+
+    /// L1 "Use this spot": straight to the instruction for the best spot, or for
+    /// one of the other spots in the list.
+    func useSpot(_ objectID: String) {
+        guard space?.object(objectID) != nil else { return }
+        let recommended = objectID == spotRecommendation?.object.id
+        chosenSpotID = objectID
+        keptSuggestion = recommended
+        log.record("spot_confirmed", ["object": objectID, "recommended": String(recommended)])
         path = Route.trail(to: .placeBottle)
     }
 
@@ -1156,7 +1171,6 @@ final class OnboardingModel {
         case .medication: path = Route.trail(to: .medication)
         case .timing: path = Route.trail(to: .timing)
         case .routine: path = Route.trail(to: .routine)
-        case .routineLocation: path = Route.trail(to: .routineLocation)
         case .scanChoice: path = Route.trail(to: .scanChoice)
         case .roomSuggestion: scanSkipped = true; path = Route.trail(to: .roomSuggestion)
         case .scanReady: path = Route.trail(to: .scanReady)

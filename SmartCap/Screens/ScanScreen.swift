@@ -3,8 +3,8 @@ import UIKit
 
 /// H3 and H4. The live camera scan, one room at a time.
 ///
-/// Layout: close at the top left, the instruction pill at the top centre, pause at
-/// the top right, a column of room dots on the right edge, the camera in the
+/// Layout: close at the top left, the instruction pill at the top centre, a
+/// column of room dots on the right edge, the camera in the
 /// middle, and the miniature model in a rounded card at the bottom. The card
 /// names the current room and carries "Done with this room" and "Next".
 struct ScanScreen: View {
@@ -186,7 +186,7 @@ struct ScanScreen: View {
         .allowsHitTesting(false)
     }
 
-    /// Close on the left, the instruction in the middle, pause on the right.
+    /// Close on the left, the instruction in the middle.
     private var topBar: some View {
         HStack(alignment: .top, spacing: 10) {
             Button {
@@ -200,15 +200,8 @@ struct ScanScreen: View {
             instructionPill
                 .frame(maxWidth: .infinity, minHeight: 48)
 
-            Button {
-                model.pauseScan()
-            } label: {
-                Image(systemName: "pause.fill")
-            }
-            .buttonStyle(RoundIconButtonStyle())
-            .disabled(model.scan.isFinished || model.scan.isBlockedByCamera)
-            .opacity(model.scan.isFinished || model.scan.isBlockedByCamera ? 0.4 : 1)
-            .accessibilityLabel("Pause scanning")
+            // Balances the close button, so the pill sits in the centre.
+            Color.clear.frame(width: 48, height: 48)
         }
         .padding(.top, 4)
     }

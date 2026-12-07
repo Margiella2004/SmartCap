@@ -390,23 +390,29 @@ earlier sections, this section is right. The scan is still simulated.
 Flow after the routine:
 
 ```text
-E  Routine (order, add, remove)
-E2 Routine location (rooms, grouped; Edit a room to move or remove activities)
+E  Routine (order, add, remove, room per activity)
 F  Scan choice ── skip ──> G Room suggestion ──> Home
 H1 Get ready ─> H2 Hold it like this ─> H3 Scan (one room at a time)
 H5 Scan complete (finished model)
-L1 Recommended spot ── Use this spot ──────────────> L3 Put it there ─> Home
-        └─ Choose a different spot ─> 3D space ─ Keep it here ─> L3
+L1 Best spot + other spots ── Use this spot ───────> L3 Put it there ─> Home
+        └─ Place it in the 3D space ─> 3D space ─ Keep it here ─> L3
 ```
 
 - **Rooms from names.** `RoomKind.suggested(forActivityNamed:)` in `Model/Domain.swift`
   matches an activity to a room by keyword. No match is `.other`, shown as
-  "Unassigned". `OnboardingModel.routineGroups` groups activities by room in
-  first-occurrence order, which is also the scan order (`scanRooms`).
+  "Unassigned". The routine screen's per-row room menu can change it.
+- **Routine tags in the 3D space.** There is no separate "Routine location"
+  screen; one was built and removed at the user's request. The tag above each
+  room in the 3D overview (`RoutineTag` in `Screens/SpaceScreen.swift`) reads
+  "2 routines · Bedroom", opens in place to list the activities, and its pencil
+  turns them into checkboxes to move or remove. `OnboardingModel.routineGroups`
+  feeds it. Unassigned activities get a tag in the corner of the overview.
 - **Scan.** A room still completes by itself or with "Done with this room", but
   the next room starts only from `startNextRoom()` ("Next: Kitchen").
   `ScanState.isAwaitingNext`, `celebratedRoom` (the 1.5 s "Done with the bedroom"
-  card) and `isBlockedByCamera` are the new sub-states. After the last room's
+  card) and `isBlockedByCamera` are the new sub-states. There is no Pause button
+  (removed at the user's request); the paused panel still appears when the app
+  goes to the background. After the last room's
   card the scan closes itself (`finishScan()`).
 - **Miniature model.** `ScanMiniSpaceView` draws a pending room as a faint
   blueprint, a room being built as an outline, and a built room solid. A room
@@ -419,7 +425,9 @@ L1 Recommended spot ── Use this spot ─────────────
 - **Recommendation.** `recommendSpot(routine:space:pins:)` in
   `Model/Recommendation.swift` reuses `recommendRoom` for the room, then takes an
   eligible surface in it (a pinned one, then a table, then the first). It never
-  returns a surface with a heat or humidity flag.
+  returns a surface with a heat or humidity flag. `recommendSpots` adds every
+  other unwarned surface after it; L1 shows the best spot, then "Other spots",
+  and "Use this spot" applies to whichever row is selected (`useSpot(_:)`).
 - **No default spot.** `ensureBottleSpot()` and the kitchen-table default are
   gone. "Choose a different spot" clears `chosenSpotID`; the bottle stands in a
   tray until it is placed, and "Keep it here" is disabled until then.
@@ -427,23 +435,28 @@ L1 Recommended spot ── Use this spot ─────────────
 - **Back stack.** "Keep it here" builds `… .spot, .space, .placeBottle`, so back
   from the instruction returns to the 3D space. "Use this spot" builds
   `… .spot, .placeBottle`.
-- **3D space.** Carrying the bottle inside a room shows the other rooms as chips
-  on the right edge; holding over one for 0.5 s moves there
-  (`BottleSession.roomHoverDelay`). "Choose from a list" places through the same
-  `send(to:)` as a tap. A warned surface is confirmed in a sheet. The scene is
+- **3D space.** Inside a room, carrying the bottle out over a neighbouring room
+  and holding it there for 0.5 s moves the camera to that room
+  (`BottleSession.roomHoverDelay`); there is no menu or chips. There is no
+  "Choose from a list" (removed at the user's request), so VoiceOver has no way
+  to place the bottle in the 3D space; the L1 list is the accessible route.
+  A warned surface is confirmed in a sheet. The scene is
   framed between the measured heading and controls, not fixed offsets.
   `SpaceSceneController.reduceMotion` removes camera and bottle animation.
 - **Denied camera.** The scan holds still and offers "Open Settings" or "Skip
   scanning". The debug menu's "Simulate camera denied" shows it in the Simulator.
-- **Pause.** The scan has a Pause button. Scan progress is not saved to disk;
-  the paused panel says rooms are kept for the session.
+- **Outlines.** Model outlines are hairlines (0.3 to 0.4 pt per face), and the
+  miniature halves that again (`SpaceSceneBuilder(edgeScale:)`). The user found
+  heavier lines too prominent, especially small.
+- **Paused panel.** Scan progress is not saved to disk; the panel says rooms are
+  kept for the session.
 - **Prototype controls** exist only in DEBUG builds, or with the
   `prototypeControls` flag (`-prototypeControls YES`). See `Debug/PrototypeControls.swift`.
 - `Screens/PlaceholderScreens.swift` keeps its name but now holds real screens:
   `RecommendedSpotScreen`, `PlaceBottleScreen` and `SpotPreview`.
 
 Validation for this update: `xcodebuild build` and `xcodebuild test` on an
-iPhone 16 simulator both passed (78 tests, 7 suites), including offscreen render
+iPhone 16 simulator both passed (79 tests, 7 suites), including offscreen render
 checks of the outline and tint shader. No screen was looked at in a running
 Simulator, and nothing was run on a phone. Two older tests had fixtures that
 could never pass and were corrected (`olderJsonWithoutCapOrDoseDateStillDecodes`

@@ -130,7 +130,8 @@ private final class MiniSceneModel {
         self.space = space
         scene.background.contents = UIColor.clear
 
-        var builder = SpaceSceneBuilder()
+        // Small on screen, so its outlines are finer still.
+        var builder = SpaceSceneBuilder(edgeScale: 0.5)
         for room in space.rooms {
             let visual = builder.makeRoom(room, in: space)
             scene.rootNode.addChildNode(visual.node)

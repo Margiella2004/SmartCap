@@ -215,7 +215,6 @@ struct FlowTests {
             }
             visited.append(model.currentRoute)
         }
-        #expect(visited.contains(.routineLocation))
         #expect(visited.contains(.scanReady))
         #expect(visited.contains(.scanComplete))
         #expect(visited.contains(.spot))
@@ -621,7 +620,7 @@ struct FlowTests {
         #expect(!model.scan.canFinishRoom)
     }
 
-    // MARK: Routine location
+    // MARK: Rooms for activities
 
     @Test(arguments: [
         ("Brush teeth", RoomKind.bathroom), ("Shower", .bathroom), ("Wash up", .bathroom),
@@ -838,6 +837,23 @@ struct SpaceFlowTests {
         #expect(recommendation.room.kind == .bedroom)
         #expect(recommendation.object.id == "nightstand")
         #expect(recommendation.reason(for: .morning).contains("Bathrooms get steamy"))
+    }
+
+    @Test func theBestSpotComesFirstThenTheOthersWithoutWarnings() {
+        let model = makeModel()
+        let options = model.spotOptions
+        #expect(options.first?.object.id == "kitchenTable")
+        // Nearest the dose first: the rest of the kitchen, then the bedroom, then rooms the routine skips.
+        #expect(options.map(\.object.id) == ["kitchenTable", "farCounter", "nightstand", "dresser", "sideTable", "tvUnit"])
+        #expect(options.allSatisfy { $0.object.flags.isEmpty })
+        #expect(options[1].summary == "Kitchen · where you have coffee")
+
+        model.showSpot()
+        model.useSpot("nightstand")
+        #expect(model.chosenSpotID == "nightstand")
+        #expect(model.keptSuggestion == false)
+        #expect(model.currentRoute == .placeBottle)
+        #expect(model.path.suffix(2) == [.spot, .placeBottle])
     }
 
     @Test func aWarnedSurfaceIsNeverRecommended() throws {
@@ -1134,7 +1150,7 @@ struct EdgedMaterialTests {
     @Test func outlineOnlyLeavesTheFillOutButKeepsTheEdge() throws {
         let outline = try render { $0.setOutlineOnly(true) }
         #expect(outline.centre.x > 0.95, "the background should show through the middle")
-        #expect(outline.edge.x < 0.4, "the edge should still be drawn")
+        #expect(outline.edge.x < 0.75, "the edge should still be drawn")
     }
 
     @Test func aTintTurnsTheFillBlueAndFadesBack() throws {

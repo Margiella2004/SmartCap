@@ -4,24 +4,45 @@ import SwiftUI
 // screens now: the recommended spot (L1) and the "put it there" instruction (L3).
 // The old L2 stand-in, "Choose a different spot", is the 3D space in SpaceScreen.
 
-/// L1. One recommended surface: the model looking into its room, the surface lit
-/// up with the bottle on it, and one sentence saying why, from the routine.
+/// L1. The best spot, and the other spots under it. The model looks into the
+/// room of whichever one is selected, with that surface lit up and the bottle on
+/// it. The best spot is selected to begin with.
 struct RecommendedSpotScreen: View {
     @Environment(OnboardingModel.self) private var model
+    @State private var selectedID: String?
 
     var body: some View {
-        if let recommendation = model.spotRecommendation, let space = model.space {
+        let options = model.spotOptions
+
+        if let best = options.first, let space = model.space {
+            let selected = options.first { $0.object.id == selectedID } ?? best
+
             IllustratedScreen(
-                title: recommendation.title(),
-                message: recommendation.reason(for: model.doseTime),
-                illustrationHeight: 0.42
+                title: "The best spot is the \(best.object.displayName)",
+                message: best.reason(for: model.doseTime),
+                illustrationHeight: 0.3
             ) {
-                SpotPreview(space: space, objectID: recommendation.object.id)
+                SpotPreview(space: space, objectID: selected.object.id)
             } content: {
-                EmptyView()
+                VStack(alignment: .leading, spacing: 0) {
+                    SpotRow(option: best, isBest: true, isSelected: selected == best) {
+                        select(best)
+                    }
+                    if options.count > 1 {
+                        HelperText("Other spots")
+                            .padding(.top, 22)
+                            .padding(.bottom, 2)
+                            .accessibilityAddTraits(.isHeader)
+                        ForEach(options.dropFirst(), id: \.object.id) { option in
+                            SpotRow(option: option, isBest: false, isSelected: selected == option) {
+                                select(option)
+                            }
+                        }
+                    }
+                }
             } footer: {
-                PrimaryButton("Use this spot") { model.useRecommendedSpot() }
-                LinkButton("Choose a different spot") { model.chooseDifferentSpot() }
+                PrimaryButton("Use this spot") { model.useSpot(selected.object.id) }
+                LinkButton("Place it in the 3D space") { model.chooseDifferentSpot() }
             }
         } else {
             // Every surface in the space carries a heat or humidity warning.
@@ -32,6 +53,61 @@ struct RecommendedSpotScreen: View {
                 PrimaryButton("Choose a spot") { model.chooseDifferentSpot() }
             }
         }
+    }
+
+    private func select(_ option: SpotRecommendation) {
+        selectedID = option.object.id
+        Haptics.play(.select)
+    }
+}
+
+/// One spot in the list: the surface, where it is and why, and a tick on the
+/// selected one.
+private struct SpotRow: View {
+    @Environment(\.palette) private var palette
+    let option: SpotRecommendation
+    let isBest: Bool
+    let isSelected: Bool
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HStack(spacing: 12) {
+                VStack(alignment: .leading, spacing: 3) {
+                    HStack(spacing: 8) {
+                        Text(option.object.titleName)
+                            .font(.body)
+                            .fontWeight(isSelected ? .semibold : .regular)
+                        if isBest {
+                            Text("Best spot")
+                                .font(.caption.weight(.medium))
+                                .foregroundStyle(palette.paper)
+                                .padding(.horizontal, 8)
+                                .padding(.vertical, 3)
+                                .background(palette.ink, in: Capsule())
+                        }
+                    }
+                    Text(option.summary)
+                        .font(.footnote)
+                        .foregroundStyle(palette.secondary)
+                        .multilineTextAlignment(.leading)
+                }
+                Spacer(minLength: 12)
+                Image(systemName: "checkmark")
+                    .font(.body.weight(.semibold))
+                    .opacity(isSelected ? 1 : 0)
+                    .accessibilityHidden(true)
+            }
+            .foregroundStyle(palette.ink)
+            .frame(minHeight: 60)
+            .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .overlay(alignment: .bottom) {
+            Rectangle().fill(palette.hairline).frame(height: 1)
+        }
+        .accessibilityElement(children: .combine)
+        .accessibilityAddTraits(isSelected ? [.isButton, .isSelected] : .isButton)
     }
 }
 

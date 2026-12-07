@@ -224,7 +224,7 @@ struct RoutineItem: Codable, Hashable, Sendable, Identifiable {
     }
 }
 
-/// The activities that happen in one room, for the "Routine location" screen.
+/// The activities that happen in one room, for the room's tag in the 3D space.
 struct RoutineGroup: Equatable, Sendable, Identifiable {
     var room: RoomKind
     var items: [RoutineItem]

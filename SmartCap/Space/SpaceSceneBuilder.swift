@@ -8,7 +8,7 @@ enum SpaceColours {
     static let wall = UIColor(white: 0.9, alpha: 1)
     static let wallLine = UIColor(white: 0.76, alpha: 1)
     static let furniture = UIColor.white
-    static let furnitureLine = UIColor.black
+    static let furnitureLine = UIColor(white: 0.2, alpha: 1)
 }
 
 /// A material that draws a crisp outline around every face it covers. The outline
@@ -111,12 +111,12 @@ final class EdgedMaterial {
     }
 
     /// Draws the edges and nothing else: a wireframe, for something still being built.
-    /// The edges go dark and a little heavier so they read without a fill behind them.
+    /// The edges go dark so they read without a fill behind them, and stay hairlines.
     func setOutlineOnly(_ isOutline: Bool) {
         guard isOutline != isOutlineOnly else { return }
         isOutlineOnly = isOutline
         material.setValue(NSNumber(value: isOutline ? Float(1) : Float(0)), forKey: "outlineOnly")
-        setEdge(isOutline ? UIColor(white: 0.12, alpha: 1) : baseEdge)
+        setEdge(isOutline ? UIColor(white: 0.3, alpha: 1) : baseEdge)
         updateWidth()
     }
 
@@ -131,7 +131,7 @@ final class EdgedMaterial {
     }
 
     private func updateWidth() {
-        let points = isOutlineOnly ? max(edgePoints, 0.9) : edgePoints
+        let points = isOutlineOnly ? max(edgePoints, 0.3) : edgePoints
         material.setValue(NSNumber(value: Float(points * displayScale)), forKey: "edgeWidth")
     }
 
@@ -184,6 +184,13 @@ struct SpaceSceneBuilder {
     static let wallThickness = 0.1
 
     private(set) var materials: [EdgedMaterial] = []
+    /// Scales every outline. The miniature uses a smaller value than the full
+    /// space, so its lines stay hairlines when the model is small.
+    var edgeScale: CGFloat = 1
+
+    init(edgeScale: CGFloat = 1) {
+        self.edgeScale = edgeScale
+    }
 
     mutating func makeRoom(_ room: Room, in space: SpaceModel) -> RoomVisual {
         let centre = room.centre
@@ -198,7 +205,7 @@ struct SpaceSceneBuilder {
         node.addChildNode(raised)
 
         let walls = SCNNode()
-        let wallMaterial = edged(fill: SpaceColours.wall, edge: SpaceColours.wallLine, points: 0.5)
+        let wallMaterial = edged(fill: SpaceColours.wall, edge: SpaceColours.wallLine, points: 0.3)
         for segment in room.walls {
             walls.addChildNode(makeWall(segment, material: wallMaterial, roomCentre: centre))
         }
@@ -220,7 +227,7 @@ struct SpaceSceneBuilder {
     // MARK: Pieces
 
     private mutating func edged(fill: UIColor, edge: UIColor, points: CGFloat) -> EdgedMaterial {
-        let material = EdgedMaterial(fill: fill, edge: edge, edgePoints: points)
+        let material = EdgedMaterial(fill: fill, edge: edge, edgePoints: points * edgeScale)
         materials.append(material)
         return material
     }
@@ -233,7 +240,7 @@ struct SpaceSceneBuilder {
         let zs = room.floor.map(\.z)
         let width = (xs.max() ?? 1) - (xs.min() ?? 0)
         let depth = (zs.max() ?? 1) - (zs.min() ?? 0)
-        let material = edged(fill: SpaceColours.floor, edge: SpaceColours.floorLine, points: 0.75)
+        let material = edged(fill: SpaceColours.floor, edge: SpaceColours.floorLine, points: 0.4)
         let node = Self.box(width: width, height: 0.04, depth: depth, materials: [material.material])
         node.position = SCNVector3(0, -0.02, 0)
         return node
@@ -260,8 +267,8 @@ struct SpaceSceneBuilder {
     }
 
     private mutating func makeObject(_ object: SpaceObject, roomCentre: FloorPoint) -> ObjectVisual {
-        let body = edged(fill: SpaceColours.furniture, edge: SpaceColours.furnitureLine, points: 0.6)
-        let top = edged(fill: SpaceColours.furniture, edge: SpaceColours.furnitureLine, points: 0.6)
+        let body = edged(fill: SpaceColours.furniture, edge: SpaceColours.furnitureLine, points: 0.3)
+        let top = edged(fill: SpaceColours.furniture, edge: SpaceColours.furnitureLine, points: 0.3)
         let node = SCNNode()
         node.name = "object:\(object.id)"
         node.position = SCNVector3(object.position.x - roomCentre.x, object.position.y, object.position.z - roomCentre.z)

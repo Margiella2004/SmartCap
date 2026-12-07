@@ -131,6 +131,8 @@ final class SpaceSceneController {
     @ObservationIgnored private var showsTargets = false
     /// The target the carried bottle is snapped to.
     @ObservationIgnored private var snappedObjectID: String?
+    /// A room the carried bottle is being held over, brought up out of the dimness.
+    @ObservationIgnored private var hoverRoomID: String?
     /// When set, this is the only surface lit up: the recommended spot.
     @ObservationIgnored private var highlightedObjectID: String?
     /// Seconds since the targets appeared, for their slow "breathing".
@@ -321,6 +323,7 @@ final class SpaceSceneController {
     func setFocus(roomID: String?, animated: Bool = true) {
         let animated = animated && !reduceMotion
         focusedRoomID = roomID
+        hoverRoomID = nil
         for index in rooms.indices {
             let isQuiet = roomID != nil && rooms[index].visual.room.id != roomID
             let opacity = isQuiet ? dimmedOpacity : 1
@@ -338,6 +341,22 @@ final class SpaceSceneController {
             restyleObjects(duration: 0.18)
         }
         if !animated { apply() }
+    }
+
+    /// While the bottle is carried over a neighbouring room, that room comes
+    /// forward, to show the view is about to move there.
+    func setHoverRoom(_ roomID: String?) {
+        guard roomID != hoverRoomID, focusedRoomID != nil else { return }
+        hoverRoomID = roomID
+        for index in rooms.indices where rooms[index].visual.room.id != focusedRoomID {
+            let opacity = rooms[index].visual.room.id == roomID ? 0.6 : dimmedOpacity
+            if reduceMotion {
+                rooms[index].opacity.snap(to: opacity)
+            } else {
+                rooms[index].opacity.target = opacity
+            }
+        }
+        wake()
     }
 
     /// The room under a finger lifts slightly.
@@ -542,11 +561,6 @@ final class SpaceSceneController {
         space.objects.filter { $0.isBottleSafe && isInScope($0.roomId) }
     }
 
-    /// Every surface a bottle could go on, in any room: for choosing from a list.
-    var allSurfaces: [SpaceObject] {
-        space.objects.filter(\.isBottleSafe)
-    }
-
     /// A still picture of one spot: its room framed, the surface lit up, and the
     /// bottle standing on it. For the recommendation and the final instruction.
     func showSpot(_ objectID: String) {
@@ -583,8 +597,8 @@ final class SpaceSceneController {
                 // Everything that isn't a target dims to 30%.
                 visual.node.opacity = dims && !lit ? 0.3 : 1
                 // Targets: solid white with a 2pt black outline.
-                visual.body.setEdgePoints(lit ? 1 : nil)
-                visual.top.setEdgePoints(lit ? 1 : nil)
+                visual.body.setEdgePoints(lit ? 0.6 : nil)
+                visual.top.setEdgePoints(lit ? 0.6 : nil)
                 visual.body.setFlat(lit)
                 visual.top.setFlat(lit)
                 visual.top.setDashed(lit && !isSnapped)

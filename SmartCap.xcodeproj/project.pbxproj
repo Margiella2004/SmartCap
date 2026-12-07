@@ -32,7 +32,6 @@
 		705561B9112A728F1B1E43E7 /* DebugGesture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 278328629E24937C35259AE1 /* DebugGesture.swift */; };
 		739AB94C3C87AB2D9CDD2C12 /* Screen.swift in Sources */ = {isa = PBXBuildFile; fileRef = 6C6B10B260BF09109BCFC4AF /* Screen.swift */; };
 		7BE14A5A9DDA9B736E2E443B /* ScanService.swift in Sources */ = {isa = PBXBuildFile; fileRef = 8019AE9FDE82DD3983736E64 /* ScanService.swift */; };
-		86705FF215A8379F9D2469EF /* RoutineLocationScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */; };
 		8BEBB4244E78A9B7B833FF9D /* FlowTests.swift in Sources */ = {isa = PBXBuildFile; fileRef = 83FFE9D001BB4184A2FFF63F /* FlowTests.swift */; };
 		8CED5BF5BA794F00E65E5BCC /* OrthoCamera.swift in Sources */ = {isa = PBXBuildFile; fileRef = 27EE1B16E3FFCC2B40AD78AE /* OrthoCamera.swift */; };
 		8F98759214C3E4A0402740DE /* CheckInScreen.swift in Sources */ = {isa = PBXBuildFile; fileRef = CF3913BDCAE985C4BB143B52 /* CheckInScreen.swift */; };
@@ -81,7 +80,7 @@
 		2F4DAF24AED5CC058D872C66 /* PlaceholderScreens.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PlaceholderScreens.swift; sourceTree = "<group>"; };
 		3182E13E50CA7FBB5BA0B8D5 /* ScanSensorMonitor.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanSensorMonitor.swift; sourceTree = "<group>"; };
 		3A2B6E2A17B6BAB2E1C369A5 /* PremadeApartment.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = PremadeApartment.swift; sourceTree = "<group>"; };
-		3EFF655E8DA41DC5B503FD91 /* SmartCap.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = SmartCap.app; sourceTree = BUILT_PRODUCTS_DIR; };
+		3EFF655E8DA41DC5B503FD91 /* SmartCap.app */ = {isa = PBXFileReference; includeInIndex = 0; lastKnownFileType = wrapper.application; path = SmartCap.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		401F92397F861C4E1095AF80 /* Spring.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Spring.swift; sourceTree = "<group>"; };
 		441ABB3EECD603F2FBF7600C /* Haptics.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Haptics.swift; sourceTree = "<group>"; };
 		55DE31EA562680DB7F4A5A26 /* SnapTracker.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SnapTracker.swift; sourceTree = "<group>"; };
@@ -122,7 +121,6 @@
 		F02FB4B8B8255AEAC44626A5 /* OnboardingModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = OnboardingModel.swift; sourceTree = "<group>"; };
 		F0FFD8ACAA755629253DB0D1 /* ScanArt.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ScanArt.swift; sourceTree = "<group>"; };
 		F29BD4D816FE7D21566CA9E5 /* Buttons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Buttons.swift; sourceTree = "<group>"; };
-		FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RoutineLocationScreen.swift; sourceTree = "<group>"; };
 /* End PBXFileReference section */
 
 /* Begin PBXGroup section */
@@ -227,7 +225,6 @@
 				CC037EDB9D7C3B7DE5EFD063 /* MedicationScreen.swift */,
 				C2C92392B28BBEB404878A9F /* PairingScreen.swift */,
 				2F4DAF24AED5CC058D872C66 /* PlaceholderScreens.swift */,
-				FAD9E2693654297D8557E2DD /* RoutineLocationScreen.swift */,
 				A6ADBC73B51D0DFD5AB410F9 /* RoutineScreen.swift */,
 				94F16B20BF8CE8E27D0C63B7 /* ScanScreen.swift */,
 				D4B6C22DC82A2D68F2786DBA /* ScanSetupScreens.swift */,
@@ -386,7 +383,6 @@
 				FC6FC07E756EC1DBCF6C74D0 /* Recommendation.swift in Sources */,
 				4B2E9952D405854B7B2FE204 /* RootView.swift in Sources */,
 				29035A8B111269F65C2F4814 /* Route.swift in Sources */,
-				86705FF215A8379F9D2469EF /* RoutineLocationScreen.swift in Sources */,
 				6D5F96313B72075435EA66AC /* RoutineScreen.swift in Sources */,
 				9B6439EA42B11A3403FF3E34 /* ScanArt.swift in Sources */,
 				14F0DFBA17527544F4DAFC5C /* ScanMiniSpaceView.swift in Sources */,
@@ -569,7 +565,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 978L4DSK8Y;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SmartCap/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (
@@ -589,7 +584,6 @@
 				ASSETCATALOG_COMPILER_APPICON_NAME = "";
 				CODE_SIGN_IDENTITY = "iPhone Developer";
 				CODE_SIGN_STYLE = Automatic;
-				DEVELOPMENT_TEAM = 978L4DSK8Y;
 				GENERATE_INFOPLIST_FILE = NO;
 				INFOPLIST_FILE = SmartCap/Info.plist;
 				LD_RUNPATH_SEARCH_PATHS = (

@@ -151,3 +151,34 @@ func recommendSpot(routine: [RoutineItem], space: SpaceModel, pins: [UUID: Strin
     }
     return nil
 }
+
+/// The best spot, followed by every other surface that is free of heat and
+/// humidity warnings. The others are ordered by how close their room's activity
+/// is to the dose; rooms the routine never visits come last.
+func recommendSpots(routine: [RoutineItem], space: SpaceModel, pins: [UUID: String] = [:]) -> [SpotRecommendation] {
+    guard let best = recommendSpot(routine: routine, space: space, pins: pins) else { return [] }
+    var spots = [best]
+    let walk = routineWalk(routine)
+
+    var rooms: [Room] = []
+    for kind in walk.map(\.item.room) + space.rooms.map(\.kind) {
+        if let room = space.rooms.first(where: { $0.kind == kind }), !rooms.contains(room) {
+            rooms.append(room)
+        }
+    }
+    for room in rooms {
+        let stop = walk.first { $0.item.room == room.kind }
+        for object in space.recommendableObjects(in: room.id) where object.id != best.object.id {
+            spots.append(SpotRecommendation(object: object, room: room, stop: stop, skippedBathroom: false))
+        }
+    }
+    return spots
+}
+
+extension SpotRecommendation {
+    /// A list row's second line: "Kitchen · where you have coffee".
+    var summary: String {
+        guard let stop else { return room.name }
+        return "\(room.name) · where you \(stop.item.verbPhrase)"
+    }
+}

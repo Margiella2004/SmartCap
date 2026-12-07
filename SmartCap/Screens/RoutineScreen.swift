@@ -1,8 +1,8 @@
 import SwiftUI
 
 /// E. Your routine. A reorderable list of tags: long-press to lift and drag, swipe
-/// left to remove. Each activity is given a room from its name; the next screen,
-/// "Routine location", is where rooms are changed.
+/// left to remove. Each activity is given a room from its name; tap the room to
+/// change it. After the scan, the tags in the 3D space do the same job.
 struct RoutineScreen: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.palette) private var palette
@@ -16,7 +16,9 @@ struct RoutineScreen: View {
                 .plainRow()
 
             ForEach(model.routine) { item in
-                RoutineRow(item: item)
+                RoutineRow(item: item) { room in
+                    model.setRoom(room, for: item.id)
+                }
                 .swipeActions(edge: .trailing, allowsFullSwipe: true) {
                     if !item.isDose {
                         Button {
@@ -71,7 +73,7 @@ struct RoutineScreen: View {
             Text("What does your \(model.doseTime.noun) look like?")
                 .font(.screenTitle)
                 .accessibilityAddTraits(.isHeader)
-            Text("Put 3 to 5 things you do around your dose in order. We'll match each one to a room.")
+            Text("Put 3 to 5 things you do around your dose in order. Each one is matched to a room.")
                 .font(.body)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
@@ -139,6 +141,7 @@ private extension View {
 private struct RoutineRow: View {
     @Environment(\.palette) private var palette
     let item: RoutineItem
+    let onRoomChange: (RoomKind) -> Void
 
     var body: some View {
         HStack(spacing: 12) {
@@ -154,9 +157,32 @@ private struct RoutineRow: View {
             Spacer(minLength: 8)
 
             if !item.isDose {
-                Text(item.room.groupTitle)
+                Menu {
+                    ForEach(RoomKind.allCases) { room in
+                        Button {
+                            onRoomChange(room)
+                        } label: {
+                            if room == item.room {
+                                Label(room.groupTitle, systemImage: "checkmark")
+                            } else {
+                                Text(room.groupTitle)
+                            }
+                        }
+                    }
+                } label: {
+                    HStack(spacing: 4) {
+                        Text(item.room.groupTitle)
+                        Image(systemName: "chevron.up.chevron.down")
+                            .font(.caption2)
+                            .accessibilityHidden(true)
+                    }
                     .font(.body)
                     .foregroundStyle(palette.secondary)
+                    .frame(minHeight: 44)
+                    .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Room for \(item.name)")
+                .accessibilityValue(item.room.groupTitle)
             }
 
             Image(systemName: "line.3.horizontal")
@@ -175,7 +201,7 @@ private struct RoutineRow: View {
             RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
                 .strokeBorder(palette.ink, lineWidth: 1)
         )
-        .accessibilityElement(children: .combine)
+        .accessibilityElement(children: .contain)
         .accessibilityHint(item.isDose ? "Long-press and drag to reorder" : "Long-press and drag to reorder, swipe left to remove")
     }
 }

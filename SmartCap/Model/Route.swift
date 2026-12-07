@@ -8,7 +8,6 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     case medication       // C
     case timing           // D
     case routine          // E
-    case routineLocation  // E2
     case scanChoice       // F
     case roomSuggestion   // G
     case scanReady        // H1
@@ -25,10 +24,9 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     /// The thin line at the top of the screen. `nil` hides it.
     var progress: Double? {
         switch self {
-        case .medication: 0.2
-        case .timing: 0.4
-        case .routine: 0.6
-        case .routineLocation: 0.8
+        case .medication: 0.25
+        case .timing: 0.5
+        case .routine: 0.75
         case .scanChoice: 1
         case .scanReady: 0.5
         case .scanHold: 1
@@ -38,11 +36,11 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
 
     /// The back stack that leads to a route, so jumping from the debug menu still lets you go back.
     static func trail(to route: Route) -> [Route] {
-        let setup: [Route] = [.pairing, .medication, .timing, .routine, .routineLocation, .scanChoice]
+        let setup: [Route] = [.pairing, .medication, .timing, .routine, .scanChoice]
         switch route {
         case .welcome: return []
         case .home: return [.home]
-        case .pairing, .medication, .timing, .routine, .routineLocation, .scanChoice:
+        case .pairing, .medication, .timing, .routine, .scanChoice:
             return Array(setup.prefix { $0 != route }) + [route]
         case .roomSuggestion: return setup + [.roomSuggestion]
         case .scanReady: return setup + [.scanReady]
@@ -84,7 +82,7 @@ enum PairingStatus: String, Sendable {
 /// Everything the debug menu can jump to, including states that share a route.
 enum DebugDestination: String, CaseIterable, Identifiable, Sendable {
     case welcome, pairConnect, pairConnecting, pairConnected, pairNotFound
-    case medication, timing, routine, routineLocation, scanChoice, roomSuggestion
+    case medication, timing, routine, scanChoice, roomSuggestion
     case scanReady, scanHold, scanning, scanPaused, scanComplete
     case space, pinning, spotReveal, spotChoose, placeBottle
     case home, homeSkipped
@@ -101,7 +99,6 @@ enum DebugDestination: String, CaseIterable, Identifiable, Sendable {
         case .medication: "C · Medication"
         case .timing: "D · When you take it"
         case .routine: "E · Your routine"
-        case .routineLocation: "E2 · Routine location"
         case .scanChoice: "F · Scan your space?"
         case .roomSuggestion: "G · Room suggestion"
         case .scanReady: "H1 · Get ready"

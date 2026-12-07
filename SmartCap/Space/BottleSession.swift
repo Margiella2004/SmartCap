@@ -2,8 +2,8 @@ import Observation
 import SwiftUI
 
 /// Carrying the pill bottle around the 3D space: picking it up, moving it live,
-/// snapping onto surfaces, hovering over another room to move there, and putting
-/// it down.
+/// snapping onto surfaces, carrying it over another room to move there, and
+/// putting it down.
 ///
 /// The bottle itself lives in the scene. This turns touches into where it should
 /// go, keeps the snap, and tells the model where it ended up.
@@ -35,13 +35,12 @@ final class BottleSession {
     /// From the finger to the aimed spot, at the moment the bottle was picked up.
     @ObservationIgnored private var grabOffset = CGSize.zero
 
-    /// The other rooms' drop zones, as rectangles in the view.
-    @ObservationIgnored private var dropZones: [String: CGRect] = [:]
     @ObservationIgnored private var hoverTask: Task<Void, Never>?
     @ObservationIgnored private var followTask: Task<Void, Never>?
     @ObservationIgnored private var feedbackTask: Task<Void, Never>?
-    /// After a move to another room, the finger has to leave the drop zones before
-    /// it can trigger another. A new room's zone can appear right under it.
+    /// After a move to another room, the bottle has to be back over the room on
+    /// screen before it can trigger another. The camera is still travelling, and
+    /// a third room can pass under a finger that isn't moving.
     @ObservationIgnored private var mustLeaveZones = false
     /// The room this session is moving the view to, so the screen doesn't treat
     /// the change of room as a reason to put the bottle back.
@@ -144,11 +143,12 @@ final class BottleSession {
 
         if let snappedObjectID {
             controller.holdBottle(over: snappedObjectID)
+            updateRoomHover(over: nil)
         } else {
-            controller.carryBottle(above: controller.surface(under: aim))
+            let ground = controller.surface(under: aim)
+            controller.carryBottle(above: ground)
+            updateRoomHover(over: ground)
         }
-
-        updateRoomHover(finger: finger)
     }
 
     /// The finger lifted.
@@ -205,17 +205,6 @@ final class BottleSession {
         return true
     }
 
-    /// A surface picked from the "Choose from a list" sheet. It opens the surface's
-    /// room if another one is on screen, then places the bottle exactly as a tap does.
-    func sendFromList(_ objectID: String) {
-        guard !isCarrying, let object = model.space?.object(objectID), object.isBottleSafe else { return }
-        if let focused = model.focusedRoomID, focused != object.roomId {
-            controller.setFocus(roomID: object.roomId)
-            model.focusRoom(object.roomId)
-        }
-        send(to: objectID)
-    }
-
     private func announcePlacement(_ objectID: String) {
         guard let object = model.space?.object(objectID) else { return }
         let warning = object.warning.map { " \($0.label)." } ?? ""
@@ -269,12 +258,6 @@ final class BottleSession {
 
     // MARK: Moving to another room
 
-    /// Where the other rooms' drop zones are in the view. They only exist while
-    /// the bottle is being carried inside a room.
-    func setDropZones(_ zones: [String: CGRect]) {
-        dropZones = zones
-    }
-
     /// The room on screen changed. If this session caused it, the carry goes on;
     /// anything else puts the bottle back first.
     func focusDidChange(to roomID: String?) {
@@ -287,13 +270,16 @@ final class BottleSession {
         controller.setFocus(roomID: roomID)
     }
 
-    /// Holding the bottle over another room for half a second opens that room.
-    /// A bottle that has snapped onto a surface never counts as hovering, so a
-    /// surface near the edge can't be mistaken for a move.
-    private func updateRoomHover(finger: CGPoint) {
-        let zone = snappedObjectID == nil
-            ? dropZones.first { $0.value.insetBy(dx: -10, dy: -5).contains(finger) }?.key
-            : nil
+    /// Inside a room, carrying the bottle out over a neighbouring room and holding
+    /// it there for half a second moves the view to that room. `ground` is the
+    /// point in the home under the bottle. A bottle that has snapped onto a
+    /// surface passes `nil`: it is staying where it is.
+    private func updateRoomHover(over ground: SIMD3<Double>?) {
+        var zone: String?
+        if let ground, let focused = model.focusedRoomID,
+           let room = model.space?.room(containingX: ground.x, z: ground.z), room.id != focused {
+            zone = room.id
+        }
 
         if mustLeaveZones {
             if zone == nil { mustLeaveZones = false }
@@ -303,6 +289,7 @@ final class BottleSession {
 
         hoverTask?.cancel()
         hoverRoomID = zone
+        controller.setHoverRoom(zone)
         guard let zone else { return }
 
         hoverTask = Task { [weak self] in
@@ -315,6 +302,7 @@ final class BottleSession {
         hoverTask?.cancel()
         hoverTask = nil
         hoverRoomID = nil
+        controller.setHoverRoom(nil)
     }
 
     private func moveToRoom(_ roomID: String) {

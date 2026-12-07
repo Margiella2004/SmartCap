@@ -65,9 +65,8 @@ private struct SpaceCanvas: View {
     /// window. The model is framed in whatever is left between them.
     @State private var headingBottom: CGFloat = 0
     @State private var controlsTop: CGFloat = 0
-    /// Where each "move to this room" chip is, in the window.
-    @State private var chipFrames: [String: CGRect] = [:]
-    @State private var isChoosingFromList = false
+    /// The room whose routine tag is open, if one is.
+    @State private var openTag: RoomKind?
     @State private var isConfirmingWarning = false
     /// "Keep it here anyway" was tapped: go ahead once the sheet has closed.
     @State private var keepsWarnedSpot = false
@@ -94,7 +93,7 @@ private struct SpaceCanvas: View {
                     .simultaneousGesture(pinchGesture)
                     .accessibilityHidden(true)
 
-                RoomLabels(controller: controller, isHidden: isFocused || session.isCarrying)
+                RoomLabels(controller: controller, isHidden: isFocused || session.isCarrying, openTag: $openTag)
                     .ignoresSafeArea()
 
                 if model.debug.showSnapRadii {
@@ -112,10 +111,7 @@ private struct SpaceCanvas: View {
         .foregroundStyle(palette.ink)
         .onChange(of: model.focusedRoomID) { _, roomID in
             session.focusDidChange(to: roomID)
-            updateDropZones()
-        }
-        .onChange(of: chipFrames) {
-            updateDropZones()
+            openTag = nil
         }
         .onChange(of: reduceMotion, initial: true) { _, isReduced in
             controller.reduceMotion = isReduced
@@ -128,12 +124,6 @@ private struct SpaceCanvas: View {
             guard let roomID else { return }
             controller.playRise(roomID: roomID, delay: 0.45)
             model.rescannedRoomID = nil
-        }
-        .sheet(isPresented: $isChoosingFromList) {
-            SurfaceListSheet(surfaces: controller.allSurfaces, rooms: controller.space.rooms, chosenID: model.chosenSpotID) { objectID in
-                isChoosingFromList = false
-                session.sendFromList(objectID)
-            }
         }
         .sheet(isPresented: $isConfirmingWarning, onDismiss: {
             if keepsWarnedSpot {
@@ -172,10 +162,6 @@ private struct SpaceCanvas: View {
         return CGRect(x: 16, y: top, width: full.width - 32, height: max(bottom - top, 120))
     }
 
-    private func updateDropZones() {
-        session.setDropZones(chipFrames.filter { $0.key != model.focusedRoomID })
-    }
-
     // MARK: Chrome
 
     private var chrome: some View {
@@ -188,9 +174,8 @@ private struct SpaceCanvas: View {
             // The model shows through here.
             Color.clear
                 .frame(maxWidth: .infinity, minHeight: 120, maxHeight: .infinity)
-                .overlay(alignment: .trailing) { roomChips }
-                .overlay(alignment: .bottom) { hintPill }
-                .allowsHitTesting(false)
+                .overlay(alignment: .topLeading) { unassignedTag }
+                .overlay(alignment: .bottom) { hintPill.allowsHitTesting(false) }
 
             controls
                 .onGeometryChange(for: CGFloat.self) { proxy in
@@ -302,48 +287,26 @@ private struct SpaceCanvas: View {
                 }
                 .disabled(model.chosenSpotID == nil)
 
-                // Side by side where they fit, stacked where they don't.
-                ViewThatFits(in: .horizontal) {
-                    HStack(spacing: 0) {
-                        rescanControl
-                        listButton
-                    }
-                    VStack(spacing: 0) {
-                        rescanControl
-                        listButton
-                    }
-                }
+                rescanControl
             }
             .frame(maxWidth: .infinity)
         }
     }
 
-    /// While the bottle is being carried inside a room, the other rooms line up on
-    /// the right edge. Holding the bottle over one for half a second moves there.
+    /// Activities with no room have no room to hang their tag on, so it sits in
+    /// the corner of the overview.
     @ViewBuilder
-    private var roomChips: some View {
-        if isFocused, session.isCarrying {
-            VStack(alignment: .trailing, spacing: 8) {
-                Text("Hold over a room to move there")
-                    .font(.caption)
-                    .foregroundStyle(palette.secondary)
-                    .multilineTextAlignment(.trailing)
-                    .frame(maxWidth: 130, alignment: .trailing)
-                ForEach(controller.space.rooms.filter { $0.id != model.focusedRoomID }) { room in
-                    RoomDropChip(
-                        name: room.name,
-                        isHovered: session.hoverRoomID == room.id,
-                        fillDuration: reduceMotion ? 0 : BottleSession.roomHoverDelay
-                    )
-                    .onGeometryChange(for: CGRect.self) { proxy in
-                        proxy.frame(in: .global)
-                    } action: { frame in
-                        chipFrames[room.id] = frame
-                    }
-                }
-            }
+    private var unassignedTag: some View {
+        if !isFocused, !session.isCarrying,
+           let group = model.routineGroups.first(where: { $0.room == .other }) {
+            RoutineTag(
+                room: .other, name: RoomKind.other.groupTitle, items: group.items,
+                isOpen: openTag == .other,
+                onToggle: { openTag = openTag == .other ? nil : .other },
+                onOpenRoom: nil
+            )
+            .padding(.top, 4)
             .transition(.opacity)
-            .accessibilityHidden(true)
         }
     }
 
@@ -367,12 +330,6 @@ private struct SpaceCanvas: View {
                     .contentShape(Rectangle())
             }
         }
-    }
-
-    /// The way to choose a surface without touching the 3D model, which VoiceOver can't reach.
-    private var listButton: some View {
-        LinkButton("Choose from a list") { isChoosingFromList = true }
-            .accessibilityHint("Lists every table and shelf by room")
     }
 
     private func turnButton(steps: Int) -> some View {
@@ -444,6 +401,7 @@ private struct SpaceCanvas: View {
 
     /// Works out what a new touch is on: the bottle first, then a room.
     private func began(at point: CGPoint) -> Touch {
+        openTag = nil
         if session.begin(at: point) {
             return .bottle
         }
@@ -469,73 +427,6 @@ private struct SpaceCanvas: View {
     private func didTurn(by steps: Int) {
         Haptics.play(.rotate)
         model.log.record("space_rotated", ["steps": String(steps), "room": model.focusedRoomID ?? "overview"])
-    }
-}
-
-/// Every surface the bottle can go on, grouped by room, with any warning spelled
-/// out. Choosing one places the bottle the same way a tap on the model does.
-private struct SurfaceListSheet: View {
-    @Environment(\.dismiss) private var dismiss
-    let surfaces: [SpaceObject]
-    let rooms: [Room]
-    let chosenID: String?
-    let onSelect: (String) -> Void
-
-    var body: some View {
-        NavigationStack {
-            List {
-                ForEach(rooms.filter { room in surfaces.contains { $0.roomId == room.id } }) { room in
-                    Section(room.name) {
-                        ForEach(surfaces.filter { $0.roomId == room.id }) { surface in
-                            row(surface)
-                        }
-                    }
-                }
-            }
-            .navigationTitle("Choose a spot")
-            .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Cancel") { dismiss() }
-                }
-            }
-        }
-        .tint(.black)
-        .preferredColorScheme(.light)
-    }
-
-    private func row(_ surface: SpaceObject) -> some View {
-        let isChosen = surface.id == chosenID
-
-        return Button {
-            onSelect(surface.id)
-        } label: {
-            HStack(spacing: 12) {
-                VStack(alignment: .leading, spacing: 3) {
-                    Text(surface.titleName)
-                        .font(.body)
-                        .foregroundStyle(Color.black)
-                    if let warning = surface.warning {
-                        Label(warning.label, systemImage: "exclamationmark.triangle")
-                            .font(.footnote)
-                            .foregroundStyle(Palette.light.secondary)
-                    }
-                }
-                Spacer(minLength: 8)
-                if isChosen {
-                    Image(systemName: "checkmark")
-                        .font(.body.weight(.semibold))
-                        .foregroundStyle(Color.black)
-                        .accessibilityHidden(true)
-                }
-            }
-            .frame(minHeight: 44)
-            .contentShape(Rectangle())
-        }
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel(surface.titleName)
-        .accessibilityValue([surface.warning?.label, isChosen ? "The bottle is here" : nil].compactMap(\.self).joined(separator: ". "))
-        .accessibilityAddTraits(isChosen ? [.isButton, .isSelected] : .isButton)
     }
 }
 
@@ -591,31 +482,6 @@ private struct BottleTray: View {
     }
 }
 
-/// Another room, as a place to carry the bottle to. It fills in while the bottle
-/// is held over it; when it is full, the view moves to that room.
-private struct RoomDropChip: View {
-    @Environment(\.palette) private var palette
-    let name: String
-    let isHovered: Bool
-    let fillDuration: TimeInterval
-
-    var body: some View {
-        HStack(spacing: 6) {
-            Text(name)
-            Image(systemName: "arrow.right")
-                .font(.caption.weight(.semibold))
-        }
-        .font(.subheadline.weight(.medium))
-        .foregroundStyle(isHovered ? palette.paper : palette.ink)
-        .padding(.horizontal, 14)
-        .frame(minHeight: 44)
-        .background(isHovered ? palette.ink : palette.paper, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.ink, style: StrokeStyle(lineWidth: 1.5, dash: isHovered ? [] : [4, 4])))
-        .fixedSize()
-        .animation(isHovered ? .linear(duration: fillDuration) : .cap, value: isHovered)
-    }
-}
-
 /// The choice of views in the top-right corner: the 3D dollhouse or the top-down plan.
 private struct ViewAngleSwitcher: View {
     @Environment(\.palette) private var palette
@@ -649,49 +515,111 @@ private struct ViewAngleSwitcher: View {
     }
 }
 
-/// The floating label above each room. It follows the model as the camera moves
-/// and always faces the viewer.
+/// The tag floating above each room. It follows the model as the camera moves and
+/// always faces the viewer. A room with activities reads "2 routines · Bedroom";
+/// tapping it opens the tag in place to show them.
 private struct RoomLabels: View {
     @Environment(OnboardingModel.self) private var model
     let controller: SpaceSceneController
     let isHidden: Bool
+    @Binding var openTag: RoomKind?
 
     var body: some View {
         let camera = controller.camera
-        // Where the bottle stands, so a label never sits on top of it.
+        let groups = model.routineGroups
+        // Where the bottle stands, so a tag never sits on top of it.
         let bottle = controller.bottleObjectID
             .flatMap { controller.space.object($0) }
             .map { camera.project($0.topCentre) }
 
-        ZStack {
-            ForEach(controller.space.rooms) { room in
-                let point = camera.project(SIMD3(room.centre.x, 1.15, room.centre.z))
-                let coversBottle = bottle.map { abs($0.x - point.x) < 60 && abs($0.y - 22 - point.y) < 44 } ?? false
-                RoomLabel(name: room.name) {
-                    model.focusRoom(room.id)
+        GeometryReader { proxy in
+            ZStack {
+                ForEach(controller.space.rooms) { room in
+                    let point = camera.project(SIMD3(room.centre.x, 1.15, room.centre.z))
+                    let isOpen = openTag == room.kind
+                    let coversBottle = !isOpen
+                        && (bottle.map { abs($0.x - point.x) < 60 && abs($0.y - 22 - point.y) < 44 } ?? false)
+                    RoutineTag(
+                        room: room.kind, name: room.name,
+                        items: groups.first { $0.room == room.kind }?.items ?? [],
+                        isOpen: isOpen,
+                        onToggle: { openTag = isOpen ? nil : room.kind },
+                        onOpenRoom: {
+                            openTag = nil
+                            model.focusRoom(room.id)
+                        }
+                    )
+                    .opacity(coversBottle ? 0 : 1)
+                    .allowsHitTesting(!coversBottle)
+                    .accessibilityHidden(coversBottle)
+                    // An open tag is wider, so it is kept inside the screen.
+                    .position(
+                        x: isOpen ? min(max(point.x, 136), max(proxy.size.width - 136, 136)) : point.x,
+                        y: isOpen ? min(max(point.y, 250), max(proxy.size.height - 330, 250)) : point.y
+                    )
+                    .zIndex(isOpen ? 1 : 0)
                 }
-                .opacity(coversBottle ? 0 : 1)
-                .allowsHitTesting(!coversBottle)
-                .accessibilityHidden(coversBottle)
-                .position(point)
             }
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
         .opacity(isHidden ? 0 : 1)
         .allowsHitTesting(!isHidden)
         .accessibilityHidden(isHidden)
         .animation(.cap, value: isHidden)
+        .animation(.cap, value: openTag)
     }
 }
 
-private struct RoomLabel: View {
+/// One room's tag. Closed, it is a small label: "2 routines · Bedroom", or just
+/// the room's name if nothing happens there. Open, it lists the room's
+/// activities; the pencil turns them into checkboxes, so the ticked ones can be
+/// moved to another room or removed.
+private struct RoutineTag: View {
+    @Environment(OnboardingModel.self) private var model
     @Environment(\.palette) private var palette
+
+    let room: RoomKind
     let name: String
-    let action: () -> Void
+    let items: [RoutineItem]
+    let isOpen: Bool
+    let onToggle: () -> Void
+    /// Zooms into the room. `nil` for the unassigned tag, which has no room.
+    let onOpenRoom: (() -> Void)?
+
+    @State private var isEditing = false
+    @State private var selection: Set<UUID> = []
+
+    private var title: String {
+        items.isEmpty ? name : RoutineGroup(room: room, items: items).summary
+    }
 
     var body: some View {
-        Button(action: action) {
-            Text(name)
+        Group {
+            if isOpen, !items.isEmpty {
+                card
+            } else {
+                tag
+            }
+        }
+        .onChange(of: isOpen) {
+            isEditing = false
+            selection = []
+        }
+        .onChange(of: items.isEmpty) { _, isEmpty in
+            // Everything was moved out or removed: close up.
+            if isEmpty, isOpen { onToggle() }
+        }
+    }
+
+    private var tag: some View {
+        Button {
+            if items.isEmpty {
+                onOpenRoom?()
+            } else {
+                onToggle()
+                Haptics.play(.select)
+            }
+        } label: {
+            Text(title)
                 .font(.footnote)
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 9)
@@ -704,8 +632,134 @@ private struct RoomLabel: View {
                 .fixedSize()
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel(name)
-        .accessibilityHint("Opens this room")
+        .accessibilityLabel(title)
+        .accessibilityHint(items.isEmpty ? "Opens this room" : "Shows the activities in this room")
+        .accessibilityAction(named: "Open room") { onOpenRoom?() }
+    }
+
+    private var card: some View {
+        VStack(alignment: .leading, spacing: 0) {
+            HStack(spacing: 2) {
+                Text(name)
+                    .font(.subheadline.weight(.semibold))
+                    .accessibilityAddTraits(.isHeader)
+                Spacer(minLength: 8)
+                iconButton(isEditing ? "checkmark" : "pencil", label: isEditing ? "Done editing" : "Edit activities") {
+                    isEditing.toggle()
+                    selection = []
+                    Haptics.play(.select)
+                }
+                iconButton("xmark", label: "Close", action: onToggle)
+            }
+
+            ForEach(items) { item in
+                Rectangle().fill(palette.hairline).frame(height: 1)
+                row(item)
+            }
+
+            Rectangle().fill(palette.hairline).frame(height: 1)
+            footer
+        }
+        .padding(.leading, 14)
+        .padding(.trailing, 6)
+        .padding(.vertical, 4)
+        .frame(width: 248)
+        .foregroundStyle(palette.ink)
+        .background(palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .overlay(
+            RoundedRectangle(cornerRadius: 16, style: .continuous)
+                .strokeBorder(palette.ink, lineWidth: 1)
+        )
+        .animation(.cap, value: isEditing)
+    }
+
+    private func iconButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
+        Button(action: action) {
+            Image(systemName: systemImage)
+                .font(.footnote.weight(.semibold))
+                .frame(width: 40, height: 40)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    @ViewBuilder
+    private func row(_ item: RoutineItem) -> some View {
+        if isEditing {
+            let isSelected = selection.contains(item.id)
+            Button {
+                if isSelected {
+                    selection.remove(item.id)
+                } else {
+                    selection.insert(item.id)
+                }
+                Haptics.play(.select)
+            } label: {
+                HStack(spacing: 10) {
+                    Image(systemName: isSelected ? "checkmark.square.fill" : "square")
+                        .accessibilityHidden(true)
+                    Text(item.name)
+                        .multilineTextAlignment(.leading)
+                    Spacer(minLength: 0)
+                }
+                .font(.subheadline)
+                .frame(minHeight: 44)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            .accessibilityHint("Select to move or remove")
+        } else {
+            Text(item.name)
+                .font(.subheadline)
+                .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
+        }
+    }
+
+    @ViewBuilder
+    private var footer: some View {
+        if isEditing {
+            HStack(spacing: 8) {
+                Menu {
+                    ForEach(RoomKind.assignable.filter { $0 != room }) { other in
+                        Button(other.name) { move(to: other) }
+                    }
+                    if room != .other {
+                        Button(RoomKind.other.groupTitle) { move(to: .other) }
+                    }
+                } label: {
+                    Text("Move to")
+                        .frame(minHeight: 44)
+                        .contentShape(Rectangle())
+                }
+                .accessibilityLabel("Move selected activities to another room")
+                Spacer(minLength: 8)
+                Button("Remove") {
+                    model.removeActivities(selection)
+                    selection = []
+                    Haptics.play(.drop)
+                }
+                .frame(minHeight: 44)
+                .padding(.trailing, 8)
+                .buttonStyle(.plain)
+                .accessibilityLabel("Remove selected activities")
+            }
+            .font(.subheadline.weight(.medium))
+            .foregroundStyle(selection.isEmpty ? palette.disabled : palette.ink)
+            .disabled(selection.isEmpty)
+        } else if let onOpenRoom {
+            Button("Open room", action: onOpenRoom)
+                .font(.subheadline.weight(.medium))
+                .frame(minHeight: 44)
+                .buttonStyle(.plain)
+        }
+    }
+
+    private func move(to other: RoomKind) {
+        model.moveActivities(selection, to: other)
+        selection = []
+        Haptics.play(.drop)
     }
 }
 

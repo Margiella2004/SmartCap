@@ -87,9 +87,9 @@ To see just the mood screen, choose **Controls → Open check-in**. Use a physic
 
 1. From the welcome screen, tap **Begin setup**. If you’ve used the prototype before and want a clean run, open **Controls → Reset onboarding**. That action clears the app’s saved onboarding state.
 2. Tap **Connect** on the pairing screen. Wait for the simulated cap to connect, then continue. The prototype supplies test battery and pill counts.
-3. Choose a sample medication, review the pill count, pick a dose time, and set the order of your daily activities. Confirm where those activities happen when the flow asks.
+3. Choose a sample medication, review the pill count, and pick a dose time. On the routine screen, set the order of your daily activities and use each activity’s room menu to change where it happens.
 4. Choose **Scan your space** to walk through a simulated room scan. Follow the preparation screens and tap **Start scanning**. On the simulator, wait for the progress to advance. Follow **Done with this room** and **Next: [room]** as they appear. On a phone, allow camera access and pan slowly when prompted.
-5. On **Your space is ready**, continue to the recommended bottle spot. Use **Use this spot** to accept the recommendation or **Choose a different spot** to explore the 3D space and place the bottle on a different surface.
+5. On **Your space is ready**, continue to the list of bottle spots. Select the **Best spot** or a row under **Other spots**, then tap **Use this spot**. Use **Place it in the 3D space** to choose a surface directly on the model. Tap a routine tag in the 3D overview to see the room’s activities.
 6. Follow the placement instructions to reach Home. To try the shorter onboarding path, choose **Skip the scan** in step 4 and save the room suggestion.
 
 The camera and motion feedback come from the phone during a physical device run. The resulting apartment and bottle hardware behavior are simulated for this prototype. The simulator lets you review the flow with the same premade apartment and timed progress. App state is stored locally, and test events can be exported manually from **Controls**.
@@ -101,7 +101,7 @@ Use the simulator first if you’re reviewing the screens. Use a phone to review
 1. Connect the iPhone to the Mac with a data cable, unlock it, and tap **Trust** on the phone if asked. Wait for Xcode to recognize it.
 2. Sign in under **Xcode → Settings → Accounts** or **Apple Accounts**, depending on your version.
 3. In Xcode’s project navigator, select the blue **SmartCap** project and then **SmartCap** under **Targets**.
-4. Open **Signing & Capabilities**. Keep **Automatically manage signing** enabled and choose **your own team or Personal Team** in the **Team** menu. The downloaded project may show the author’s original team in this field. If your team can’t register `design.prototype.smartcap`, change the app’s bundle identifier in your local copy to a unique one your team controls.
+4. Open **Signing & Capabilities**. Keep **Automatically manage signing** enabled and choose **your own team or Personal Team** in the **Team** menu. If your team can’t register `design.prototype.smartcap`, change the app’s bundle identifier in your local copy to a unique one your team controls.
 5. If Xcode asks for Developer Mode, go to **Settings → Privacy & Security → Developer Mode** on the iPhone, enable it, and follow the restart and confirmation prompts. [Apple’s Developer Mode instructions](https://developer.apple.com/documentation/xcode/enabling-developer-mode-on-a-device)
 6. Select the phone in the Xcode run destination menu and press **⌘R**. Open the scan flow and allow camera access when iOS asks.
 
