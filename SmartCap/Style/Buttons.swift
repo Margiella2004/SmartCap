@@ -1,24 +1,5 @@
+import AchooDesignSystem
 import SwiftUI
-
-/// The one primary action on a screen: a full-width pill in ink, text in paper.
-struct PrimaryButtonStyle: ButtonStyle {
-    @Environment(\.palette) private var palette
-    @Environment(\.isEnabled) private var isEnabled
-
-    func makeBody(configuration: Configuration) -> some View {
-        configuration.label
-            .font(.body.weight(.medium))
-            .foregroundStyle(palette.paper)
-            .multilineTextAlignment(.center)
-            .padding(.horizontal, 24)
-            .padding(.vertical, 12)
-            .frame(maxWidth: .infinity, minHeight: Metrics.buttonHeight)
-            .background(isEnabled ? palette.ink : palette.disabled, in: Capsule())
-            .contentShape(Capsule())
-            .scaleEffect(configuration.isPressed ? 0.97 : 1)
-            .animation(.cap, value: configuration.isPressed)
-    }
-}
 
 /// The quiet secondary action: plain text, centred under the primary button.
 struct LinkButtonStyle: ButtonStyle {
@@ -26,7 +7,7 @@ struct LinkButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body)
+            .achooTypography(BrandType.action)
             .foregroundStyle(palette.ink)
             .padding(.horizontal, 16)
             .frame(minHeight: 44)
@@ -41,12 +22,13 @@ struct RoundIconButtonStyle: ButtonStyle {
 
     func makeBody(configuration: Configuration) -> some View {
         configuration.label
-            .font(.body.weight(.medium))
+            .achooTypography(BrandType.action)
             .foregroundStyle(palette.ink)
-            .frame(width: 48, height: 48)
-            .background(palette.paper, in: Circle())
+            .frame(width: BrandSize.compactAction, height: BrandSize.compactAction)
+            .background(palette.fill, in: Circle())
             .overlay(Circle().strokeBorder(palette.hairline, lineWidth: 1))
-            .contentShape(Circle())
+            .frame(width: BrandSize.touch, height: BrandSize.touch)
+            .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.cap, value: configuration.isPressed)
     }
@@ -62,8 +44,7 @@ struct PrimaryButton: View {
     }
 
     var body: some View {
-        Button(title, action: action)
-            .buttonStyle(PrimaryButtonStyle())
+        AchooAction(title, icon: .arrow, action: action)
     }
 }
 

@@ -1,19 +1,20 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// Progress is a thin line at the very top of the screen. Never a step counter.
 struct ProgressLine: View {
-    @Environment(\.palette) private var palette
     let value: Double
 
     var body: some View {
         GeometryReader { proxy in
             ZStack(alignment: .leading) {
-                Rectangle().fill(palette.hairline)
-                Rectangle().fill(palette.ink)
+                Capsule().fill(BrandColor.unvisited)
+                Capsule().fill(BrandColor.navy)
                     .frame(width: proxy.size.width * min(max(value, 0), 1))
             }
         }
-        .frame(height: 2)
+        .frame(height: BrandSize.progress)
+        .padding(.horizontal, BrandSpace.page)
         .animation(.cap, value: value)
         .accessibilityElement()
         .accessibilityLabel("Setup progress")
@@ -21,7 +22,7 @@ struct ProgressLine: View {
     }
 }
 
-/// A large choice row. The selected row is inverted.
+/// A large choice row with the Achoo selected surface and radio marker.
 struct SelectableRow: View {
     @Environment(\.palette) private var palette
 
@@ -32,29 +33,31 @@ struct SelectableRow: View {
 
     var body: some View {
         Button(action: action) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text(title)
-                    .font(.rowTitle)
-                if let detail {
-                    Text(detail)
-                        .font(.subheadline)
-                        .foregroundStyle(isSelected ? palette.paper.opacity(0.7) : palette.secondary)
+            HStack(alignment: .top, spacing: BrandSpace.small) {
+                VStack(alignment: .leading, spacing: BrandSpace.micro) {
+                    AchooText(title, BrandType.fieldValue, color: palette.ink)
+                    if let detail { AchooText(detail, BrandType.reading, color: palette.secondary) }
                 }
+                Spacer(minLength: 0)
+                Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
+                    .font(.system(size: 20))
+                    .foregroundStyle(isSelected ? palette.ink : palette.controlLine)
+                    .accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, 20)
             .padding(.vertical, 20)
-            .foregroundStyle(isSelected ? palette.paper : palette.ink)
+            .foregroundStyle(palette.ink)
             .background(
-                isSelected ? palette.ink : palette.paper,
-                in: RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
+                isSelected ? palette.selection : palette.card,
+                in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
             )
             .overlay(
-                RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
-                    .strokeBorder(isSelected ? palette.ink : palette.hairline, lineWidth: 1)
+                RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
+                    .strokeBorder(isSelected ? palette.controlLine : palette.hairline, lineWidth: 1)
             )
-            .contentShape(RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .animation(.cap, value: isSelected)
@@ -73,9 +76,7 @@ struct CheckRow: View {
     var body: some View {
         Button(action: action) {
             HStack(spacing: 12) {
-                Text(title)
-                    .font(.body)
-                    .fontWeight(isSelected ? .semibold : .regular)
+                AchooText(title, isSelected ? BrandType.fieldValue : BrandType.searchLabel, color: palette.ink)
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 12)
                 Image(systemName: "checkmark")
@@ -107,17 +108,17 @@ struct TagChip: View {
         HStack(spacing: 6) {
             if let systemImage {
                 Image(systemName: systemImage)
-                    .font(.subheadline)
+                    .achooTypography(BrandType.guidance)
                     .accessibilityHidden(true)
             }
             Text(title)
-                .font(.body)
+                .achooTypography(BrandType.medium)
         }
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
-        .foregroundStyle(isInverted ? palette.paper : palette.ink)
-        .background(isInverted ? palette.ink : palette.paper, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.ink, lineWidth: 1))
+        .foregroundStyle(palette.ink)
+        .background(isInverted ? palette.selection : palette.card, in: Capsule())
+        .overlay(Capsule().strokeBorder(palette.controlLine, lineWidth: 1))
     }
 }
 
@@ -135,10 +136,10 @@ struct Card<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .foregroundStyle(palette.ink)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous))
+        .background(isEmphasised ? palette.selection : palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
-                .strokeBorder(isEmphasised ? palette.ink : palette.hairline, lineWidth: isEmphasised ? 2 : 1)
+            RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
+                .strokeBorder(isEmphasised ? palette.controlLine : palette.hairline, lineWidth: 1)
         )
     }
 }
@@ -154,7 +155,7 @@ struct HelperText: View {
 
     var body: some View {
         Text(text)
-            .font(.subheadline)
+            .achooTypography(BrandType.guidance)
             .foregroundStyle(palette.secondary)
             .fixedSize(horizontal: false, vertical: true)
     }
@@ -169,12 +170,12 @@ struct IconRow: View {
     var body: some View {
         HStack(alignment: .firstTextBaseline, spacing: 14) {
             Image(systemName: systemImage)
-                .font(.body)
+                .achooTypography(BrandType.body)
                 .foregroundStyle(palette.secondary)
                 .frame(width: 26)
                 .accessibilityHidden(true)
             Text(text)
-                .font(.body)
+                .achooTypography(BrandType.body)
                 .fixedSize(horizontal: false, vertical: true)
         }
     }

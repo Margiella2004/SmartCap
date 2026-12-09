@@ -36,6 +36,20 @@
                ReferencedContainer = "container:SmartCap.xcodeproj">
             </BuildableReference>
          </BuildActionEntry>
+         <BuildActionEntry
+            buildForTesting = "YES"
+            buildForRunning = "NO"
+            buildForProfiling = "NO"
+            buildForArchiving = "NO"
+            buildForAnalyzing = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5A327BEB74BADE79D35154F8"
+               BuildableName = "SmartCapUITests.xctest"
+               BlueprintName = "SmartCapUITests"
+               ReferencedContainer = "container:SmartCap.xcodeproj">
+            </BuildableReference>
+         </BuildActionEntry>
       </BuildActionEntries>
    </BuildAction>
    <TestAction
@@ -62,6 +76,17 @@
                BlueprintIdentifier = "9DF4BBAD631C18C407B73259"
                BuildableName = "SmartCapTests.xctest"
                BlueprintName = "SmartCapTests"
+               ReferencedContainer = "container:SmartCap.xcodeproj">
+            </BuildableReference>
+         </TestableReference>
+         <TestableReference
+            skipped = "NO"
+            parallelizable = "NO">
+            <BuildableReference
+               BuildableIdentifier = "primary"
+               BlueprintIdentifier = "5A327BEB74BADE79D35154F8"
+               BuildableName = "SmartCapUITests.xctest"
+               BlueprintName = "SmartCapUITests"
                ReferencedContainer = "container:SmartCap.xcodeproj">
             </BuildableReference>
          </TestableReference>

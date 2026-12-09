@@ -1,63 +1,78 @@
+import AchooDesignSystem
 import SwiftUI
 
-/// Black, white and greys only. A screen is either light (black on white) or
-/// inverted (white on black); components read the palette and never name a colour.
+/// The Achoo workflow palette. The live camera uses an inverse overlay with
+/// light text to keep instructions readable against the camera feed.
 struct Palette: Sendable, Equatable {
     var ink: Color
     var paper: Color
-    /// Grey body and helper text.
+    var card: Color
     var secondary: Color
-    /// Thin dividers and quiet outlines.
     var hairline: Color
-    /// Quiet filled areas, like a search field.
     var fill: Color
-    /// A primary button that can't be pressed yet.
     var disabled: Color
+    var accent: Color
+    var onAccent: Color
+    var controlLine: Color
+    var selection: Color
 
     static let light = Palette(
-        ink: .black,
-        paper: .white,
-        secondary: Color(white: 0.42),
-        hairline: Color(white: 0.86),
-        fill: Color(white: 0.955),
-        disabled: Color(white: 0.78)
+        ink: BrandColor.ink,
+        paper: BrandColor.paper,
+        card: BrandColor.card,
+        secondary: BrandColor.supporting,
+        hairline: BrandColor.cardBorder,
+        fill: BrandColor.quiet,
+        disabled: BrandColor.disabled,
+        accent: BrandColor.accent,
+        onAccent: BrandColor.ink,
+        controlLine: BrandColor.controlBorder,
+        selection: BrandColor.successSurface
     )
 
     static let inverted = Palette(
-        ink: .white,
-        paper: .black,
-        secondary: Color(white: 0.64),
-        hairline: Color(white: 0.28),
-        fill: Color(white: 0.13),
-        disabled: Color(white: 0.36)
+        ink: BrandColor.card,
+        paper: BrandColor.ink,
+        card: BrandColor.ink,
+        secondary: BrandColor.paper,
+        hairline: BrandColor.controlBorder,
+        fill: BrandColor.supporting,
+        disabled: BrandColor.disabledInk,
+        accent: BrandColor.accent,
+        onAccent: BrandColor.ink,
+        controlLine: BrandColor.controlBorder,
+        selection: BrandColor.supporting
     )
 }
+
+typealias BrandColor = AchooTokens.Palette
+typealias BrandType = AchooTokens.Typography
+typealias BrandSpace = AchooTokens.Space
+typealias BrandRadius = AchooTokens.Radius
+typealias BrandSize = AchooTokens.Size
 
 extension EnvironmentValues {
     @Entry var palette: Palette = .light
 }
 
 extension View {
-    /// White on black, for the pairing screens.
     func inverted(_ isInverted: Bool = true) -> some View {
         environment(\.palette, isInverted ? .inverted : .light)
     }
 }
 
 enum Metrics {
-    static let margin: CGFloat = 24
-    static let buttonHeight: CGFloat = 56
-    static let cornerRadius: CGFloat = 18
-    static let rowSpacing: CGFloat = 12
+    static let margin = BrandSpace.page
+    static let buttonHeight = BrandSize.action
+    static let cornerRadius = BrandRadius.field
+    static let rowSpacing = BrandSpace.small
 }
 
 extension Animation {
-    /// The default spring: quick, physical, a little bounce.
     static let cap = Animation.spring(response: 0.35, dampingFraction: 0.75)
 }
 
 extension Font {
-    /// Large, light titles, like Oura's setup screens.
-    static let screenTitle = Font.system(.largeTitle, weight: .light)
-    static let rowTitle = Font.system(.title3, weight: .regular)
+    @MainActor static var screenTitle: Font { BrandType.hero.font }
+    @MainActor static var rowTitle: Font { BrandType.fieldValue.font }
 }

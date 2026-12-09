@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// The navigation shell: one stack driven by `Route`, the scan as a full-screen
@@ -15,11 +16,10 @@ struct RootView: View {
                     RouteView(route: route)
                 }
         }
-        .tint(route.isInverted ? .white : .black)
+        .tint(BrandColor.ink)
         .overlay(alignment: .top) {
             if let progress = route.progress {
                 ProgressLine(value: progress)
-                    .inverted(route.isInverted)
                     // Sits in the gap under the status bar, clear of the back button.
                     .offset(y: -5)
                     .transition(.opacity)
@@ -33,11 +33,11 @@ struct RootView: View {
             ScanScreen()
                 .environment(model)
                 .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) { controllerButton }
-                .sheet(isPresented: debugMenuBinding(overScan: true), onDismiss: model.applyPendingPrototypeScenario) {
+                .sheet(isPresented: debugMenuBinding(overScan: true)) {
                     DebugMenu().environment(model)
                 }
         }
-        .sheet(isPresented: debugMenuBinding(overScan: false), onDismiss: model.applyPendingPrototypeScenario) {
+        .sheet(isPresented: debugMenuBinding(overScan: false)) {
             DebugMenu().environment(model)
         }
         .background {
@@ -54,9 +54,9 @@ struct RootView: View {
         .onChange(of: model.debug, initial: true) {
             model.applyDebugSettings()
         }
-        // Colours come from the palette, so this only steers system chrome:
-        // a light status bar and back button on the inverted screens.
-        .preferredColorScheme(route.isInverted ? .dark : .light)
+        // Keep light controls on tan even when the navy header needs a light system status bar.
+        .environment(\.colorScheme, .light)
+        .preferredColorScheme(route == .welcome || route == .pairing || route == .home ? .dark : .light)
     }
 
     /// The prototype's "Controls" button. It only exists in DEBUG builds, or
@@ -64,13 +64,8 @@ struct RootView: View {
     @ViewBuilder
     private var controllerButton: some View {
         if PrototypeControls.isAvailable {
-            Button { model.isDebugMenuPresented = true } label: {
-                Label("Controls", systemImage: "slider.horizontal.3")
-                    .font(.caption.weight(.medium))
-                    .padding(12)
-                    .foregroundStyle(.black)
-                    .background(.white, in: Capsule())
-                    .overlay(Capsule().strokeBorder(.gray.opacity(0.4)))
+            AchooAction("Controls", style: .quiet, compact: true, fullWidth: false) {
+                model.isDebugMenuPresented = true
             }
             .accessibilityLabel("Open state controller")
             .padding(.trailing, 12)
@@ -82,7 +77,7 @@ struct RootView: View {
     /// attached in both places and each one only answers for its own layer.
     private func debugMenuBinding(overScan: Bool) -> Binding<Bool> {
         Binding(
-            get: { model.isDebugMenuPresented && model.isScanPresented == overScan && (overScan || model.bottlePhase == nil) },
+            get: { model.isDebugMenuPresented && model.isScanPresented == overScan },
             set: { if !$0 { model.isDebugMenuPresented = false } }
         )
     }
@@ -92,15 +87,23 @@ struct RootView: View {
 struct RouteView: View {
     @Environment(OnboardingModel.self) private var model
     let route: Route
+    @State private var appeared: Date?
 
     var body: some View {
         screen
-            .inverted(route.isInverted)
+            .toolbarVisibility(route == .home ? .hidden : .automatic, for: .navigationBar)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(route == .home || route == .scanComplete)
             .onAppear {
+                appeared = Date()
                 model.log.record("screen_view", ["screen": route.rawValue])
+            }
+            .onDisappear {
+                guard let start = appeared else { return }
+                appeared = nil
+                let seconds = Date().timeIntervalSince(start)
+                model.log.record("screen_time", ["screen": route.rawValue, "seconds": String(format: "%.1f", seconds)])
             }
     }
 
@@ -121,6 +124,7 @@ struct RouteView: View {
         case .space: SpaceScreen()
         case .placeBottle: PlaceBottleScreen()
         case .home: HomeScreen()
+        default: PlannedScreenView(route: route)
         }
     }
 }

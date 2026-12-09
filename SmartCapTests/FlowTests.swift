@@ -16,62 +16,6 @@ final class InMemorySpaceStore: SpaceStore {
 @MainActor
 @Suite("Flow state machine")
 struct FlowTests {
-    @Test func controllerScenariosLoadWithoutSavingAndCanReset() {
-        let store = InMemorySpaceStore()
-        let model = makeModel(store: store)
-        for scenario in PrototypeScenario.allCases {
-            model.isDebugMenuPresented = true
-            model.selectPrototypeScenario(scenario)
-            #expect(!model.isDebugMenuPresented)
-            #expect(model.pendingPrototypeScenario == scenario)
-            model.applyPendingPrototypeScenario()
-            #expect(model.currentRoute == .home)
-            #expect(model.pendingPrototypeScenario == nil)
-            #expect(store.saved == nil)
-        }
-        model.selectPrototypeScenario(.taken)
-        model.applyPendingPrototypeScenario()
-        #expect(model.hasRecordedDose())
-        #expect(model.pillCount == 29)
-        model.selectPrototypeScenario(.ready)
-        model.applyPendingPrototypeScenario()
-        #expect(!model.hasRecordedDose())
-        #expect(model.pillCount == 30)
-        #expect(model.bottlePhase == nil)
-        #expect(model.cap != nil)
-        model.selectPrototypeScenario(.bluetoothOff)
-        model.applyPendingPrototypeScenario()
-        #expect(model.bottlePhase == .failed(.bluetoothOff))
-        model.selectPrototypeScenario(.unpaired)
-        model.applyPendingPrototypeScenario()
-        #expect(model.cap == nil)
-        #expect(model.bottlePhase == nil)
-    }
-
-    @Test func confirmingDoseDecrementsOnceAndSurvivesRelaunch() {
-        let store = InMemorySpaceStore()
-        let model = makeModel(store: store)
-        let date = Date()
-        #expect(model.recordDose(at: date))
-        #expect(model.pillCount == 29)
-        #expect(!model.recordDose(at: date))
-        #expect(model.pillCount == 29)
-        let restored = makeModel(store: store)
-        #expect(restored.hasRecordedDose(on: date))
-        #expect(restored.pillCount == 29)
-        let tomorrow = Calendar.current.date(byAdding: .day, value: 1, to: date)!
-        #expect(restored.recordDose(at: tomorrow))
-        #expect(restored.pillCount == 28)
-    }
-
-    @Test func emptyBottleCannotRecordDose() {
-        let model = makeModel()
-        model.setPillCount(0)
-        #expect(!model.recordDose())
-        #expect(model.pillCount == 0)
-        #expect(model.lastDoseTakenAt == nil)
-    }
-
     @Test func olderSavedOnboardingStillLoadsWithoutDoseDate() throws {
         let store = InMemorySpaceStore()
         let model = makeModel(store: store)
@@ -99,83 +43,24 @@ struct FlowTests {
         #expect(decoded.cap == nil)
     }
 
-    @Test func bottleTapUnlocksViaServiceAndConfirmsDose() async {
-        let cap = MockCapService()
-        cap.timings = .init(find: 0.01, connect: 0.01, giveUp: 0.03, unlockIdentify: 0.01, unlockOpen: 0.01, unlockTimeout: 0.02)
-        let store = InMemorySpaceStore()
-        let logURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        let model = OnboardingModel(capService: cap, store: store, log: EventLog(fileURL: logURL))
-        model.cap = CapInfo(pillCount: 30, batteryPercent: 100)
-        model.finishOnboarding()
-
-        model.triggerBottleTap(source: "long_press")
-        #expect(model.bottlePhase == .identifying)
-        await wait { model.bottlePhase == .unlocked }
-        #expect(model.bottlePhase == .unlocked)
-        #expect(!model.isManualBottleEntry)
-
-        #expect(model.confirmDoseFromSheet())
-        #expect(model.bottlePhase == .taken)
-        #expect(model.pillCount == 29)
-    }
-
-    @Test func bottleUnlockRespectsCapFailureAndAllowsManualFallback() async {
-        let cap = MockCapService()
-        cap.timings = .init(find: 0.01, connect: 0.01, giveUp: 0.03, unlockIdentify: 0.01, unlockOpen: 0.01, unlockTimeout: 0.02)
-        let logURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        let model = OnboardingModel(capService: cap, store: InMemorySpaceStore(), log: EventLog(fileURL: logURL))
-        model.cap = CapInfo(pillCount: 30, batteryPercent: 100)
-        model.debug.capBehaviour = .bluetoothOff
-
-        model.triggerBottleTap(source: "long_press")
-        await wait { model.bottlePhase == .failed(.bluetoothOff) }
-        #expect(model.bottlePhase == .failed(.bluetoothOff))
-
-        model.switchToManualDoseEntry()
-        #expect(model.bottlePhase == .unlocked)
-        #expect(model.isManualBottleEntry)
-    }
-
-    @Test func bottleTapWithoutPairedCapUsesManualEntry() {
+    @Test func doseAndCheckInLinksOpenHome() throws {
         let model = makeModel()
-        model.cap = nil
-        model.triggerBottleTap(source: "long_press")
-        #expect(model.bottlePhase == .unlocked)
-        #expect(model.isManualBottleEntry)
-    }
-
-    @Test func undoingTodaysDoseRestoresPillCountAndClearsTimestamp() {
-        let store = InMemorySpaceStore()
-        let model = makeModel(store: store)
         model.finishOnboarding()
-        let date = Date()
-
-        #expect(model.confirmDoseFromSheet(at: date))
-        #expect(model.pillCount == 29)
-        #expect(model.hasRecordedDose(on: date))
-
-        model.undoTodaysDose(at: date)
-        #expect(model.pillCount == 30)
-        #expect(!model.hasRecordedDose(on: date))
-        #expect(model.bottlePhase == nil)
-    }
-
-    @Test func tapDeepLinkOpensHomeAndTriggersBottleSheet() async throws {
-        let cap = MockCapService()
-        cap.timings = .init(find: 0.01, connect: 0.01, giveUp: 0.03, unlockIdentify: 0.01, unlockOpen: 0.01, unlockTimeout: 0.02)
-        let logURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        let model = OnboardingModel(capService: cap, store: InMemorySpaceStore(), log: EventLog(fileURL: logURL))
-        model.finishOnboarding()
-        model.cap = CapInfo(pillCount: 30, batteryPercent: 100)
-
-        let url = try #require(URL(string: "smartcap://tap"))
-        model.handle(url: url)
+        model.handle(url: try #require(URL(string: "smartcap://dose")))
         #expect(model.currentRoute == .home)
-        await wait { model.bottlePhase == .unlocked }
-        #expect(model.bottlePhase == .unlocked)
+        #expect(!model.isCheckInRequested)
+        model.handle(url: try #require(URL(string: "smartcap://checkin")))
+        #expect(model.currentRoute == .home)
+        #expect(model.isCheckInRequested)
+    }
+
+    @Test func finishingOnboardingHandsThePillCountAndSpotToTheDoseStore() {
+        let model = makeModel()
+        model.setPillCount(42)
+        model.finishOnboarding()
+        #expect(model.dose.state.pillsLeft == 42)
+        model.updatePillCount(40)
+        #expect(model.dose.state.pillsLeft == 40)
     }
 
     @Test func updatePillCountClampsAndPersists() {

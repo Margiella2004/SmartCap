@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// The 3D space: the apartment as a dollhouse or a top-down plan, for choosing a
@@ -15,7 +16,7 @@ struct SpaceScreen: View {
             if let controller, let session {
                 SpaceCanvas(controller: controller, session: session)
             } else {
-                Color.white.ignoresSafeArea()
+                BrandColor.paper.ignoresSafeArea()
             }
         }
         .toolbar(.hidden, for: .navigationBar)
@@ -200,13 +201,13 @@ private struct SpaceCanvas: View {
     private var hintPill: some View {
         if let hint {
             Text(hint.text)
-                .font(.subheadline.weight(.medium))
+                .achooTypography(BrandType.medium)
                 .multilineTextAlignment(.center)
-                .foregroundStyle(hint.isCorrection ? palette.paper : palette.ink)
+                .foregroundStyle(hint.isCorrection ? BrandColor.warningInk : palette.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(hint.isCorrection ? palette.ink : palette.paper, in: Capsule())
-                .overlay(Capsule().strokeBorder(hint.isCorrection ? palette.ink : palette.hairline, lineWidth: 1))
+                .background(hint.isCorrection ? BrandColor.warning : palette.card, in: Capsule())
+                .overlay(Capsule().strokeBorder(palette.hairline, lineWidth: 1))
                 .padding(.bottom, 4)
                 .id(hint.text)
                 .transition(.opacity)
@@ -238,7 +239,7 @@ private struct SpaceCanvas: View {
             .frame(minHeight: 48)
 
             Text(session.title)
-                .font(.system(.title, weight: .light))
+                .achooTypography(BrandType.welcome)
                 .contentTransition(.opacity)
                 .lineLimit(3)
                 .minimumScaleFactor(0.7)
@@ -247,7 +248,7 @@ private struct SpaceCanvas: View {
                 .padding(.top, 14)
 
             Text(session.note)
-                .font(.subheadline)
+                .achooTypography(BrandType.body)
                 .foregroundStyle(palette.secondary)
                 .contentTransition(.opacity)
                 .lineLimit(4)
@@ -323,7 +324,7 @@ private struct SpaceCanvas: View {
                 }
             } label: {
                 Text("Rescan a room")
-                    .font(.body)
+                    .achooTypography(BrandType.searchLabel)
                     .foregroundStyle(palette.ink)
                     .padding(.horizontal, 16)
                     .frame(minHeight: 44)
@@ -442,11 +443,11 @@ private struct WarnedSpotSheet: View {
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
                 Text("Keep it on the \(surfaceName)?")
-                    .font(.system(.title, weight: .light))
+                    .achooTypography(BrandType.welcome)
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
                 Text(warning.risk)
-                    .font(.body)
+                    .achooTypography(BrandType.searchLabel)
                     .fixedSize(horizontal: false, vertical: true)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -496,11 +497,11 @@ private struct ViewAngleSwitcher: View {
                     onSelect(angle)
                 } label: {
                     Text(angle.label)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(isSelected ? palette.paper : palette.ink)
+                        .achooTypography(BrandType.medium)
+                        .foregroundStyle(palette.ink)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 40)
-                        .background(isSelected ? palette.ink : Color.clear, in: Capsule())
+                        .background(isSelected ? palette.selection : Color.clear, in: Capsule())
                         .contentShape(Capsule())
                 }
                 .buttonStyle(.plain)
@@ -509,7 +510,7 @@ private struct ViewAngleSwitcher: View {
             }
         }
         .padding(4)
-        .background(palette.paper, in: Capsule())
+        .background(palette.card, in: Capsule())
         .overlay(Capsule().strokeBorder(palette.hairline, lineWidth: 1))
         .animation(.cap, value: selection)
     }
@@ -620,11 +621,11 @@ private struct RoutineTag: View {
             }
         } label: {
             Text(title)
-                .font(.footnote)
+                .achooTypography(BrandType.metadata)
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
-                .background(palette.paper, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
                 .overlay(
                     RoundedRectangle(cornerRadius: 10, style: .continuous)
                         .strokeBorder(palette.ink.opacity(0.18), lineWidth: 1)
@@ -641,7 +642,7 @@ private struct RoutineTag: View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(spacing: 2) {
                 Text(name)
-                    .font(.subheadline.weight(.semibold))
+                    .achooTypography(BrandType.strong)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 iconButton(isEditing ? "checkmark" : "pencil", label: isEditing ? "Done editing" : "Edit activities") {
@@ -665,7 +666,7 @@ private struct RoutineTag: View {
         .padding(.vertical, 4)
         .frame(width: 248)
         .foregroundStyle(palette.ink)
-        .background(palette.paper, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: 16, style: .continuous)
                 .strokeBorder(palette.ink, lineWidth: 1)
@@ -676,7 +677,7 @@ private struct RoutineTag: View {
     private func iconButton(_ systemImage: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: systemImage)
-                .font(.footnote.weight(.semibold))
+                .achooTypography(BrandType.badge)
                 .frame(width: 40, height: 40)
                 .contentShape(Rectangle())
         }
@@ -703,7 +704,7 @@ private struct RoutineTag: View {
                         .multilineTextAlignment(.leading)
                     Spacer(minLength: 0)
                 }
-                .font(.subheadline)
+                .achooTypography(BrandType.body)
                 .frame(minHeight: 44)
                 .contentShape(Rectangle())
             }
@@ -712,7 +713,7 @@ private struct RoutineTag: View {
             .accessibilityHint("Select to move or remove")
         } else {
             Text(item.name)
-                .font(.subheadline)
+                .achooTypography(BrandType.body)
                 .frame(maxWidth: .infinity, minHeight: 40, alignment: .leading)
         }
     }
@@ -745,12 +746,12 @@ private struct RoutineTag: View {
                 .buttonStyle(.plain)
                 .accessibilityLabel("Remove selected activities")
             }
-            .font(.subheadline.weight(.medium))
+            .achooTypography(BrandType.medium)
             .foregroundStyle(selection.isEmpty ? palette.disabled : palette.ink)
             .disabled(selection.isEmpty)
         } else if let onOpenRoom {
             Button("Open room", action: onOpenRoom)
-                .font(.subheadline.weight(.medium))
+                .achooTypography(BrandType.medium)
                 .frame(minHeight: 44)
                 .buttonStyle(.plain)
         }

@@ -178,13 +178,11 @@ xcodebuild -project SmartCap.xcodeproj -scheme SmartCap \
   CODE_SIGNING_ALLOWED=NO test
 ```
 
-The separate mood UI suite exercises the dose-to-check-in transition, form validation, and accessibility text. With Python 3 and XcodeGen installed, run:
+The mood UI suite is part of the same scheme, so ⌘U and the command above run it too. It exercises the dose-to-check-in transition on Home, form validation, and accessibility text. To run only the fast unit tests, add `-only-testing:SmartCapTests`; for only the UI suite, `-only-testing:SmartCapUITests`.
 
-```sh
-python3 SmartCapUITests/run.py --device "$SIMULATOR_ID"
-```
+If you add or remove app source files as a developer, `xcodegen generate` regenerates the shared project from `project.yml`. Regeneration can clear the development team you chose locally, so use the checked-in project for ordinary setup.
 
-That runner creates a temporary test project and prints the location of its `.xcresult`. If you add or remove app source files as a developer, `xcodegen generate` regenerates the shared project from `project.yml`. Regeneration can clear the development team you chose locally, so use the checked-in project for ordinary setup.
+[TESTING.md](TESTING.md) lists how to reach every Home, dose, Live Activity and Settings state by hand.
 
 ## 8. Find your way around the project
 
@@ -192,9 +190,12 @@ That runner creates a temporary test project and prints the location of its `.xc
 | --- | --- |
 | `SmartCap.xcodeproj` | Shared Xcode project and scheme. Open this to run the app. |
 | `SmartCap/App` and `SmartCap/Model` | App startup, navigation, onboarding state, and recommendations. |
-| `SmartCap/Screens` | Setup, room scan, bottle placement, Home, and mood check-in screens. |
+| `SmartCap/Screens` | Setup, room scan, bottle placement, Home and its dose module, Settings, History, and the mood check-in. |
+| `SmartCap/Cap3D` | The 3D cap shown in Settings, built in code. |
 | `SmartCap/Services` and `SmartCap/Space` | Simulated hardware behavior, local storage and event log, camera and motion integration, and the 3D scene. |
-| `SmartCapTests` and `SmartCapUITests` | Unit and flow tests and a separate UI test runner. |
+| `Shared` and `SmartCapWidgets` | Dose state, its App Group store and the Live Activity's data and buttons (shared by both targets), and the widget extension that draws the lock screen and Dynamic Island. |
+| `SmartCapTests` and `SmartCapUITests` | Unit and flow tests, and the mood check-in UI tests. Both run from the SmartCap scheme. |
+| [TESTING.md](TESTING.md) | How to trigger every dose, Live Activity and Settings state. |
 | `project.yml` | XcodeGen project definition for developers who need to regenerate the project. |
 | `design/figma-export` | Earlier screen captures and 3D references. Some flows have changed since these were captured. |
 | [AGENT_HANDOFF.md](AGENT_HANDOFF.md) | Implementation history, prototype controls, and prior verification. When an old note and the app disagree, check the current Swift source. |

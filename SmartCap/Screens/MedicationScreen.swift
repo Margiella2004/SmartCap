@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// C. Medication.
@@ -22,7 +23,7 @@ struct MedicationScreen: View {
                     VStack(alignment: .leading, spacing: 8) {
                         HStack {
                             Text("Pills in the bottle")
-                                .font(.body)
+                                .achooTypography(BrandType.searchLabel)
                             Spacer(minLength: 12)
                             CountStepper(value: pillCount, range: 1...180, label: "Pills in the bottle")
                         }

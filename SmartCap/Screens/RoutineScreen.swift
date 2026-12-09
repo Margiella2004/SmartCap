@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// E. Your routine. A reorderable list of tags: long-press to lift and drag, swipe
@@ -71,10 +72,10 @@ struct RoutineScreen: View {
     private var header: some View {
         VStack(alignment: .leading, spacing: 12) {
             Text("What does your \(model.doseTime.noun) look like?")
-                .font(.screenTitle)
+                .achooTypography(BrandType.hero)
                 .accessibilityAddTraits(.isHeader)
             Text("Put 3 to 5 things you do around your dose in order. Each one is matched to a room.")
-                .font(.body)
+                .achooTypography(BrandType.searchLabel)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .fixedSize(horizontal: false, vertical: true)
@@ -98,7 +99,7 @@ struct RoutineScreen: View {
                             .accessibilityHidden(true)
                         Text("Add an activity")
                     }
-                    .font(.body)
+                    .achooTypography(BrandType.searchLabel)
                     .foregroundStyle(palette.ink)
                     .frame(maxWidth: .infinity, minHeight: 56)
                     .overlay(
@@ -147,12 +148,12 @@ private struct RoutineRow: View {
         HStack(spacing: 12) {
             if item.isDose {
                 Image(systemName: "pills.fill")
-                    .font(.subheadline)
+                    .achooTypography(BrandType.body)
                     .accessibilityHidden(true)
             }
 
             Text(item.name)
-                .font(.body)
+                .achooTypography(BrandType.searchLabel)
 
             Spacer(minLength: 8)
 
@@ -173,10 +174,10 @@ private struct RoutineRow: View {
                     HStack(spacing: 4) {
                         Text(item.room.groupTitle)
                         Image(systemName: "chevron.up.chevron.down")
-                            .font(.caption2)
+                            .achooTypography(BrandType.progress)
                             .accessibilityHidden(true)
                     }
-                    .font(.body)
+                    .achooTypography(BrandType.searchLabel)
                     .foregroundStyle(palette.secondary)
                     .frame(minHeight: 44)
                     .contentShape(Rectangle())
@@ -186,15 +187,15 @@ private struct RoutineRow: View {
             }
 
             Image(systemName: "line.3.horizontal")
-                .font(.body)
-                .foregroundStyle(item.isDose ? palette.paper.opacity(0.7) : palette.secondary)
+                .achooTypography(BrandType.searchLabel)
+                .foregroundStyle(palette.secondary)
                 .accessibilityHidden(true)
         }
         .padding(.horizontal, 18)
         .frame(minHeight: 58)
-        .foregroundStyle(item.isDose ? palette.paper : palette.ink)
+        .foregroundStyle(palette.ink)
         .background(
-            item.isDose ? palette.ink : palette.paper,
+            item.isDose ? palette.selection : palette.card,
             in: RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous)
         )
         .overlay(

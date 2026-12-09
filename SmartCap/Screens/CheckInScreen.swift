@@ -1,6 +1,7 @@
+import AchooDesignSystem
 import SwiftUI
 
-private enum Mood: Int, CaseIterable {
+enum Mood: Int, CaseIterable {
     case veryLow = 1, low, okay, good, great
 
     var title: String {
@@ -47,19 +48,11 @@ struct CheckInScreen: View {
     @Environment(\.dismiss) private var dismiss
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @Environment(\.dynamicTypeSize) private var typeSize
-    @ScaledMetric(relativeTo: .title2) private var titleSize = 24.0
     @State private var mood: Mood?
     @State private var symptoms: [Symptom: Severity] = [:]
     @State private var needsMood = false
     @State private var shakeCount = 0
-    @State private var showsSavePreview = false
     @State private var date = Date()
-
-    private let softGray = Color(white: 244.0 / 255)
-    private let selectedGray = Color(white: 227.0 / 255)
-    private let dark = Color(white: 61.0 / 255)
-    private let ink = Color(white: 26.0 / 255)
-    private let secondary = Color(white: 107.0 / 255)
 
     var body: some View {
         ScrollView {
@@ -69,42 +62,17 @@ struct CheckInScreen: View {
             }
             .frame(maxWidth: .infinity)
         }
-        .background {
-            GeometryReader { geometry in
-                Color.white.ignoresSafeArea()
-                // Draw outside the scroll view's clip so the status bar joins
-                // the gray question band rather than leaving a white strip.
-                softGray
-                    .frame(height: geometry.safeAreaInsets.top)
-                    .offset(y: -geometry.safeAreaInsets.top)
-            }
-        }
+        .background { AchooBackdrop(.brand) }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            Button(action: save) {
-                Text("Save check-in")
-                    .font(.body)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.5)
-                    .padding(.horizontal, 16)
-                    .padding(.vertical, 10)
-                    .frame(maxWidth: .infinity, minHeight: 52)
-                    .foregroundStyle(.white)
-                    .background(dark, in: RoundedRectangle(cornerRadius: 12))
+            FooterBar {
+                PrimaryButton("Save check-in", action: save)
+                    .accessibilityIdentifier("checkin.save")
             }
-            .buttonStyle(.plain)
-            .accessibilityIdentifier("checkin.save")
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 12)
-            .padding(.bottom, 12)
-            .background(.white)
+            .background(BrandColor.paper)
         }
-        .foregroundStyle(ink)
-        .preferredColorScheme(.light)
-        .alert("Check-in preview", isPresented: $showsSavePreview) {
-            Button("Okay", role: .cancel) {}
-        } message: {
-            Text("Saving will be available in the next milestone.")
-        }
+        .foregroundStyle(BrandColor.ink)
+        .preferredColorScheme(.dark)
+        .environment(\.colorScheme, .light)
         .onAppear {
             model.log.record("checkin_opened", ["source": source])
         }
@@ -113,25 +81,17 @@ struct CheckInScreen: View {
     private var moodBand: some View {
         VStack(spacing: 0) {
             Text(date, format: Date.VerbatimFormatStyle(format: "\(weekday: .wide), \(day: .defaultDigits) \(month: .wide)", locale: .current, timeZone: .current, calendar: .current))
-                .font(.body)
+                .achooTypography(BrandType.searchLabel)
+                .foregroundStyle(BrandColor.onBrand)
                 .multilineTextAlignment(.center)
                 .frame(maxWidth: .infinity, minHeight: 44)
                 .padding(.horizontal, 44)
                 .overlay(alignment: .leading) {
-                    Button { dismiss() } label: {
-                        Image(systemName: "xmark")
-                            .font(.system(size: 17))
-                            .foregroundStyle(secondary)
-                            .frame(width: 44, height: 44)
-                            .contentShape(Rectangle())
-                    }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Close check-in")
+                    AchooIconButton("Close check-in") { dismiss() }
                     .accessibilityIdentifier("checkin.close")
                 }
 
-            Text("How are you feeling today?")
-                .font(.system(size: titleSize, weight: .semibold))
+            AchooText("How are you feeling today?", BrandType.hero, color: BrandColor.onBrand)
                 .multilineTextAlignment(.center)
                 .accessibilityAddTraits(.isHeader)
                 .padding(.top, 32)
@@ -141,17 +101,17 @@ struct CheckInScreen: View {
                 .modifier(MoodShake(progress: Double(shakeCount)))
 
             if needsMood {
-                Text("Pick how you're feeling first")
-                    .font(.system(size: 13))
-                    .foregroundStyle(ink)
+                AchooText("Pick how you're feeling first", BrandType.guidance, color: BrandColor.danger)
+                    .padding(.horizontal, BrandSpace.medium)
+                    .padding(.vertical, BrandSpace.micro)
+                    .background(BrandColor.dangerSurface, in: Capsule())
                     .padding(.top, 12)
             }
         }
         .padding(.top, 8)
-        .padding(.horizontal, 16)
-        .padding(.bottom, 48)
+        .padding(.horizontal, BrandSpace.page)
+        .padding(.bottom, BrandSpace.section)
         .frame(maxWidth: .infinity)
-        .background(softGray.ignoresSafeArea(edges: .top))
     }
 
     private var moodChoices: some View {
@@ -178,14 +138,15 @@ struct CheckInScreen: View {
         } label: {
             VStack(spacing: 10) {
                 MoodFace(mood: option)
-                    .stroke(ink, style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
-                    .frame(width: 52, height: 52)
-                    .background(selected ? selectedGray : .white, in: Circle())
-                    .overlay(Circle().strokeBorder(selected ? dark : .clear, lineWidth: 1.5))
-                Text(option.title)
-                    .font(typeSize.isAccessibilitySize ? .subheadline : .system(size: 13))
-                    .foregroundStyle(selected ? ink : secondary)
+                    .stroke(BrandColor.ink, style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+                    .frame(width: 48, height: 48)
+                    .background(selected ? BrandColor.accent : BrandColor.card, in: Circle())
+                    .overlay(Circle().strokeBorder(selected ? BrandColor.ink : BrandColor.cardBorder, lineWidth: 1))
+                AchooText(option.title, BrandType.metadata, color: selected ? BrandColor.ink : BrandColor.supporting)
                     .multilineTextAlignment(.center)
+                    .padding(.horizontal, BrandSpace.tight)
+                    .padding(.vertical, BrandSpace.micro)
+                    .background(BrandColor.card, in: Capsule())
             }
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
@@ -197,8 +158,7 @@ struct CheckInScreen: View {
 
     private var symptomSection: some View {
         VStack(alignment: .leading, spacing: 20) {
-            Text("What are you noticing?")
-                .font(.title3.weight(.semibold))
+            AchooText("What are you noticing?", BrandType.section)
                 .accessibilityAddTraits(.isHeader)
 
             let layout = typeSize.isAccessibilitySize
@@ -214,8 +174,7 @@ struct CheckInScreen: View {
 
     private func symptomCard(_ symptom: Symptom) -> some View {
         VStack(spacing: 8) {
-            Text(typeSize.isAccessibilitySize ? symptom.title : symptom.cardTitle)
-                .font(typeSize.isAccessibilitySize ? .body : .system(size: 15))
+            AchooText(typeSize.isAccessibilitySize ? symptom.title : symptom.cardTitle, BrandType.medium)
                 .multilineTextAlignment(.center)
                 .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
                 .minimumScaleFactor(0.78)
@@ -231,13 +190,13 @@ struct CheckInScreen: View {
                     Haptics.play(.select)
                     model.log.record("symptom_changed", ["symptom": symptom.rawValue, "severity": severity.rawValue.lowercased()])
                 } label: {
-                    Text(severity.rawValue)
-                        .font(typeSize.isAccessibilitySize ? .subheadline : .system(size: 13))
-                        .foregroundStyle(selected ? .white : ink)
+                    AchooText(severity.rawValue, BrandType.metadata)
                         .padding(.vertical, 4)
                         .frame(maxWidth: .infinity, minHeight: 34)
-                        .background(selected ? dark : .white, in: Capsule())
-                        .contentShape(Capsule())
+                        .background(selected ? BrandColor.successSurface : BrandColor.card, in: Capsule())
+                        .overlay { Capsule().strokeBorder(selected ? BrandColor.controlBorder : BrandColor.cardBorder) }
+                        .frame(minHeight: BrandSize.touch)
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel("\(symptom.title), \(severity.rawValue)")
@@ -248,7 +207,8 @@ struct CheckInScreen: View {
         }
         .padding(.vertical, 16)
         .frame(maxWidth: .infinity)
-        .background(softGray, in: RoundedRectangle(cornerRadius: 14))
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: BrandRadius.search))
+        .overlay { RoundedRectangle(cornerRadius: BrandRadius.search).strokeBorder(BrandColor.cardBorder).allowsHitTesting(false) }
         .accessibilityElement(children: .contain)
     }
 
@@ -262,11 +222,16 @@ struct CheckInScreen: View {
             AccessibilityNotification.Announcement("Pick how you're feeling first").post()
             return
         }
-        showsSavePreview = true
+        if let mood {
+            model.dose.setMood(mood.rawValue)
+            model.log.record("checkin_saved", ["mood": String(mood.rawValue)])
+        }
+        Haptics.play(.success)
+        dismiss()
     }
 }
 
-private struct MoodFace: Shape {
+struct MoodFace: Shape {
     let mood: Mood
 
     func path(in rect: CGRect) -> Path {

@@ -1,43 +1,87 @@
 import Foundation
 
-/// A tiny timestamped log for user-testing sessions, kept as a JSON array in
-/// Application Support and exported from the debug menu.
+/// A timestamped log for user-testing sessions: one JSON object per line in
+/// Application Support, exported from the debug menu. Every line carries the
+/// participant ID that was current when it was written.
 @MainActor
 final class EventLog {
     struct Event: Codable, Sendable, Equatable {
         var time: Date
+        var participant: String
         var name: String
         var details: [String: String]
     }
 
+    static let participantKey = "participantID"
+
     let fileURL: URL
+    private let defaults: UserDefaults
     private(set) var events: [Event] = []
 
-    init(fileURL: URL = AppFiles.directory.appendingPathComponent("event-log.json")) {
+    /// Set from the debug menu, and renewed by "Reset everything".
+    var participantID: String {
+        didSet { defaults.set(participantID, forKey: Self.participantKey) }
+    }
+
+    init(
+        fileURL: URL = AppFiles.directory.appendingPathComponent("event-log.jsonl"),
+        defaults: UserDefaults = .standard
+    ) {
         self.fileURL = fileURL
-        if let data = try? Data(contentsOf: fileURL) {
-            let decoder = JSONDecoder()
-            decoder.dateDecodingStrategy = .iso8601
-            events = (try? decoder.decode([Event].self, from: data)) ?? []
+        self.defaults = defaults
+        participantID = defaults.string(forKey: Self.participantKey) ?? "P01"
+
+        if let text = try? String(contentsOf: fileURL, encoding: .utf8) {
+            let decoder = Self.decoder
+            events = text.split(separator: "\n").compactMap {
+                try? decoder.decode(Event.self, from: Data($0.utf8))
+            }
+        } else {
+            try? Data().write(to: fileURL, options: .atomic)
         }
-        write()
     }
 
     func record(_ name: String, _ details: [String: String] = [:]) {
-        events.append(Event(time: Date(), name: name, details: details))
-        write()
+        let event = Event(time: Date(), participant: participantID, name: name, details: details)
+        events.append(event)
+        append(event)
     }
 
     func clear() {
         events = []
-        write()
+        try? Data().write(to: fileURL, options: .atomic)
     }
 
-    private func write() {
+    /// Starts a new participant: the next ID in sequence ("P01" → "P02").
+    func nextParticipant() {
+        let digits = participantID.filter(\.isNumber)
+        let number = (Int(digits) ?? 0) + 1
+        participantID = String(format: "P%02d", number)
+        record("participant_started")
+    }
+
+    private static var encoder: JSONEncoder {
         let encoder = JSONEncoder()
         encoder.dateEncodingStrategy = .iso8601
-        encoder.outputFormatting = [.prettyPrinted, .sortedKeys]
-        guard let data = try? encoder.encode(events) else { return }
-        try? data.write(to: fileURL, options: .atomic)
+        encoder.outputFormatting = [.sortedKeys]
+        return encoder
+    }
+
+    private static var decoder: JSONDecoder {
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        return decoder
+    }
+
+    private func append(_ event: Event) {
+        guard var data = try? Self.encoder.encode(event) else { return }
+        data.append(0x0A)
+        if let handle = try? FileHandle(forWritingTo: fileURL) {
+            defer { try? handle.close() }
+            _ = try? handle.seekToEnd()
+            try? handle.write(contentsOf: data)
+        } else {
+            try? data.write(to: fileURL, options: .atomic)
+        }
     }
 }

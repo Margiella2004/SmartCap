@@ -356,11 +356,9 @@ not yet implemented.
 
 `SmartCapUITests/MoodCheckInUITests.swift` covers empty-save validation, default
 symptom values, exclusive selections, closing, automatic dose → check-in,
-reopening from Home and large accessibility text. Its isolated runner is:
-
-```sh
-python3 SmartCapUITests/run.py --device SIMULATOR_UUID
-```
+reopening from Home and large accessibility text. It is a normal UI test target
+in the SmartCap scheme (`-only-testing:SmartCapUITests`); the old isolated
+`run.py` runner is gone.
 
 The runner creates a temporary XcodeGen project with a separate fake-app bundle
 identifier. It does not regenerate the main `.xcodeproj` or reset device signing.
@@ -461,3 +459,37 @@ checks of the outline and tint shader. No screen was looked at in a running
 Simulator, and nothing was run on a phone. Two older tests had fixtures that
 could never pass and were corrected (`olderJsonWithoutCapOrDoseDateStillDecodes`
 was missing `pins`; `tappingBareFloorFindsTheRoom` aimed at floor hidden behind the sofa).
+
+
+## Home, dose module, Live Activity and Settings (December 2026)
+
+Built from the "Home, dose module, Live Activity and Settings" brief, restyled
+with the Achoo design system (the brief's black-and-white tokens were replaced;
+`DS` in `Style/Tokens.swift` maps the brief's token names onto Achoo).
+
+- **One source of truth:** `Shared/DoseState.swift` and `Shared/DoseStore.swift`
+  (App Group `group.smartcap.prototype`, file `dose.json`). `DoseStore.shared`
+  is used by the app and by the lock-screen intents; every change calls
+  `DoseActivityCenter.shared.sync`, so Home and the Live Activity agree.
+- **Home:** `Screens/Home/`. `DoseModule` holds the far and close layouts, the
+  proximity transition (`matchedGeometryEffect` ids `cap` and `count`), the
+  taken and missed cards and the warning line. `CapPhaseView` animates the cap
+  by phase; `DoseProgressLine` and `DoseActionRow` are the four-node line and
+  the three round buttons. `WeekStrip` pages through weeks and selects a day.
+- **Live Activity:** `Shared/DoseActivity.swift` (attributes, centre, intents)
+  and `SmartCapWidgets/DoseLiveActivity.swift` (lock screen, Dynamic Island,
+  previews of every phase). It uses system fonts: custom fonts are not reliable
+  in views the system renders out of process.
+- **Settings:** `Screens/Settings/`. One screen keeps the 3D cap header
+  (`Cap3D/CapScene.swift`) in place and swaps the list for a detail page;
+  `CapScene.fly(to:)` moves the camera between `defaultView`, `grilleView`,
+  `ringView` and `baseView`. `Services/TonePlayer.swift` makes the five tones.
+- **Removed:** the old Home (hold-to-tap bottle card, dose sheet, bottle
+  scenarios) and `PrototypeScenario`. `OnboardingModel.lastDoseTakenAt` is only
+  read once, to carry an old saved dose into the dose store.
+- **Testing shortcuts:** launch arguments `-jumpTo home`, `-dosePhase`,
+  `-doseProximity`, `-doseWalk YES`, `-slowAnimations YES`, `-seedHistory YES`,
+  `-doseWarning YES`, `-capDisconnected YES`, `-startActivity YES` (DEBUG
+  builds, or with the prototype flag). See `TESTING.md`.
+- **Not done:** phases are driven by the debug menu, not the clock; proximity
+  never comes from a real cap; the cap lid lifts but does not tilt.

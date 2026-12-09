@@ -18,6 +18,18 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     case placeBottle      // L3
     case home             // M
 
+    // Screens from the master brief that aren't built yet. Each shows a
+    // placeholder until its milestone replaces it: see `PlannedScreen`.
+    case addMedication, labelScan, medicationType, medicationStrength, medicationSchedule
+    case medicationStart, medicationPills, medicationReview, medicationWatch
+    case reason, spaceType, routineList, placeDose, anchorTime
+    case addCap, screwOn, capTutorial, trustedContact
+    case roomScanned, arRoutine, arDose, roomsList, processing
+    case fixModel, putItThere
+    case reminder, support
+    case moodCheckIn, moodFactors, moodConfirm, weekSoFar, dayDetail
+    case phaseSheet, thisWeek, feelingNothing, prescriberSummary
+
     /// Black background, white text (the Oura-style pairing screens).
     var isInverted: Bool { self == .pairing }
 
@@ -37,6 +49,7 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     /// The back stack that leads to a route, so jumping from the debug menu still lets you go back.
     static func trail(to route: Route) -> [Route] {
         let setup: [Route] = [.pairing, .medication, .timing, .routine, .scanChoice]
+        if route.planned != nil { return PlannedScreen.trail(to: route) }
         switch route {
         case .welcome: return []
         case .home: return [.home]
@@ -51,6 +64,7 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
         // Going back from the instruction lands on whichever screen picked the spot.
         // This is the recommendation's version; "Keep it here" adds `.space` itself.
         case .placeBottle: return setup + [.scanComplete, .spot, .placeBottle]
+        default: return [route]
         }
     }
 }

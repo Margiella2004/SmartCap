@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 // These were the milestone 1 stand-ins for the bottle's spot. They are real
@@ -76,25 +77,25 @@ private struct SpotRow: View {
                 VStack(alignment: .leading, spacing: 3) {
                     HStack(spacing: 8) {
                         Text(option.object.titleName)
-                            .font(.body)
+                            .achooTypography(BrandType.searchLabel)
                             .fontWeight(isSelected ? .semibold : .regular)
                         if isBest {
                             Text("Best spot")
-                                .font(.caption.weight(.medium))
-                                .foregroundStyle(palette.paper)
+                                .achooTypography(BrandType.badge)
+                                .foregroundStyle(palette.ink)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(palette.ink, in: Capsule())
+                                .background(palette.selection, in: Capsule())
                         }
                     }
                     Text(option.summary)
-                        .font(.footnote)
+                        .achooTypography(BrandType.metadata)
                         .foregroundStyle(palette.secondary)
                         .multilineTextAlignment(.leading)
                 }
                 Spacer(minLength: 12)
                 Image(systemName: "checkmark")
-                    .font(.body.weight(.semibold))
+                    .achooTypography(BrandType.fieldValue)
                     .opacity(isSelected ? 1 : 0)
                     .accessibilityHidden(true)
             }

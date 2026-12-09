@@ -1,0 +1,294 @@
+[
+  {
+    "name": "Care flow / Arimo / Regular / 12 / 14.399999999999999",
+    "resolved_value": "Font(family: \"Arimo\", style: Regular, size: 12, weight: 400, lineHeight: 14.399999618530273, letterSpacing: 0)"
+  },
+  {
+    "name": "Care flow / Arimo / Regular / 13 / 15.6",
+    "resolved_value": "Font(family: \"Arimo\", style: Regular, size: 13, weight: 400, lineHeight: 15.600000381469727, letterSpacing: 0)"
+  },
+  {
+    "name": "Care flow / Cost ring / Soft white rim / 250",
+    "resolved_value": "Effect(type: INNER_SHADOW, color: #FFFFFF4D, offset: (1.015625, 1.40625), radius: 5, spread: 0); Effect(type: INNER_SHADOW, color: #FFFFFF14, offset: (0, 0), radius: 3.125, spread: 0); Effect(type: FOREGROUND_BLUR, radius: 1.09375)"
+  },
+  {
+    "name": "Care flow / Inter / Medium / 12 / 18",
+    "resolved_value": "Font(family: \"Inter\", style: Medium, size: 12, weight: 500, lineHeight: 18, letterSpacing: -0.20000000298023224)"
+  },
+  {
+    "name": "Care flow / Inter / Medium / 16 / 22",
+    "resolved_value": "Font(family: \"Inter\", style: Medium, size: 16, weight: 500, lineHeight: 22, letterSpacing: 0)"
+  },
+  {
+    "name": "color/action/close-icon",
+    "resolved_value": "#9bd631"
+  },
+  {
+    "name": "color/action/close-surface",
+    "resolved_value": "#f5f5f5"
+  },
+  {
+    "name": "color/card",
+    "resolved_value": "#ffffff"
+  },
+  {
+    "name": "color/control-line",
+    "resolved_value": "#788575"
+  },
+  {
+    "name": "color/ink",
+    "resolved_value": "#1c2920"
+  },
+  {
+    "name": "color/line",
+    "resolved_value": "#e2e2e2"
+  },
+  {
+    "name": "color/muted",
+    "resolved_value": "#737373"
+  },
+  {
+    "name": "color/navigation/active",
+    "resolved_value": "#eceeeb"
+  },
+  {
+    "name": "color/navigation/muted",
+    "resolved_value": "#929694"
+  },
+  {
+    "name": "color/preparation-complete",
+    "resolved_value": "#688269"
+  },
+  {
+    "name": "color/progress-unvisited",
+    "resolved_value": "#dededb"
+  },
+  {
+    "name": "color/surface",
+    "resolved_value": "#f7f5ed"
+  },
+  {
+    "name": "color/text/search-field-label",
+    "resolved_value": "#58705b"
+  },
+  {
+    "name": "palette/111111",
+    "resolved_value": "#111111"
+  },
+  {
+    "name": "palette/171717",
+    "resolved_value": "#171717"
+  },
+  {
+    "name": "palette/222222",
+    "resolved_value": "#222222"
+  },
+  {
+    "name": "palette/333333",
+    "resolved_value": "#333333"
+  },
+  {
+    "name": "palette/374439",
+    "resolved_value": "#374439"
+  },
+  {
+    "name": "palette/375336",
+    "resolved_value": "#375336"
+  },
+  {
+    "name": "palette/3c4d78",
+    "resolved_value": "#3c4d78"
+  },
+  {
+    "name": "palette/444444",
+    "resolved_value": "#444444"
+  },
+  {
+    "name": "palette/465349",
+    "resolved_value": "#545850"
+  },
+  {
+    "name": "palette/465d42",
+    "resolved_value": "#465d42"
+  },
+  {
+    "name": "palette/4a4a4a",
+    "resolved_value": "#4a4a4a"
+  },
+  {
+    "name": "palette/68835e",
+    "resolved_value": "#68835e"
+  },
+  {
+    "name": "palette/6c7e63",
+    "resolved_value": "#6c7e63"
+  },
+  {
+    "name": "palette/703315",
+    "resolved_value": "#703315"
+  },
+  {
+    "name": "palette/7a8277",
+    "resolved_value": "#7a8277"
+  },
+  {
+    "name": "palette/9a4528",
+    "resolved_value": "#9a4528"
+  },
+  {
+    "name": "palette/a38ad7",
+    "resolved_value": "#a38ad7"
+  },
+  {
+    "name": "palette/afc782",
+    "resolved_value": "#afc782"
+  },
+  {
+    "name": "palette/b9bdb2",
+    "resolved_value": "#b9bdb2"
+  },
+  {
+    "name": "palette/c6cebc",
+    "resolved_value": "#c6cebc"
+  },
+  {
+    "name": "palette/c6ec60",
+    "resolved_value": "#c6ec60"
+  },
+  {
+    "name": "palette/cccccc",
+    "resolved_value": "#cccccc"
+  },
+  {
+    "name": "palette/d4eba3",
+    "resolved_value": "#d4eba3"
+  },
+  {
+    "name": "palette/dac3b2",
+    "resolved_value": "#dac3b2"
+  },
+  {
+    "name": "palette/dddddd",
+    "resolved_value": "#dddddd"
+  },
+  {
+    "name": "palette/dde2d5",
+    "resolved_value": "#dde2d5"
+  },
+  {
+    "name": "palette/e1e4da",
+    "resolved_value": "#e1e4da"
+  },
+  {
+    "name": "palette/e3e5da",
+    "resolved_value": "#e3e5da"
+  },
+  {
+    "name": "palette/e4e7de",
+    "resolved_value": "#e4e7de"
+  },
+  {
+    "name": "palette/e6e9dd",
+    "resolved_value": "#e6e9dd"
+  },
+  {
+    "name": "palette/e6eddc",
+    "resolved_value": "#e6eddc"
+  },
+  {
+    "name": "palette/e7e8e1",
+    "resolved_value": "#e7e8e1"
+  },
+  {
+    "name": "palette/e7eddd",
+    "resolved_value": "#e7eddd"
+  },
+  {
+    "name": "palette/e9eedd",
+    "resolved_value": "#e9eedd"
+  },
+  {
+    "name": "palette/e9efe2",
+    "resolved_value": "#e9efe2"
+  },
+  {
+    "name": "palette/edf1e6",
+    "resolved_value": "#edf1e6"
+  },
+  {
+    "name": "palette/eeeade",
+    "resolved_value": "#eeeade"
+  },
+  {
+    "name": "palette/eeeeee",
+    "resolved_value": "#eeeeee"
+  },
+  {
+    "name": "palette/eef0e8",
+    "resolved_value": "#eef0e8"
+  },
+  {
+    "name": "palette/eef1dc",
+    "resolved_value": "#eef1dc"
+  },
+  {
+    "name": "palette/eef1e7",
+    "resolved_value": "#eef1e7"
+  },
+  {
+    "name": "palette/f0f4e6",
+    "resolved_value": "#f0f4e6"
+  },
+  {
+    "name": "palette/f1f1e7",
+    "resolved_value": "#f1f1e7"
+  },
+  {
+    "name": "palette/f1f1eb",
+    "resolved_value": "#f1f1eb"
+  },
+  {
+    "name": "palette/f2ecfa",
+    "resolved_value": "#f0f7da"
+  },
+  {
+    "name": "palette/f3dfd0",
+    "resolved_value": "#f3dfd0"
+  },
+  {
+    "name": "palette/f3f3f3",
+    "resolved_value": "#f3f3f3"
+  },
+  {
+    "name": "palette/f5f5ee",
+    "resolved_value": "#f5f5ee"
+  },
+  {
+    "name": "palette/f5f5f5",
+    "resolved_value": "#f5f5f5"
+  },
+  {
+    "name": "palette/f7f7f7",
+    "resolved_value": "#f7f7f7"
+  },
+  {
+    "name": "palette/f7f8f2",
+    "resolved_value": "#f7f8f2"
+  },
+  {
+    "name": "palette/f8e9dc",
+    "resolved_value": "#f8e9dc"
+  },
+  {
+    "name": "palette/fffefb",
+    "resolved_value": "#fffefb"
+  },
+  {
+    "name": "var(--brand-lime)",
+    "resolved_value": "#c7f34a"
+  },
+  {
+    "name": "var(--sds-color-icon-default-default)",
+    "resolved_value": "#1e1e1e"
+  }
+]

@@ -154,12 +154,20 @@ struct Medication: Codable, Hashable, Sendable, Identifiable {
     var id: String
     var name: String
     var brand: String?
+    /// "50 mg". Only the prototype's default medication has one.
+    var strength: String?
+
+    /// "Sertraline 50 mg"
+    var nameWithStrength: String {
+        let known = strength ?? Medication.all.first { $0.id == id }?.strength
+        return known.map { "\(name) \($0)" } ?? name
+    }
 
     var label: String {
         brand.map { "\(name) (\($0))" } ?? name
     }
 
-    static let sertraline = Medication(id: "sertraline", name: "Sertraline", brand: "Zoloft")
+    static let sertraline = Medication(id: "sertraline", name: "Sertraline", brand: "Zoloft", strength: "50 mg")
 
     static let all: [Medication] = [
         .sertraline,

@@ -1,6 +1,7 @@
+import AchooDesignSystem
 import SwiftUI
 
-/// The standard screen: an optional illustration, a large light title, body copy,
+/// The standard screen: an optional illustration, a Forum title, body copy,
 /// scrolling content, and the primary action pinned to the bottom safe area.
 /// Left-aligned, 24pt margins.
 struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View {
@@ -8,6 +9,7 @@ struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View 
 
     let title: String
     var message: String?
+    var surface: AchooSurface = .workflow
     /// How much of the screen's height the illustration takes.
     var illustrationHeight: CGFloat = 0.42
     @ViewBuilder var illustration: Illustration
@@ -26,16 +28,14 @@ struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View 
                         .padding(.bottom, 20)
                 }
 
-                Text(title)
-                    .font(.screenTitle)
+                AchooText(title, BrandType.hero, color: palette.ink)
                     .contentTransition(.opacity)
                     .accessibilityAddTraits(.isHeader)
                     .fixedSize(horizontal: false, vertical: true)
 
                 if let message {
-                    Text(message)
-                        .font(.body)
-                        .padding(.top, 12)
+                    AchooText(message, BrandType.lead, color: palette.secondary)
+                        .padding(.top, BrandSpace.medium)
                         .fixedSize(horizontal: false, vertical: true)
                 }
 
@@ -50,16 +50,17 @@ struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View 
         .scrollBounceBehavior(.basedOnSize)
         .scrollDismissesKeyboard(.interactively)
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            FooterBar { footer }
+            FooterBar(brandSurface: surface == .brand) { footer }
         }
         .foregroundStyle(palette.ink)
-        .background(palette.paper.ignoresSafeArea())
+        .background { AchooBackdrop(surface) }
     }
 }
 
 /// The bottom bar: one primary button, and an optional text link centred under it.
 struct FooterBar<Content: View>: View {
     @Environment(\.palette) private var palette
+    var brandSurface = false
     @ViewBuilder var content: Content
 
     var body: some View {
@@ -70,7 +71,7 @@ struct FooterBar<Content: View>: View {
         .padding(.horizontal, Metrics.margin)
         .padding(.top, 12)
         .padding(.bottom, 8)
-        .background(palette.paper)
+        .background(brandSurface ? BrandColor.brandBase : palette.paper)
     }
 }
 

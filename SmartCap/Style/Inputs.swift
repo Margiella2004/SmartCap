@@ -1,22 +1,23 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// A quiet, filled search field.
 struct SearchField: View {
     @Environment(\.palette) private var palette
+    @FocusState private var hasFocus: Bool
     @Binding var text: String
     var prompt = "Search"
 
     var body: some View {
         HStack(spacing: 10) {
-            Image(systemName: "magnifyingglass")
-                .foregroundStyle(palette.secondary)
-                .accessibilityHidden(true)
+            AchooIcon.search.view(size: 22)
             TextField(prompt, text: $text)
-                .font(.body)
+                .achooTypography(BrandType.searchLabel)
                 .autocorrectionDisabled()
                 .textInputAutocapitalization(.never)
                 .submitLabel(.search)
                 .tint(palette.ink)
+                .focused($hasFocus)
             if !text.isEmpty {
                 Button {
                     text = ""
@@ -32,8 +33,13 @@ struct SearchField: View {
         }
         .padding(.leading, 14)
         .padding(.trailing, text.isEmpty ? 14 : 2)
-        .frame(minHeight: 48)
-        .background(palette.fill, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+        .frame(minHeight: BrandSize.search)
+        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.search))
+        .overlay {
+            RoundedRectangle(cornerRadius: BrandRadius.search)
+                .strokeBorder(hasFocus ? palette.ink : palette.controlLine, lineWidth: hasFocus ? 2 : 1)
+                .allowsHitTesting(false)
+        }
     }
 }
 
@@ -54,7 +60,7 @@ struct CountStepper: View {
             .disabled(value <= range.lowerBound)
 
             Text("\(value)")
-                .font(.title3)
+                .achooTypography(BrandType.fieldValue)
                 .monospacedDigit()
                 .contentTransition(.numericText(value: Double(value)))
                 .frame(minWidth: 40)

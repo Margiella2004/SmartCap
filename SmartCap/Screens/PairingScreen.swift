@@ -1,6 +1,7 @@
+import AchooDesignSystem
 import SwiftUI
 
-/// B1 to B4. One dark screen that changes in place, modelled on Oura's ring setup:
+/// B1 to B4. The connection screen changes in place:
 /// a large centred product, a big light title, a line or two of instruction, a
 /// full-width button and a quiet link.
 struct PairingScreen: View {
@@ -16,7 +17,7 @@ struct PairingScreen: View {
         let phase = model.pairingPhase
         let isBluetoothOff = phase == .connecting && model.pairingStatus == .bluetoothOff
 
-        IllustratedScreen(title: title, message: message, illustrationHeight: 0.46) {
+        IllustratedScreen(title: title, message: message, surface: .brand, illustrationHeight: 0.46) {
             PairingArt(ring: ringMode(isBluetoothOff: isBluetoothOff), light: light(isBluetoothOff: isBluetoothOff))
         } content: {
             switch phase {
@@ -191,16 +192,17 @@ private struct DeviceCard: View {
                 .accessibilityHidden(true)
             VStack(alignment: .leading, spacing: 4) {
                 Text(cap.name)
-                    .font(.body.weight(.medium))
+                    .achooTypography(BrandType.action)
                 Text("\(cap.pillCount) pills · Battery \(cap.batteryPercent)%")
-                    .font(.subheadline)
+                    .achooTypography(BrandType.body)
                     .foregroundStyle(palette.secondary)
             }
             Spacer(minLength: 0)
         }
         .padding(20)
         .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.fill, in: RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card))
+        .overlay { RoundedRectangle(cornerRadius: BrandRadius.card).strokeBorder(palette.hairline) }
         .accessibilityElement(children: .combine)
     }
 }
@@ -215,7 +217,7 @@ struct InfoSheet: View {
         VStack(alignment: .leading, spacing: 24) {
             ScrollView {
                 Text(message)
-                    .font(.title3)
+                    .achooTypography(BrandType.section)
                     .frame(maxWidth: .infinity, alignment: .leading)
                     .fixedSize(horizontal: false, vertical: true)
             }

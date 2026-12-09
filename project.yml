@@ -15,12 +15,20 @@ settings:
     MARKETING_VERSION: "0.1"
     CURRENT_PROJECT_VERSION: "1"
 
+packages:
+  AchooDesignSystem:
+    path: AchooDesignSystem
+
 targets:
   SmartCap:
     type: application
     platform: iOS
     sources:
       - path: SmartCap
+      - path: Shared
+    dependencies:
+      - package: AchooDesignSystem
+      - target: SmartCapWidgets
     settings:
       base:
         PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap
@@ -28,7 +36,26 @@ targets:
         INFOPLIST_FILE: SmartCap/Info.plist
         GENERATE_INFOPLIST_FILE: NO
         CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: SmartCap/SmartCap.entitlements
         ASSETCATALOG_COMPILER_APPICON_NAME: ""
+
+  SmartCapWidgets:
+    type: app-extension
+    platform: iOS
+    sources:
+      - path: SmartCapWidgets
+      - path: Shared
+    dependencies:
+      - package: AchooDesignSystem
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap.widgets
+        PRODUCT_NAME: SmartCapWidgets
+        INFOPLIST_FILE: SmartCapWidgets/Info.plist
+        GENERATE_INFOPLIST_FILE: NO
+        CODE_SIGN_STYLE: Automatic
+        CODE_SIGN_ENTITLEMENTS: SmartCapWidgets/SmartCapWidgets.entitlements
+        SKIP_INSTALL: YES
 
   SmartCapTests:
     type: bundle.unit-test
@@ -42,15 +69,30 @@ targets:
         PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap.tests
         GENERATE_INFOPLIST_FILE: YES
 
+  SmartCapUITests:
+    type: bundle.ui-testing
+    platform: iOS
+    sources:
+      - path: SmartCapUITests
+    dependencies:
+      - target: SmartCap
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: design.prototype.smartcap.uitests
+        GENERATE_INFOPLIST_FILE: YES
+        TEST_TARGET_NAME: SmartCap
+
 schemes:
   SmartCap:
     build:
       targets:
         SmartCap: all
         SmartCapTests: [test]
+        SmartCapUITests: [test]
     run:
       config: Debug
     test:
       config: Debug
       targets:
         - SmartCapTests
+        - SmartCapUITests

@@ -34,9 +34,17 @@
 	<key>LSRequiresIPhoneOS</key>
 	<true/>
 	<key>NSCameraUsageDescription</key>
-	<string>The camera maps your space so we can suggest where to keep your medication.</string>
+	<string>The camera maps your space and reads your bottle's label, so we can suggest where to keep your medication.</string>
+	<key>NSBluetoothAlwaysUsageDescription</key>
+	<string>Your cap talks to your phone over Bluetooth.</string>
+	<key>NSLocationWhenInUseUsageDescription</key>
+	<string>So we can remind you when you get home.</string>
+	<key>NSLocationAlwaysAndWhenInUseUsageDescription</key>
+	<string>So we can remind you when you get home.</string>
 	<key>NSMotionUsageDescription</key>
 	<string>Motion sensors help guide your phone at a steady pace while scanning your room.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>UIApplicationSceneManifest</key>
 	<dict>
 		<key>UIApplicationSupportsMultipleScenes</key>

@@ -14,6 +14,14 @@ enum Haptic: Sendable {
     case capUnlocked    // physical/simulated cap unlock acknowledgment
     case capClosed      // cap snaps shut after taking a pill
     case nudge          // short-tap reminder or unlock failure
+
+    // Home, the dose module and Settings. One per moment, never stacked.
+    case proximitySwitch // the module changes between far and close
+    case phaseChange     // the dose moves to its next step
+    case pillTick        // the pill count ticks down
+    case taken           // the dose is taken
+    case sliderStop      // a slider knob crosses a stop
+    case buttonPress     // a round button is pressed
 }
 
 @MainActor
@@ -45,6 +53,16 @@ enum Haptics {
             UIImpactFeedbackGenerator(style: .rigid).impactOccurred(intensity: 0.95)
         case .nudge:
             UINotificationFeedbackGenerator().notificationOccurred(.warning)
+        case .proximitySwitch:
+            UIImpactFeedbackGenerator(style: .soft).impactOccurred()
+        case .phaseChange, .sliderStop:
+            UISelectionFeedbackGenerator().selectionChanged()
+        case .pillTick:
+            UIImpactFeedbackGenerator(style: .rigid).impactOccurred()
+        case .taken:
+            UINotificationFeedbackGenerator().notificationOccurred(.success)
+        case .buttonPress:
+            UIImpactFeedbackGenerator(style: .light).impactOccurred()
         }
     }
 

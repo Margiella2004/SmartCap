@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 
 /// F. Scan your space?
@@ -35,7 +36,7 @@ struct ScanChoiceScreen: View {
     }
 }
 
-/// A large card that acts as a choice. The selected one has the black outline.
+/// The same gesture and selection as the setup rows, with a supporting line of copy.
 private struct ChoiceCard: View {
     let title: String
     let detail: String
@@ -49,10 +50,10 @@ private struct ChoiceCard: View {
         } label: {
             Card(isEmphasised: isSelected) {
                 Text(title)
-                    .font(.rowTitle)
+                    .achooTypography(BrandType.fieldValue)
                 HelperText(detail)
             }
-            .contentShape(RoundedRectangle(cornerRadius: Metrics.cornerRadius, style: .continuous))
+            .contentShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
         .animation(.cap, value: isSelected)

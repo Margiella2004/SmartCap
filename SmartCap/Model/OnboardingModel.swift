@@ -55,6 +55,8 @@ struct DebugSettings: Equatable, Sendable {
     var hapticsEnabled = true
     /// Behaves as if camera access had been refused, for the Simulator.
     var simulateCameraDenied = false
+    /// Stretches every animation on Home and Settings to four times its length.
+    var slowAnimations = false
 }
 
 /// The one-time tips on the 3D space. Each goes away for good once the person
@@ -77,7 +79,10 @@ final class OnboardingModel {
     var isScanPresented = false
     var isScanPaused = false
     var isDebugMenuPresented = false
-    var pendingPrototypeScenario: PrototypeScenario?
+    /// Set by `smartcap://dose`; Home scrolls to the dose module and clears it.
+    var isDoseFocusRequested = false
+    /// Set by `smartcap://checkin`; Home opens the mood check-in and clears it.
+    var isCheckInRequested = false
 
     var currentRoute: Route { path.last ?? .welcome }
 
@@ -101,6 +106,9 @@ final class OnboardingModel {
     var focusedRoomID: String?
 
     // MARK: Answers
+
+    /// Today's dose, shared with the Live Activity through the App Group.
+    let dose: DoseStore
 
     var cap: CapInfo?
     var medication: Medication? = .sertraline
@@ -133,150 +141,10 @@ final class OnboardingModel {
     var isOnboardingComplete = false
     var lastDoseTakenAt: Date?
 
-    enum BottlePhase: Equatable, Sendable {
-        case identifying
-        case unlocking
-        case unlocked
-        case failed(CapUnlockFailure)
-        case taken
-    }
-
-    var bottlePhase: BottlePhase?
-    /// True when logging without a paired cap (or after falling back from an unlock failure).
-    var isManualBottleEntry = false
-    @ObservationIgnored private var bottleUnlockTask: Task<Void, Never>?
-
-    func hasRecordedDose(on date: Date = Date()) -> Bool {
-        lastDoseTakenAt.map { Calendar.current.isDate($0, inSameDayAs: date) } ?? false
-    }
-
-    /// The prototype supports one confirmed dose per calendar day.
-    @discardableResult
-    func recordDose(at date: Date = Date()) -> Bool {
-        guard !hasRecordedDose(on: date), pillCount > 0 else { return false }
-        lastDoseTakenAt = date
-        setPillCount(pillCount - 1)
-        store.save(snapshot())
-        log.record("dose_confirmed", [
-            "pills_remaining": String(pillCount),
-            "manual": String(isManualBottleEntry)
-        ])
-        return true
-    }
-
-    // MARK: Bottle tap & dose flow
-
-    func triggerBottleTap(source: String = "long_press", at date: Date = Date()) {
-        guard bottlePhase == nil else { return }
-        let alreadyTaken = hasRecordedDose(on: date)
-        log.record("bottle_tap_simulated", [
-            "source": source,
-            "paired": String(cap != nil),
-            "taken_today": String(alreadyTaken)
-        ])
-
-        if alreadyTaken {
-            isManualBottleEntry = cap == nil
-            bottlePhase = .taken
-            Haptics.play(.select)
-            return
-        }
-
-        if cap == nil {
-            isManualBottleEntry = true
-            bottlePhase = .unlocked
-            Haptics.play(.select)
-            return
-        }
-
-        isManualBottleEntry = false
-        startBottleUnlock()
-    }
-
-    func startBottleUnlock() {
-        bottleUnlockTask?.cancel()
-        applyDebugSettings()
-        bottlePhase = .identifying
-
-        bottleUnlockTask = Task { [weak self] in
-            guard let events = self?.capService.unlock() else { return }
-            for await event in events {
-                guard !Task.isCancelled else { return }
-                self?.handle(event)
-            }
-        }
-    }
-
-    private func handle(_ event: CapUnlockEvent) {
-        switch event {
-        case .identifying:
-            bottlePhase = .identifying
-        case .unlocking:
-            bottlePhase = .unlocking
-        case .unlocked:
-            bottlePhase = .unlocked
-            Haptics.play(.capUnlocked)
-            log.record("bottle_unlocked")
-        case .failed(let reason):
-            bottlePhase = .failed(reason)
-            Haptics.play(.nudge)
-            log.record("bottle_unlock_failed", ["reason": reason.rawValue])
-        }
-    }
-
-    func retryBottleUnlock() {
-        isManualBottleEntry = false
-        startBottleUnlock()
-    }
-
-    func switchToManualDoseEntry() {
-        bottleUnlockTask?.cancel()
-        bottleUnlockTask = nil
-        isManualBottleEntry = true
-        bottlePhase = .unlocked
-        Haptics.play(.select)
-        log.record("bottle_manual_fallback")
-    }
-
-    func confirmDoseFromSheet(at date: Date = Date()) -> Bool {
-        if recordDose(at: date) || hasRecordedDose(on: date) {
-            bottlePhase = .taken
-            Haptics.playCapClosedThenSuccess()
-            return true
-        }
-        return false
-    }
-
-    func dismissBottleSheet() {
-        bottleUnlockTask?.cancel()
-        bottleUnlockTask = nil
-        switch bottlePhase {
-        case .identifying, .unlocking:
-            log.record("bottle_unlock_cancelled")
-        case .unlocked:
-            log.record("bottle_dismissed_unlocked")
-        case .failed, .taken, nil:
-            break
-        }
-        bottlePhase = nil
-        isManualBottleEntry = false
-    }
-
-    func undoTodaysDose(at date: Date = Date()) {
-        guard hasRecordedDose(on: date) else { return }
-        lastDoseTakenAt = nil
-        setPillCount(min(180, pillCount + 1))
-        store.save(snapshot())
-        Haptics.play(.select)
-        log.record("dose_undone", ["pills_remaining": String(pillCount)])
-        if bottlePhase == .taken {
-            bottlePhase = nil
-        }
-    }
-
     func updatePillCount(_ count: Int) {
         let clamped = min(max(count, 0), 180)
         setPillCount(clamped)
+        dose.setPillsLeft(clamped)
         if isOnboardingComplete {
             store.save(snapshot())
         }
@@ -305,14 +173,27 @@ final class OnboardingModel {
         capService: any CapService = MockCapService(),
         scanService: any ScanService = FakeScanService(),
         store: any SpaceStore = JSONSpaceStore(),
-        log: EventLog = EventLog()
+        log: EventLog = EventLog(),
+        dose: DoseStore = DoseStore()
     ) {
         self.capService = capService
         self.scanService = scanService
         self.store = store
         self.log = log
+        self.dose = dose
         if let saved = store.load() {
             restore(saved)
+            syncDose()
+        }
+    }
+
+    /// Hands what onboarding knows to the dose store: the pill count and last
+    /// dose (once), and the name of the bottle's spot.
+    func syncDose() {
+        dose.adoptOnboarding(pillCount: pillCount, lastDoseTakenAt: lastDoseTakenAt)
+        dose.setMedicationName(medication?.nameWithStrength ?? "Your medication")
+        if let spot = chosenSpot, let room = space?.room(spot.roomId) {
+            dose.setSpot(name: spot.titleName, room: room.name)
         }
     }
 
@@ -339,6 +220,9 @@ final class OnboardingModel {
         case .space: confirmBottleSpot()
         case .placeBottle: finishOnboarding()
         case .home: break
+        default:
+            // A placeholder moves on to the next screen in the brief's order.
+            if let next = currentRoute.planned?.next { push(next) }
         }
     }
 
@@ -1032,6 +916,7 @@ final class OnboardingModel {
         isOnboardingComplete = true
         store.save(snapshot())
         log.record("onboarding_finished", ["scan_skipped": String(scanSkipped)])
+        syncDose()
         path = [.home]
     }
 
@@ -1077,12 +962,9 @@ final class OnboardingModel {
     func reset() {
         store.clear()
         log.record("onboarding_reset")
+        dose.eraseAll()
         pairingTask?.cancel()
         pairingTask = nil
-        bottleUnlockTask?.cancel()
-        bottleUnlockTask = nil
-        bottlePhase = nil
-        isManualBottleEntry = false
         scanTask?.cancel()
         scanTask = nil
         celebrationTask?.cancel()
@@ -1136,6 +1018,7 @@ final class OnboardingModel {
     /// Pushes debug settings into the things they control.
     func applyDebugSettings() {
         Haptics.isEnabled = debug.hapticsEnabled
+        DS.Motion.slowFactor = debug.slowAnimations ? 4 : 1
         (capService as? MockCapService)?.behaviour = debug.capBehaviour
         (scanService as? FakeScanService)?.script.speed = debug.scanSpeed
     }
@@ -1147,10 +1030,6 @@ final class OnboardingModel {
         log.record("debug_jump", ["to": destination.rawValue])
         pairingTask?.cancel()
         pairingTask = nil
-        bottleUnlockTask?.cancel()
-        bottleUnlockTask = nil
-        bottlePhase = nil
-        isManualBottleEntry = false
         scanTask?.cancel()
         scanTask = nil
         celebrationTask?.cancel()
@@ -1233,13 +1112,16 @@ final class OnboardingModel {
     func handle(url: URL) {
         guard url.scheme == "smartcap" else { return }
         // Only the simulated bottle tap is part of the product story. The rest are testing tools.
-        guard url.host() == "tap" || PrototypeControls.isAvailable else { return }
-        switch url.host() {
+        let host = url.host()
+        guard ["tap", "dose", "checkin"].contains(host ?? "") || PrototypeControls.isAvailable else { return }
+        switch host {
         case "debug":
             isDebugMenuPresented = true
         case "reset":
             reset()
-        case "tap":
+        case "tap", "dose", "checkin":
+            isCheckInRequested = host == "checkin"
+            isDoseFocusRequested = host == "dose"
             isDebugMenuPresented = false
             isScanPresented = false
             isScanPaused = false
@@ -1251,7 +1133,6 @@ final class OnboardingModel {
             } else if currentRoute != .home {
                 path = [.home]
             }
-            triggerBottleTap(source: "notification")
         case "jump":
             if let destination = DebugDestination(rawValue: url.lastPathComponent) {
                 jump(to: destination)

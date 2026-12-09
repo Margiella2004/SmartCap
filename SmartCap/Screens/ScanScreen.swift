@@ -1,3 +1,4 @@
+import AchooDesignSystem
 import SwiftUI
 import UIKit
 
@@ -169,7 +170,7 @@ struct ScanScreen: View {
                 .ignoresSafeArea()
                 .accessibilityHidden(true)
         } else {
-            Color(white: 0.16).ignoresSafeArea()
+            BrandColor.ink.ignoresSafeArea()
         }
     }
 
@@ -201,7 +202,7 @@ struct ScanScreen: View {
                 .frame(maxWidth: .infinity, minHeight: 48)
 
             // Balances the close button, so the pill sits in the centre.
-            Color.clear.frame(width: 48, height: 48)
+            Color.clear.frame(width: BrandSize.touch, height: BrandSize.touch)
         }
         .padding(.top, 4)
     }
@@ -210,13 +211,13 @@ struct ScanScreen: View {
     private var instructionPill: some View {
         if !model.scan.instruction.isEmpty {
             Text(model.scan.instruction)
-                .font(.body.weight(.medium))
-                .foregroundStyle(.black)
+                .achooTypography(BrandType.action)
+                .foregroundStyle(BrandColor.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.horizontal, 18)
                 .padding(.vertical, 12)
-                .background(.white, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+                .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
                 .id(model.scan.instruction)
                 .transition(.asymmetric(
                     insertion: reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity),
@@ -232,7 +233,7 @@ struct ScanScreen: View {
         ZStack {
             if let detected = model.scan.detectedObjectName, !model.scan.isFinished {
                 Label("Found \(detected)", systemImage: "cube")
-                    .font(.caption.weight(.medium))
+                    .achooTypography(BrandType.badge)
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
@@ -255,11 +256,11 @@ struct ScanScreen: View {
         return VStack(alignment: .leading, spacing: 12) {
             HStack(alignment: .firstTextBaseline, spacing: 8) {
                 Text(scan.currentRoom?.name ?? "Your space")
-                    .font(.headline)
+                    .achooTypography(BrandType.fieldValue)
                     .accessibilityAddTraits(.isHeader)
                 Spacer(minLength: 8)
                 Text(roomStatus)
-                    .font(.footnote)
+                    .achooTypography(BrandType.metadata)
                     .foregroundStyle(light.secondary)
                     .contentTransition(.opacity)
             }
@@ -292,7 +293,7 @@ struct ScanScreen: View {
         }
         .padding(16)
         .foregroundStyle(light.ink)
-        .background(light.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(light.card, in: RoundedRectangle(cornerRadius: BrandRadius.card))
         .inverted(false)
     }
 
@@ -315,12 +316,12 @@ private struct CameraDeniedCard: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
             Text("Camera access is off")
-                .font(.system(.title2, weight: .light))
+                .achooTypography(BrandType.section)
                 .accessibilityAddTraits(.isHeader)
             Text(isRedo
                 ? "Scanning needs the camera, so this room hasn't been rescanned. Turn the camera on in Settings, or go back to your space."
                 : "Scanning needs the camera, so nothing has been scanned. Turn the camera on in Settings, or skip scanning and we'll suggest a room from your routine.")
-                .font(.body)
+                .achooTypography(BrandType.searchLabel)
                 .padding(.top, 10)
                 .fixedSize(horizontal: false, vertical: true)
 
@@ -337,7 +338,7 @@ private struct CameraDeniedCard: View {
         }
         .padding(22)
         .foregroundStyle(Palette.light.ink)
-        .background(Palette.light.paper, in: RoundedRectangle(cornerRadius: 28, style: .continuous))
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: BrandRadius.card))
         .inverted(false)
         .accessibilityElement(children: .contain)
         .accessibilityAddTraits(.isModal)
@@ -353,15 +354,16 @@ private struct RoomDoneCard: View {
         VStack(spacing: 10) {
             Image(systemName: "checkmark.circle.fill")
                 .font(.system(size: 34))
+                .foregroundStyle(BrandColor.success)
                 .accessibilityHidden(true)
             Text("Done with \(room.phrase)")
-                .font(.body.weight(.medium))
+                .achooTypography(BrandType.action)
                 .multilineTextAlignment(.center)
         }
-        .foregroundStyle(.black)
+        .foregroundStyle(BrandColor.ink)
         .padding(.horizontal, 26)
         .padding(.vertical, 18)
-        .background(.white, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
         // VoiceOver hears this as an announcement instead.
         .accessibilityHidden(true)
@@ -510,17 +512,17 @@ private struct DoneButton: View {
         VStack(spacing: 6) {
             Button(action: action) {
                 ZStack {
-                    Circle().fill(scan.canFinishRoom ? light.ink : light.paper)
+                    Circle().fill(scan.canFinishRoom ? light.accent : light.card)
                     Circle().strokeBorder(light.hairline, lineWidth: 3)
                     Circle()
                         .trim(from: 0, to: scan.roomProgress)
-                        .stroke(light.ink, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .stroke(light.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
                         .rotationEffect(.degrees(-90))
                         .padding(1.5)
                         .animation(.linear(duration: 0.08), value: scan.roomProgress)
                     Image(systemName: "checkmark")
-                        .font(.title3.weight(.semibold))
-                        .foregroundStyle(scan.canFinishRoom ? light.paper : light.disabled)
+                        .achooTypography(BrandType.strong)
+                        .foregroundStyle(scan.canFinishRoom ? light.onAccent : light.secondary)
                 }
                 .frame(width: 60, height: 60)
                 .contentShape(Circle())
@@ -532,7 +534,7 @@ private struct DoneButton: View {
             .accessibilityLabel("Done with this room")
 
             Text("Done with this room")
-                .font(.caption)
+                .achooTypography(BrandType.footnote)
                 .multilineTextAlignment(.center)
                 .foregroundStyle(scan.canFinishRoom ? light.ink : light.secondary)
                 .fixedSize(horizontal: false, vertical: true)
@@ -549,16 +551,16 @@ private struct PausedPanel: View {
 
     var body: some View {
         ZStack(alignment: .bottom) {
-            Color.black.opacity(0.6)
+            BrandColor.scrim
                 .ignoresSafeArea()
 
             VStack(alignment: .leading, spacing: 0) {
                 Text("Scan paused")
-                    .font(.screenTitle)
+                    .achooTypography(BrandType.hero)
                     .accessibilityAddTraits(.isHeader)
                 // Scan progress lives in memory only, so this doesn't promise more than that.
                 Text("\(model.scan.isAwaitingNext ? "You finished" : "You were scanning") \(room?.phrase ?? "your space"). Finished rooms are kept for this session, until you close the app.")
-                    .font(.body)
+                    .achooTypography(BrandType.searchLabel)
                     .padding(.top, 12)
                     .fixedSize(horizontal: false, vertical: true)
 
