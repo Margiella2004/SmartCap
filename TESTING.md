@@ -108,3 +108,14 @@ Other launch arguments: `-doseWalk YES`, `-slowAnimations YES`,
 - **Event log:** Controls → Event log → **Export the event log**. It is one JSON object per line (`event-log.jsonl`), each with the time, the participant ID, the event name and its details. Every screen records a view and the time spent on it.
 - **Test mode** is on by default and must stay on. Turning it off asks for confirmation. Nothing uses it yet; the support screens (milestone 14) will.
 - **Style samples** (bottom of the controls) now also show the chips, grouped rows and dashed card the new screens use.
+
+## Master brief, milestone 2: data and engines
+
+No screens change in this milestone. To see it, run the unit tests (⌘U in Xcode, or the command in the README) and look at these suites:
+
+- **ScheduleEngine**: the window, the ladder, quiet hours, weekends, early and late, learning, time zones. Tests 1–12 are the brief's list in Part 5.12.
+- **SpotEngine**: the suggested spot. Tests 1–10 are the brief's list in Part 7, section 4.
+- **Support tiers**: one test per tier and the edge cases. Every threshold is in `SupportRules`.
+- **RoutineCoordinator**: the worked examples in Part 8.7 and the propagation rules in Part 8.5.
+
+The numbers to tune are at the top of `SmartCap/Engines/ScheduleEngine.swift` and in `SupportRules`.
