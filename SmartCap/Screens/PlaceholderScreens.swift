@@ -85,7 +85,7 @@ private struct SpotRow: View {
                                 .foregroundStyle(palette.ink)
                                 .padding(.horizontal, 8)
                                 .padding(.vertical, 3)
-                                .background(palette.selection, in: Capsule())
+                                .background(palette.selection, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
                         }
                     }
                     Text(option.summary)
@@ -133,7 +133,8 @@ struct PlaceBottleScreen: View {
         } content: {
             EmptyView()
         } footer: {
-            PrimaryButton("It's there") { model.advance() }
+            PrimaryButton("It's there") { model.bottleIsThere(true) }
+            LinkButton("Later") { model.bottleIsThere(false) }
         }
     }
 

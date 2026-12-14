@@ -78,10 +78,10 @@ struct ChoiceChip: View {
             }
             .padding(.horizontal, BrandSpace.medium)
             .frame(minHeight: BrandSize.touch)
-            .foregroundStyle(isSelected ? DS.Colour.inverse : DS.Colour.ink)
-            .background(isSelected ? DS.Colour.ink : DS.Colour.card, in: Capsule())
-            .overlay { Capsule().strokeBorder(isSelected ? DS.Colour.ink : DS.Colour.line) }
-            .contentShape(Capsule())
+            .foregroundStyle(isSelected ? BrandColor.onBrand : DS.Colour.ink)
+            .background(isSelected ? BrandColor.accentDeep : BrandColor.quiet, in: RoundedRectangle(cornerRadius: BrandRadius.chip, style: .continuous))
+            .overlay { RoundedRectangle(cornerRadius: BrandRadius.chip, style: .continuous).strokeBorder(Color.clear) }
+            .contentShape(RoundedRectangle(cornerRadius: BrandRadius.chip, style: .continuous))
         }
         .buttonStyle(ChipPressStyle(reduceMotion: reduceMotion))
         .opacity(isDisabled ? 0.4 : 1)
@@ -110,7 +110,7 @@ struct GroupedCard<Content: View>: View {
             .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous))
             .overlay {
                 RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous)
-                    .strokeBorder(DS.Colour.line)
+                    .strokeBorder(BrandColor.cardBorder)
             }
     }
 }
@@ -202,7 +202,7 @@ private struct ToastModifier: ViewModifier {
                         .multilineTextAlignment(.center)
                         .padding(.horizontal, BrandSpace.medium)
                         .padding(.vertical, BrandSpace.small)
-                        .background(DS.Colour.ink, in: Capsule())
+                        .background(DS.Colour.ink, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
                         .padding(.horizontal, DS.Space.margin)
                         .padding(.bottom, BrandSpace.page)
                         .transition(reduceMotion ? .opacity : .opacity.combined(with: .offset(y: 8)))

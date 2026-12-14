@@ -104,7 +104,7 @@ struct BottleSpot: Codable, Equatable, Sendable {
     var savedAt = Date()
 }
 
-enum SpaceType: Codable, Equatable, Sendable {
+enum SpaceType: Codable, Hashable, Sendable {
     case dorm, apartment, house
     case other(String?)
 }

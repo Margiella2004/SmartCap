@@ -57,18 +57,25 @@ struct FoundationTests {
         let routes = PlannedScreen.all.map(\.route)
         #expect(Set(routes).count == routes.count)
         for screen in PlannedScreen.all {
-            #expect(screen.route.planned == screen)
+            #expect(screen.route.catalogued == screen)
+            #expect((screen.route.planned == nil) == screen.isBuilt)
             #expect((1...16).contains(screen.milestone))
         }
     }
 
     @Test func plannedScreensChainInTheBriefsOrder() {
-        #expect(Route.addMedication.planned?.next == .labelScan)
-        #expect(Route.placeDose.planned?.next == .anchorTime)
-        #expect(Route.anchorTime.planned?.next == .addCap)
-        // The last onboarding placeholder doesn't run on into the scan.
-        #expect(Route.trustedContact.planned?.next == nil)
-        #expect(Route.trail(to: .medicationType) == [.addMedication, .labelScan, .medicationType])
+        // A placeholder leads to the next one in its area, and stops at the end of it.
+        if let first = PlannedScreen.all.first(where: { !$0.isBuilt }) {
+            let group = PlannedScreen.all.filter { $0.area == first.area }
+            let index = group.firstIndex(of: first)!
+            #expect(first.next == (index + 1 < group.count ? group[index + 1].route : nil))
+        }
+        #expect(Route.placeDose.planned == nil)
+        // Built screens are no longer placeholders, and their trail is the real flow.
+        #expect(Route.addMedication.planned == nil)
+        #expect(Route.trail(to: .medicationType) == [.scanIntro, .medicationType])
+        #expect(Route.trail(to: .labelScan) == [.scanIntro, .labelScan])
+        #expect(Route.trail(to: .addMedication) == [.scanIntro, .addMedication])
     }
 
     @Test func builtScreensAreNotPlanned() {

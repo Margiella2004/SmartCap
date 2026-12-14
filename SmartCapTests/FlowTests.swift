@@ -80,7 +80,10 @@ struct FlowTests {
     private func makeModel(store: InMemorySpaceStore = InMemorySpaceStore()) -> OnboardingModel {
         let logURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        return OnboardingModel(store: store, log: EventLog(fileURL: logURL))
+        let model = OnboardingModel(store: store, log: EventLog(fileURL: logURL))
+        // These cover the scan script itself; the room stages have their own tests.
+        model.usesRoomStages = false
+        return model
     }
 
     @Test func startsAtWelcome() {
@@ -89,27 +92,24 @@ struct FlowTests {
         #expect(model.path.isEmpty)
     }
 
-    @Test func scanPathRunsFromWelcomeToHome() {
+    @Test func shortPathRunsFromWelcomeToHome() {
         let model = makeModel()
         var visited: [Route] = [model.currentRoute]
-        for _ in 0..<20 where model.currentRoute != .home {
-            if model.isScanPresented {
-                model.finishScan()
-            } else {
-                model.advance()
-            }
+        for _ in 0..<20 where model.currentRoute != .capTutorial {
+            model.advance()
             visited.append(model.currentRoute)
         }
-        #expect(visited.contains(.scanReady))
-        #expect(visited.contains(.scanComplete))
-        #expect(visited.contains(.spot))
-        #expect(visited.contains(.placeBottle))
-        // Taking the recommendation never opens the 3D space.
-        #expect(!visited.contains(.space))
-        #expect(model.chosenSpotID == "kitchenTable")
+        #expect(visited.contains(.routineList))
+        #expect(visited.contains(.addCap))
+        #expect(visited.last == .capTutorial)
+        // Cut for now: time questions, the trusted contact and the room scan.
+        for cut in [Route.medicationSchedule, .placeDose, .anchorTime, .trustedContact, .scanChoice] {
+            #expect(!visited.contains(cut))
+        }
+        model.finishSetup()
         #expect(model.currentRoute == .home)
         #expect(model.isOnboardingComplete)
-        #expect(model.scanSkipped == false)
+        #expect(model.scanSkipped)
     }
 
     @Test func skipPathGoesToRoomSuggestionThenHome() {
@@ -221,7 +221,7 @@ struct FlowTests {
     @Test func continuingWithoutACapMovesOn() {
         let model = makePairingModel(.success)
         model.continueWithoutCap()
-        #expect(model.currentRoute == .medication)
+        #expect(model.currentRoute == .scanChoice)
         #expect(model.cap == nil)
     }
 
@@ -301,6 +301,7 @@ struct FlowTests {
             log: EventLog(fileURL: logURL)
         )
         model.roomDoneCardDuration = 0.03
+        model.usesRoomStages = false
         return model
     }
 
@@ -491,6 +492,7 @@ struct FlowTests {
             store: InMemorySpaceStore(),
             log: EventLog(fileURL: logURL)
         )
+        model.usesRoomStages = false
         model.startScan()
         await wait { model.scan.roomProgress >= 0.5 }
         let progressBeforePause = model.scan.roomProgress
@@ -729,7 +731,7 @@ struct SpaceFlowTests {
         let options = model.spotOptions
         #expect(options.first?.object.id == "kitchenTable")
         // Nearest the dose first: the rest of the kitchen, then the bedroom, then rooms the routine skips.
-        #expect(options.map(\.object.id) == ["kitchenTable", "farCounter", "nightstand", "dresser", "sideTable", "tvUnit"])
+        #expect(options.map(\.object.id) == ["kitchenTable", "farCounter", "nightstand", "dresser", "sideTable", "tvUnit", "entryTable"])
         #expect(options.allSatisfy { $0.object.flags.isEmpty })
         #expect(options[1].summary == "Kitchen · where you have coffee")
 

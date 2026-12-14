@@ -43,6 +43,12 @@ struct ScanScreen: View {
                 topBar
                 detectedObject
                 Spacer(minLength: 0)
+                if !model.confirmedRooms.isEmpty, !scan.isBlockedByCamera {
+                    RoomsDock()
+                        .frame(maxWidth: .infinity, alignment: .leading)
+                        .padding(.bottom, 10)
+                        .transition(.scale(scale: 0.6, anchor: .bottomLeading).combined(with: .opacity))
+                }
                 if !scan.isBlockedByCamera {
                     bottomCard
                 }
@@ -59,11 +65,6 @@ struct ScanScreen: View {
                 }
                 .padding(.horizontal, Metrics.margin)
                 .transition(.opacity)
-            } else {
-                RoomProgressDots(scan: scan)
-                    .padding(.trailing, 8)
-                    .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .trailing)
-                    .allowsHitTesting(false)
             }
 
             if let room = scan.celebratedRoom {
@@ -73,9 +74,21 @@ struct ScanScreen: View {
                     .zIndex(1)
             }
 
+            if case .confirm(let room) = model.scanStage {
+                RoomScannedCard(room: room)
+                    .transition(.opacity)
+                    .zIndex(3)
+            }
+
+            if model.scanStage.isAR {
+                ARPlacementView()
+                    .transition(.opacity)
+                    .zIndex(4)
+            }
+
             if model.isScanPaused {
-                PausedPanel(room: scan.currentRoom)
-                    .transition(.asymmetric(insertion: .move(edge: .bottom).combined(with: .opacity), removal: .opacity))
+                PausedPanel(onStop: { isConfirmingStop = true })
+                    .transition(.opacity)
                     .zIndex(2)
             }
         }
@@ -85,6 +98,21 @@ struct ScanScreen: View {
         .animation(.cap, value: scan.celebratedRoom)
         .animation(.cap, value: model.isScanPaused)
         .animation(.cap, value: scan.isBlockedByCamera)
+        .animation(DS.Motion.springStandard, value: model.scanStage)
+        .animation(DS.Motion.springStandard, value: model.confirmedRooms)
+        .sheet(isPresented: roomsListBinding) {
+            RoomsListSheet().environment(model)
+        }
+        .sheet(isPresented: routineEditorBinding) {
+            RoutineEditorSheet().environment(model)
+        }
+        .sheet(isPresented: anchorQuestionBinding) {
+            AnchorTimeSheet(offersNotNow: true, source: "routine").environment(model)
+        }
+        .onChange(of: model.scanStage.isAR) { _, isAR in
+            // ARKit and the plain camera preview can't both hold the camera.
+            if isAR { feed.stop() } else if showsCamera, !model.isScanPaused { feed.start() }
+        }
         .inverted()
         .preferredColorScheme(.dark)
         .alert("Stop scanning?", isPresented: $isConfirmingStop) {
@@ -145,6 +173,21 @@ struct ScanScreen: View {
         }
     }
 
+    private var roomsListBinding: Binding<Bool> {
+        Binding(get: { model.isRoomsListPresented && model.isScanPresented }, set: { model.isRoomsListPresented = $0 })
+    }
+
+    private var routineEditorBinding: Binding<Bool> {
+        Binding(get: { model.isRoutineEditorPresented && model.isScanPresented }, set: { model.isRoutineEditorPresented = $0 })
+    }
+
+    private var anchorQuestionBinding: Binding<Bool> {
+        Binding(
+            get: { model.isAnchorQuestionPresented && model.isScanPresented && !model.isRoutineEditorPresented },
+            set: { model.isAnchorQuestionPresented = $0 }
+        )
+    }
+
     private var liveLoopKey: String {
         "\(model.isScanPresented)-\(model.isScanPaused)-\(model.usesLiveScanSensors)-\(model.scan.isFinished)"
     }
@@ -194,12 +237,18 @@ struct ScanScreen: View {
                 isConfirmingStop = true
             } label: {
                 Image(systemName: "xmark")
+                    .font(.system(size: 16, weight: .medium))
+                    .foregroundStyle(.white)
+                    .frame(width: 42, height: 42)
+                    .overlay(Circle().strokeBorder(.white, lineWidth: 1))
+                    .frame(width: BrandSize.touch, height: BrandSize.touch)
+                    .contentShape(Rectangle())
             }
-            .buttonStyle(RoundIconButtonStyle())
+            .buttonStyle(PressScaleButtonStyle())
             .accessibilityLabel("Stop scanning")
 
             instructionPill
-                .frame(maxWidth: .infinity, minHeight: 48)
+                .frame(maxWidth: .infinity, minHeight: 45)
 
             // Balances the close button, so the pill sits in the centre.
             Color.clear.frame(width: BrandSize.touch, height: BrandSize.touch)
@@ -207,23 +256,39 @@ struct ScanScreen: View {
         .padding(.top, 4)
     }
 
+    /// The coaching line in a white capsule. While a room is being scanned the
+    /// capsule fills with the accent from the left.
     @ViewBuilder
     private var instructionPill: some View {
-        if !model.scan.instruction.isEmpty {
-            Text(model.scan.instruction)
+        let scan = model.scan
+        let isFilling = !scan.isAwaitingNext && !scan.isFinished
+        if !scan.instruction.isEmpty {
+            Text(scan.instruction)
                 .achooTypography(BrandType.action)
                 .foregroundStyle(BrandColor.ink)
                 .multilineTextAlignment(.center)
                 .fixedSize(horizontal: false, vertical: true)
-                .padding(.horizontal, 18)
-                .padding(.vertical, 12)
-                .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
-                .id(model.scan.instruction)
+                .padding(.horizontal, 22)
+                .padding(.vertical, 10)
+                .frame(minWidth: 187, minHeight: 45)
+                .background {
+                    GeometryReader { proxy in
+                        ZStack(alignment: .leading) {
+                            BrandColor.card
+                            BrandColor.accent
+                                .frame(width: proxy.size.width * (isFilling ? scan.roomProgress : 0))
+                                .animation(.linear(duration: 0.1), value: scan.roomProgress)
+                        }
+                    }
+                }
+                .clipShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+                .id(scan.instruction)
                 .transition(.asymmetric(
                     insertion: reduceMotion ? .opacity : .scale(scale: 0.92).combined(with: .opacity),
                     removal: .opacity
                 ))
-                .animation(.cap, value: model.scan.instruction)
+                .animation(.cap, value: scan.instruction)
+                .accessibilityValue(isFilling ? "\(Int(scan.roomProgress * 100)) percent" : "")
         }
     }
 
@@ -237,8 +302,8 @@ struct ScanScreen: View {
                     .foregroundStyle(.white)
                     .padding(.horizontal, 12)
                     .padding(.vertical, 6)
-                    .background(.black.opacity(0.55), in: Capsule())
-                    .overlay(Capsule().strokeBorder(.white.opacity(0.22), lineWidth: 1))
+                    .background(.black.opacity(0.55), in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                    .overlay(RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous).strokeBorder(.white.opacity(0.22), lineWidth: 1))
                     .transition(.opacity.combined(with: .scale(scale: 0.94)))
             }
         }
@@ -247,59 +312,71 @@ struct ScanScreen: View {
         .animation(.cap, value: model.scan.detectedObjectName)
     }
 
-    /// The rounded card at the bottom: the current room's name, the miniature
-    /// model, and the one action that applies right now.
+    /// While a room is being scanned: the room list on the left, "Done with
+    /// this room" in the middle, and the miniature in a small white card.
+    /// Between rooms: one white card with the list, the miniature and "Next".
+    @ViewBuilder
     private var bottomCard: some View {
         let scan = model.scan
         let light = Palette.light
+        let miniature = ScanMiniSpaceView(
+            space: model.scanPreview,
+            built: scan.builtRooms,
+            currentRoom: scan.isFinished ? nil : scan.currentRoom,
+            progress: scan.roomProgress,
+            isTurning: !model.isScanPaused && !scan.isFinished,
+            summary: scan.isFinished ? "All rooms mapped" : "Mapping \(scan.currentRoom?.name ?? "your space")"
+        )
 
-        return VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: 8) {
-                Text(scan.currentRoom?.name ?? "Your space")
-                    .achooTypography(BrandType.fieldValue)
-                    .accessibilityAddTraits(.isHeader)
-                Spacer(minLength: 8)
-                Text(roomStatus)
-                    .achooTypography(BrandType.metadata)
-                    .foregroundStyle(light.secondary)
-                    .contentTransition(.opacity)
-            }
-            .accessibilityElement(children: .combine)
+        if scan.isAwaitingNext || scan.isFinished {
+            VStack(alignment: .leading, spacing: 10) {
+                HStack(alignment: .center, spacing: 12) {
+                    ScanRoomList(scan: scan, status: roomStatus, onDark: false)
+                    Spacer(minLength: 0)
+                    miniature.frame(width: 126, height: 101)
+                }
+                .padding(.leading, 9)
+                .padding(.trailing, 16)
 
-            HStack(alignment: .center, spacing: 12) {
-                ScanMiniSpaceView(
-                    space: model.scanPreview,
-                    built: scan.builtRooms,
-                    currentRoom: scan.isFinished ? nil : scan.currentRoom,
-                    progress: scan.roomProgress,
-                    isTurning: !model.isScanPaused && !scan.isFinished,
-                    summary: scan.isFinished ? "All rooms mapped" : "Mapping \(scan.currentRoom?.name ?? "your space")"
-                )
-                .frame(maxWidth: .infinity)
-                .frame(height: 118)
-
-                if !scan.isAwaitingNext && !scan.isFinished {
-                    DoneButton(scan: scan) {
-                        model.finishCurrentRoom()
-                    }
-                    .transition(.opacity)
+                if scan.isAwaitingNext, let next = scan.nextRoom {
+                    PrimaryButton("Next: \(next.name)") { model.startNextRoom() }
+                        .transition(.opacity.combined(with: .offset(y: 8)))
                 }
             }
-
-            if scan.isAwaitingNext, let next = scan.nextRoom {
-                PrimaryButton("Next: \(next.name)") { model.startNextRoom() }
-                    .transition(.opacity.combined(with: .offset(y: 8)))
+            .padding(.horizontal, 16)
+            .padding(.top, 45)
+            .padding(.bottom, 14)
+            .overlay(alignment: .topTrailing) {
+                if !scan.isFinished {
+                    EditPill { model.pauseScan() }
+                        .padding(.trailing, 17)
+                        .padding(.top, 5)
+                }
             }
+            .foregroundStyle(light.ink)
+            .background(light.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+            .inverted(false)
+            .transition(.opacity.combined(with: .offset(y: 12)))
+        } else {
+            HStack(alignment: .bottom, spacing: 0) {
+                ScanRoomList(scan: scan, status: roomStatus, onDark: true)
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                DoneButton(scan: scan) { model.finishCurrentRoom() }
+                    .padding(.bottom, 20)
+                miniature
+                    .frame(width: 92, height: 62)
+                    .frame(width: 107, height: 97)
+                    .background(light.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+                    .frame(maxWidth: .infinity, alignment: .trailing)
+            }
+            .padding(.horizontal, -3)
+            .padding(.bottom, 6)
+            .transition(.opacity)
         }
-        .padding(16)
-        .foregroundStyle(light.ink)
-        .background(light.card, in: RoundedRectangle(cornerRadius: BrandRadius.card))
-        .inverted(false)
     }
 
     private var roomStatus: String {
         let scan = model.scan
-        if scan.isFinished || scan.isAwaitingNext { return "Done" }
         if scan.isRedo { return "Rescanning" }
         return "Room \(scan.index + 1) of \(scan.rooms.count)"
     }
@@ -363,56 +440,64 @@ private struct RoomDoneCard: View {
         .foregroundStyle(BrandColor.ink)
         .padding(.horizontal, 26)
         .padding(.vertical, 18)
-        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 22, style: .continuous))
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         .shadow(color: .black.opacity(0.25), radius: 18, y: 6)
         // VoiceOver hears this as an announcement instead.
         .accessibilityHidden(true)
     }
 }
 
-/// One dot per room, in a column on the right edge: filled when done, ringed for
-/// the room being scanned, faint for the rooms still to come.
-private struct RoomProgressDots: View {
+/// "Room 1 of 3" over the rooms in order: the current one bold with a filled
+/// dot, finished ones ticked, the rest ringed and quiet.
+private struct ScanRoomList: View {
     let scan: ScanState
+    let status: String
+    let onDark: Bool
 
-    private enum Status {
-        case done, current, upcoming
-    }
+    private enum Status { case done, current, upcoming }
+
+    private var ink: Color { onDark ? .white : BrandColor.ink }
 
     var body: some View {
-        VStack(spacing: 10) {
+        VStack(alignment: .leading, spacing: 3) {
+            Text(status)
+                .achooTypography(BrandType.footnote)
+                .foregroundStyle(ink)
+                .padding(.bottom, 2)
             ForEach(scan.rooms) { room in
-                dot(status(of: room))
-                    .frame(width: 14, height: 14)
+                let state = status(of: room)
+                HStack(spacing: 9) {
+                    dot(state).frame(width: 9, height: 9)
+                    Text(room.name)
+                        .achooTypography(state == .current ? BrandType.fieldValue : BrandType.searchLabel)
+                        .foregroundStyle(ink.opacity(state == .upcoming ? 0.6 : 1))
+                        .lineLimit(1)
+                }
             }
         }
-        .padding(.vertical, 12)
-        .padding(.horizontal, 8)
-        .background(.black.opacity(0.45), in: Capsule())
         .animation(.cap, value: scan.completed)
         .animation(.cap, value: scan.index)
         .accessibilityElement(children: .ignore)
-        .accessibilityLabel("Rooms")
+        .accessibilityLabel("Rooms, \(status)")
         .accessibilityValue(summary)
     }
 
     private func status(of room: RoomKind) -> Status {
-        if scan.completed.contains(room) { return .done }
-        return !scan.isFinished && scan.currentRoom == room ? .current : .upcoming
+        if !scan.isFinished, scan.currentRoom == room { return .current }
+        return scan.completed.contains(room) ? .done : .upcoming
     }
 
     @ViewBuilder
     private func dot(_ status: Status) -> some View {
         switch status {
-        case .done:
-            Circle().fill(.white).frame(width: 10, height: 10)
         case .current:
-            ZStack {
-                Circle().strokeBorder(.white, lineWidth: 2)
-                Circle().fill(.white).frame(width: 6, height: 6)
-            }
+            Circle().fill(ink)
+        case .done:
+            Image(systemName: "checkmark")
+                .font(.system(size: 9, weight: .bold))
+                .foregroundStyle(ink)
         case .upcoming:
-            Circle().strokeBorder(.white.opacity(0.5), lineWidth: 1.5).frame(width: 10, height: 10)
+            Circle().strokeBorder(ink.opacity(0.6), lineWidth: 1)
         }
     }
 
@@ -420,7 +505,7 @@ private struct RoomProgressDots: View {
         scan.rooms.map { room in
             switch status(of: room) {
             case .done: "\(room.name), done"
-            case .current: "\(room.name), scanning now"
+            case .current: scan.isAwaitingNext ? "\(room.name), done" : "\(room.name), scanning now"
             case .upcoming: "\(room.name), coming up"
             }
         }
@@ -500,8 +585,8 @@ private struct CornerBrackets: Shape {
     }
 }
 
-/// "Done with this room", beside the model. A ring fills while the room is being
-/// scanned; the button wakes up when the room looks good.
+/// "Done with this room": the round accent button under the viewfinder. A
+/// ring fills while the room is being scanned; it wakes up when the room looks good.
 private struct DoneButton: View {
     let scan: ScanState
     let action: () -> Void
@@ -509,85 +594,215 @@ private struct DoneButton: View {
     var body: some View {
         let light = Palette.light
 
-        VStack(spacing: 6) {
-            Button(action: action) {
-                ZStack {
-                    Circle().fill(scan.canFinishRoom ? light.accent : light.card)
-                    Circle().strokeBorder(light.hairline, lineWidth: 3)
+        Button(action: action) {
+            ZStack {
+                Circle().fill(light.accent.opacity(scan.canFinishRoom ? 1 : 0.35))
+                Circle().strokeBorder(.white.opacity(scan.canFinishRoom ? 1 : 0.35), lineWidth: 2)
+                if !scan.canFinishRoom {
                     Circle()
                         .trim(from: 0, to: scan.roomProgress)
-                        .stroke(light.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round))
+                        .stroke(.white, style: StrokeStyle(lineWidth: 2, lineCap: .round))
                         .rotationEffect(.degrees(-90))
-                        .padding(1.5)
+                        .padding(1)
                         .animation(.linear(duration: 0.08), value: scan.roomProgress)
-                    Image(systemName: "checkmark")
-                        .achooTypography(BrandType.strong)
-                        .foregroundStyle(scan.canFinishRoom ? light.onAccent : light.secondary)
                 }
-                .frame(width: 60, height: 60)
-                .contentShape(Circle())
+                Image(systemName: "checkmark")
+                    .font(.system(size: 22, weight: .regular))
+                    .foregroundStyle(scan.canFinishRoom ? light.onAccent : .white.opacity(0.7))
             }
-            .buttonStyle(PressScaleButtonStyle())
-            .disabled(!scan.canFinishRoom)
-            .scaleEffect(scan.canFinishRoom ? 1 : 0.92)
-            .animation(.cap, value: scan.canFinishRoom)
-            .accessibilityLabel("Done with this room")
-
-            Text("Done with this room")
-                .achooTypography(BrandType.footnote)
-                .multilineTextAlignment(.center)
-                .foregroundStyle(scan.canFinishRoom ? light.ink : light.secondary)
-                .fixedSize(horizontal: false, vertical: true)
-                .accessibilityHidden(true)
+            .frame(width: 60, height: 60)
+            .contentShape(Circle())
         }
-        .frame(width: 84)
+        .buttonStyle(PressScaleButtonStyle())
+        .disabled(!scan.canFinishRoom)
+        .scaleEffect(scan.canFinishRoom ? 1 : 0.92)
+        .animation(.cap, value: scan.canFinishRoom)
+        .accessibilityLabel("Done with this room")
     }
 }
 
-/// H4. A bottom sheet over the frozen, dimmed scan.
+/// H4. The scan, paused: the model so far on paper, and the rooms with where
+/// each one stands. "edit" swaps the status for reset and remove.
 private struct PausedPanel: View {
     @Environment(OnboardingModel.self) private var model
-    let room: RoomKind?
+    let onStop: () -> Void
+
+    @State private var isEditing = false
+
+    private enum Status { case finished, scanning, waiting }
 
     var body: some View {
-        ZStack(alignment: .bottom) {
-            BrandColor.scrim
-                .ignoresSafeArea()
+        let scan = model.scan
+
+        VStack(spacing: 0) {
+            ZStack {
+                Text("Scanning paused")
+                    .achooTypography(BrandType.action)
+                    .foregroundStyle(BrandColor.ink)
+                    .frame(minWidth: 187, minHeight: 45)
+                    .background(BrandColor.accent.opacity(0.55), in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                    .accessibilityAddTraits(.isHeader)
+                HStack {
+                    Button(action: onStop) {
+                        Image(systemName: "xmark")
+                            .font(.system(size: 16, weight: .medium))
+                            .foregroundStyle(.white)
+                            .frame(width: 42, height: 42)
+                            .background(BrandColor.ink, in: Circle())
+                            .frame(width: BrandSize.touch, height: BrandSize.touch)
+                            .contentShape(Rectangle())
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityLabel("Stop scanning")
+                    Spacer()
+                }
+            }
+            .padding(.top, 4)
+
+            ScanMiniSpaceView(
+                space: model.scanPreview,
+                built: scan.builtRooms,
+                currentRoom: scan.currentRoom,
+                progress: scan.roomProgress,
+                isTurning: false,
+                summary: "Your space so far"
+            )
+            .frame(maxWidth: .infinity, maxHeight: .infinity)
+            .padding(.vertical, BrandSpace.small)
 
             VStack(alignment: .leading, spacing: 0) {
-                Text("Scan paused")
-                    .achooTypography(BrandType.hero)
-                    .accessibilityAddTraits(.isHeader)
-                // Scan progress lives in memory only, so this doesn't promise more than that.
-                Text("\(model.scan.isAwaitingNext ? "You finished" : "You were scanning") \(room?.phrase ?? "your space"). Finished rooms are kept for this session, until you close the app.")
-                    .achooTypography(BrandType.searchLabel)
-                    .padding(.top, 12)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                VStack(spacing: 4) {
-                    PrimaryButton("Resume where I left off") { model.resumeScan(restartingRoom: false) }
-                    LinkButton("Restart this room") { model.resumeScan(restartingRoom: true) }
+                HStack {
+                    Text("Rooms")
+                        .achooTypography(BrandType.section)
+                        .accessibilityAddTraits(.isHeader)
+                    Spacer()
+                    EditPill(isEditing: isEditing) {
+                        withAnimation(DS.Motion.fadeQuick) { isEditing.toggle() }
+                    }
                 }
-                .frame(maxWidth: .infinity)
-                .padding(.top, 28)
+                .padding(.leading, 9)
+
+                ForEach(Array(scan.rooms.enumerated()), id: \.element) { index, room in
+                    let state = status(of: room, in: scan)
+                    HStack(spacing: 10) {
+                        Text(room.name)
+                            .achooTypography(state == .waiting ? BrandType.searchLabel : BrandType.fieldValue)
+                            .foregroundStyle(state == .waiting ? DS.Colour.inkSecondary : DS.Colour.ink)
+                        if !isEditing { chip(state) }
+                        Spacer(minLength: BrandSpace.tight)
+                        if isEditing {
+                            let isCurrent = scan.currentRoom == room
+                            rowButton("arrow.clockwise", label: "Scan \(room.name) again", isRed: false) { reset(room) }
+                                .disabled(!isCurrent)
+                                .opacity(isCurrent ? 1 : 0.4)
+                            rowButton("xmark", label: "Remove \(room.name)", isRed: true) { remove(room) }
+                                .disabled(isCurrent || scan.rooms.count <= 1)
+                                .opacity(isCurrent || scan.rooms.count <= 1 ? 0.4 : 1)
+                        } else {
+                            mark(state)
+                        }
+                    }
+                    .padding(.horizontal, 16)
+                    .frame(minHeight: BrandSize.touch)
+                    .overlay(alignment: .bottom) {
+                        if index < scan.rooms.count - 1 {
+                            Rectangle().fill(DS.Colour.line).frame(height: 1)
+                        }
+                    }
+                    .accessibilityElement(children: .combine)
+                }
+
+                if !isEditing {
+                    PrimaryButton("Resume scanning") { model.resumeScan(restartingRoom: false) }
+                        .padding(.top, BrandSpace.small)
+                        .padding(.horizontal, 6)
+                        .transition(.opacity)
+                }
             }
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 32)
-            .padding(.bottom, 8)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .foregroundStyle(Palette.light.ink)
-            .background(
-                Palette.light.paper,
-                in: UnevenRoundedRectangle(topLeadingRadius: 30, topTrailingRadius: 30, style: .continuous)
-            )
-            .background(alignment: .bottom) {
-                // Carries the white down under the home indicator.
-                Palette.light.paper
-                    .frame(height: 80)
-                    .offset(y: 60)
-            }
-            .inverted(false)
+            .padding(.horizontal, 10)
+            .padding(.top, 8)
+            .padding(.bottom, 14)
+            .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
+        .padding(.horizontal, 12)
+        .padding(.bottom, 8)
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .foregroundStyle(DS.Colour.ink)
+        .background(BrandColor.paper.ignoresSafeArea())
+        .inverted(false)
         .accessibilityAddTraits(.isModal)
+    }
+
+    private func status(of room: RoomKind, in scan: ScanState) -> Status {
+        if scan.completed.contains(room) { return .finished }
+        return scan.currentRoom == room ? .scanning : .waiting
+    }
+
+    private func chip(_ status: Status) -> some View {
+        let (text, colour): (String, Color) = switch status {
+        case .finished: ("Finished", BrandColor.successSurface)
+        case .scanning: ("Scanning", Color(red: 0.96, green: 0.92, blue: 0.76))
+        case .waiting: ("Yet to do", BrandColor.quiet)
+        }
+        return Text(text)
+            .achooTypography(BrandType.footnote)
+            .foregroundStyle(DS.Colour.ink)
+            .padding(.horizontal, 9)
+            .frame(height: 24)
+            .background(colour, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+    }
+
+    @ViewBuilder
+    private func mark(_ status: Status) -> some View {
+        switch status {
+        case .finished:
+            Image(systemName: "checkmark.circle.fill")
+                .font(.system(size: 18))
+                .foregroundStyle(BrandColor.success)
+        case .scanning:
+            Image(systemName: "largecircle.fill.circle")
+                .font(.system(size: 18))
+                .foregroundStyle(Color(red: 0.72, green: 0.33, blue: 0.05))
+        case .waiting:
+            Image(systemName: "circle")
+                .font(.system(size: 18))
+                .foregroundStyle(DS.Colour.ink)
+        }
+    }
+
+    private func rowButton(_ symbol: String, label: String, isRed: Bool, action: @escaping () -> Void) -> some View {
+        Button {
+            Haptics.play(.buttonPress)
+            action()
+        } label: {
+            Image(systemName: symbol)
+                .font(.system(size: 13, weight: .semibold))
+                .foregroundStyle(isRed ? Color(red: 0.72, green: 0.11, blue: 0.11) : DS.Colour.ink)
+                .frame(width: 32, height: 32)
+                .background(isRed ? Color(red: 0.99, green: 0.91, blue: 0.9) : BrandColor.quiet, in: Circle())
+                .frame(width: 38, height: BrandSize.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel(label)
+    }
+
+    /// Scans the room in progress again from its start.
+    private func reset(_ room: RoomKind) {
+        guard model.scan.currentRoom == room else { return }
+        isEditing = false
+        model.resumeScan(restartingRoom: true)
+    }
+
+    /// Takes a room that isn't being scanned out of this scan.
+    private func remove(_ room: RoomKind) {
+        guard let index = model.scan.rooms.firstIndex(of: room), index != model.scan.index,
+              model.scan.rooms.count > 1 else { return }
+        withAnimation(DS.Motion.springStandard) {
+            model.scan.rooms.remove(at: index)
+            model.scan.completed.removeAll { $0 == room }
+            if index < model.scan.index { model.scan.index -= 1 }
+        }
+        model.log.record("scan_room_removed", ["room": room.rawValue])
     }
 }

@@ -20,6 +20,7 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
 
     // Screens from the master brief that aren't built yet. Each shows a
     // placeholder until its milestone replaces it: see `PlannedScreen`.
+    case scanIntro, refillMethod, pharmacyResults
     case addMedication, labelScan, medicationType, medicationStrength, medicationSchedule
     case medicationStart, medicationPills, medicationReview, medicationWatch
     case reason, spaceType, routineList, placeDose, anchorTime
@@ -33,9 +34,17 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     /// Black background, white text (the Oura-style pairing screens).
     var isInverted: Bool { self == .pairing }
 
+    /// The cap screens draw their own dark bar.
+    var usesCapFrame: Bool { self == .addCap || self == .screwOn || self == .capTutorial }
+
     /// The thin line at the top of the screen. `nil` hides it.
     var progress: Double? {
-        switch self {
+        if usesCapFrame { return nil }
+        if let index = Self.setupFlow.firstIndex(of: self) {
+            return Double(index + 1) / Double(Self.setupFlow.count + 1)
+        }
+        if self == .labelScan || self == .addMedication { return Route.scanIntro.progress }
+        return switch self {
         case .medication: 0.25
         case .timing: 0.5
         case .routine: 0.75
@@ -46,9 +55,27 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// The new onboarding, in order, from Add a medication to Trusted contact.
+    /// The progress line fills by position in this list.
+    /// Steps with "Skip" in the top-right corner, so the progress line stops short of it.
+    var hasTopSkip: Bool { self == .trustedContact || self == .refillMethod }
+
+    /// The short onboarding: the label fills in the medication, the routine
+    /// places the dose, the cap pairs itself. Start date, pill count, things
+    /// to watch, the anchor time, a trusted contact and the scan all wait
+    /// until later (Settings or a Home card).
+    static let setupFlow: [Route] = [
+        .scanIntro, .medicationType, .medicationStrength,
+        .medicationReview, .refillMethod, .pharmacyResults, .routineList,
+        .addCap, .screwOn, .capTutorial,
+    ]
+
     /// The back stack that leads to a route, so jumping from the debug menu still lets you go back.
     static func trail(to route: Route) -> [Route] {
         let setup: [Route] = [.pairing, .medication, .timing, .routine, .scanChoice]
+        if route == .labelScan || route == .addMedication { return [.scanIntro, route] }
+        if let index = setupFlow.firstIndex(of: route) { return Array(setupFlow[...index]) }
+        if route == .processing { return [.processing] }
         if route.planned != nil { return PlannedScreen.trail(to: route) }
         switch route {
         case .welcome: return []
@@ -59,6 +86,7 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
         case .scanReady: return setup + [.scanReady]
         case .scanHold: return setup + [.scanReady, .scanHold]
         case .scanComplete: return setup + [.scanComplete]
+        case .processing: return [.processing]
         case .spot: return setup + [.scanComplete, .spot]
         case .space: return setup + [.scanComplete, .spot, .space]
         // Going back from the instruction lands on whichever screen picked the spot.

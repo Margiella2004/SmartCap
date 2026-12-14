@@ -12,50 +12,67 @@ public enum AchooTokens {
         return Color("achoo-f-" + key, bundle: .module)
     }
 
+    /// SmartCap v3: a warm off-white page, white cards, one purple. Purple
+    /// marks the main action, what is selected, and what needs the person.
     public enum Palette {
-        public static let ink = figmaColor("color/ink")
-        public static let supporting = figmaColor("palette/374439")
-        public static let fieldLabel = figmaColor("color/text/search-field-label")
-        public static let muted = figmaColor("color/muted")
-        public static let navy = color(0x1F3152)
-        public static let accent = color(0xFF7E1D)
-        public static let onBrand = color(0xFFFDF9)
-        public static let onBrandSecondary = onBrand.opacity(0.88)
+        public static let ink = color(0x19191A)
+        public static let supporting = color(0x5C5C5C)
+        public static let fieldLabel = color(0x5C5C5C)
+        public static let muted = color(0x6F6F6F)
+        /// The deep purple. Named for the old navy header.
+        public static let navy = color(0x743DD0)
+        public static let accent = color(0x9C63FF)
+        /// Button edges, selected chips, text on the light purple.
+        public static let accentDeep = color(0x743DD0)
+        /// The current item, the notes bar.
+        public static let accentSoft = color(0xD0B7FA)
+        /// A whole page or panel washed with purple.
+        public static let accentWash = color(0xEFE6FD)
+        /// Journal bars: a good day's bar and the circle behind its face.
+        public static let moodGood = color(0xE6F1FA)
+        public static let moodGoodFace = color(0xCBD2F3)
+        /// Journal bars: an okay or low day's bar and its face circle.
+        public static let moodQuiet = color(0xF4EBFC)
+        public static let moodQuietFace = color(0xDBCDE9)
+        /// The logs sheet, a touch lighter than the page.
+        public static let logsSheet = color(0xFCFCFB)
+        public static let onBrand = color(0xFFFFFF)
+        public static let onBrandSecondary = color(0xEDE3FF)
 
         @available(*, deprecated, renamed: "accent")
         public static let lime = accent
-        public static let paper = figmaColor("color/surface")
-        public static let brandBase = color(0xF2EEE8)
-        public static let card = figmaColor("color/card")
-        public static let sheet = figmaColor("palette/fffefb")
-        public static let cardBorder = figmaColor("palette/e4e7de")
-        public static let controlBorder = figmaColor("color/control-line")
-        public static let quiet = figmaColor("palette/f5f5ee")
-        public static let success = figmaColor("color/preparation-complete")
-        public static let successSurface = figmaColor("palette/e9efe2")
-        public static let unvisited = figmaColor("color/progress-unvisited")
-        public static let track = figmaColor("palette/eef0e8")
-        public static let lavender = figmaColor("palette/a38ad7")
-        public static let selector = color(0xF3F1F6)
-        public static let warning = color(0xF3EDD0)
-        public static let warningInk = color(0x65530F)
-        public static let prompt = figmaColor("palette/eef1dc")
-        public static let closeSurface = figmaColor("color/action/close-surface")
-        public static let originalCloseIcon = figmaColor("color/action/close-icon")
-        public static let disabled = figmaColor("palette/e4e7de")
-        public static let disabledInk = color(0x545850)
-        public static let scrim = color(0x203728).opacity(0.34)
+        public static let paper = color(0xF7F7F7)
+        public static let brandBase = color(0xF7F7F7)
+        public static let card = color(0xFFFFFF)
+        public static let sheet = color(0xFFFFFF)
+        public static let cardBorder = color(0xE8E8E8)
+        public static let controlBorder = color(0xCFCFCF)
+        public static let quiet = color(0xF1F1F1)
+        public static let success = color(0x9C63FF)
+        public static let successSurface = color(0xEFE6FD)
+        public static let unvisited = color(0xE6E6E6)
+        public static let track = color(0xEFEFEF)
+        public static let lavender = color(0xD0B7FA)
+        public static let selector = color(0xF1F1F1)
+        public static let warning = color(0xFFF1DB)
+        public static let warningInk = color(0x7A4A00)
+        public static let prompt = color(0xFFFFFF)
+        public static let closeSurface = color(0xFFFFFF)
+        public static let originalCloseIcon = color(0x19191A)
+        public static let disabled = color(0xE8E8E8)
+        public static let disabledInk = color(0x7A7A7A)
+        public static let scrim = color(0x000000).opacity(0.3)
         public static let danger = color(0xA12735)
         public static let dangerSurface = color(0xFDEEEF)
-        public static let chartGreen = color(0x9BD631)
-        public static let chartLime = color(0xDFFB94)
-        public static let chartOrange = color(0xF99052)
-        public static let chartPeach = color(0xFFD0A1)
-        public static let chartBlue = color(0x809AD3)
-        public static let consultationSurface = figmaColor("palette/f2ecfa")
-        public static let labSurface = color(0xFFF1E3)
-        public static let followUpSurface = color(0xE7F8F5)
-        public static let prescriptionSurface = color(0xF2ECFA)
+        public static let chartGreen = color(0x9C63FF)
+        public static let chartLime = color(0xD0B7FA)
+        public static let chartOrange = color(0x743DD0)
+        public static let chartPeach = color(0xEFE6FD)
+        public static let chartBlue = color(0xDCEAF7)
+        public static let consultationSurface = color(0xEFE6FD)
+        public static let labSurface = color(0xFFF1DB)
+        public static let followUpSurface = color(0xF1F1F1)
+        public static let prescriptionSurface = color(0xEFE6FD)
     }
 
     public enum Space {
@@ -77,19 +94,25 @@ public enum AchooTokens {
         public static let intro: CGFloat = 30
     }
 
+    /// Every corner is square. Circles are drawn as circles where a thing is round by nature.
+    /// Rounded by role: chips 8, buttons, options and tiles 16, cards 20,
+    /// sheets 38. Circles stay circles.
     public enum Radius {
-        public static let bar: CGFloat = 6
-        public static let tile: CGFloat = 10
-        public static let smallPill: CGFloat = 14
-        public static let selector: CGFloat = 16
-        public static let field: CGFloat = 18
-        public static let search: CGFloat = 20
-        public static let summary: CGFloat = 24
-        public static let card: CGFloat = 26
-        public static let provider: CGFloat = 28
-        public static let sheet: CGFloat = 32
-        public static let navigation: CGFloat = 34
+        public static let bar: CGFloat = 4
+        public static let tile: CGFloat = 16
+        public static let smallPill: CGFloat = 8
+        public static let selector: CGFloat = 12
+        public static let field: CGFloat = 16
+        public static let search: CGFloat = 29
+        public static let summary: CGFloat = 20
+        public static let card: CGFloat = 20
+        public static let provider: CGFloat = 20
+        public static let sheet: CGFloat = 38
+        public static let navigation: CGFloat = 28
         public static let mockDevice: CGFloat = 40
+        public static let button: CGFloat = 16
+        public static let option: CGFloat = 16
+        public static let chip: CGFloat = 8
     }
 
     public enum Size {
@@ -122,9 +145,13 @@ public enum AchooTokens {
     }
 
     public enum Depth {
-        public static let card = Shadow(color: color(0x203728).opacity(0.016), radius: 16, y: 4)
-        public static let action = Shadow(color: color(0x203728).opacity(0.04), radius: 12, y: 5)
-        public static let floatingNavigation = Shadow(color: color(0x203728).opacity(0.03), radius: 24, y: 4)
+        public static let card = Shadow(color: color(0x6E616B).opacity(0), radius: 0, y: 0)
+        public static let action = Shadow(color: color(0x6E616B).opacity(0), radius: 0, y: 0)
+        public static let floatingNavigation = Shadow(color: color(0x6E616B).opacity(0.08), radius: 26, y: -6)
+        /// The one shadow: a bottom sheet's soft top edge.
+        public static let sheet = Shadow(color: color(0x6E616B).opacity(0.08), radius: 26, y: -6)
+        /// How far the main button's deep-purple edge shows under it.
+        public static let buttonEdge: CGFloat = 5
     }
 
     public static var sourceDefinitionsURL: URL { Bundle.module.url(forResource: "FigmaDefinitions", withExtension: "json")! }
@@ -147,16 +174,7 @@ public struct AchooBackdrop: View {
     public init(_ surface: AchooSurface = .workflow) { self.surface = surface }
 
     public var body: some View {
-        surface.base.overlay(alignment: .top) {
-            if surface == .brand {
-                LinearGradient(stops: AchooTokens.BrandGradient.leading, startPoint: .top, endPoint: .bottom)
-                    .overlay {
-                        LinearGradient(stops: AchooTokens.BrandGradient.trailing, startPoint: .top, endPoint: .bottom)
-                            .mask(LinearGradient(colors: [.clear, .black], startPoint: .leading, endPoint: .trailing))
-                    }
-                    .frame(height: AchooTokens.Size.referenceHeight)
-            }
-        }
+        surface.base
         .clipped()
         .ignoresSafeArea()
         .accessibilityHidden(true)

@@ -97,6 +97,14 @@ final class RoutineCoordinator {
         return recompute(reason: reason, now: now)
     }
 
+    /// Replaces the plan and the space together, then recomputes once.
+    @discardableResult
+    func replace(plan: Plan, space: SpaceModel, reason: Reason, now: Date = Date()) -> Outcome {
+        self.plan = plan
+        self.space = space
+        return recompute(reason: reason, now: now)
+    }
+
     /// Swaps the 3D space, after a scan, a rescan or "Fix your model".
     @discardableResult
     func setSpace(_ space: SpaceModel, now: Date = Date()) -> Outcome {

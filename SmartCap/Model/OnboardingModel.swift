@@ -57,6 +57,31 @@ struct DebugSettings: Equatable, Sendable {
     var simulateCameraDenied = false
     /// Stretches every animation on Home and Settings to four times its length.
     var slowAnimations = false
+    /// M1b returns "Sertraline 50 mg, Qty 30" after 2 seconds, without the camera.
+    var fakeLabelScan = false
+    /// The fake label scan finds nothing.
+    var labelScanFails = false
+    /// The next Walgreens order fails.
+    var refillOrderFails = false
+    /// What the fake cap does during pairing and the fit check.
+    var capFlow = CapFlowDebug()
+    /// Each minute of the reminder ladder takes this many times less: 1, 10 or 60.
+    var ladderSpeed = 1
+    /// Variant B of the AR picker: fixed chips instead of the carousel.
+    var fixedARPicker = false
+    /// The Simulator has no AR: use a still backdrop and tap-to-place.
+    var fakeAR = false
+    /// Every tracking state at once would be noise: one forced state at a time.
+    var forcedTrackingIssue: String?
+    /// Furniture detection finds nothing near the pin.
+    var noFurnitureDetected = false
+    /// Under 25: the youth safety line shows in the first weeks.
+    var treatsAsUnder25 = false
+    /// H3e, the dose ghost in AR. Off leaves the spot to the 3D editor.
+    /// Shows every screen as it looks with Reduce Motion on.
+    var previewReduceMotion = false
+    var arDoseGhost = true
+    var askWhichFurniture: FurnitureQuestion = .autoAccept
 }
 
 /// The one-time tips on the 3D space. Each goes away for good once the person
@@ -79,6 +104,10 @@ final class OnboardingModel {
     var isScanPresented = false
     var isScanPaused = false
     var isDebugMenuPresented = false
+    /// Prototype only: a screen inside the tabs that the app map asked for.
+    var appMapTarget: AppMapTarget?
+    /// Prototype only: the last screen opened from the app map, shown as "You are here".
+    var appMapLastOpened: String?
     /// Set by `smartcap://dose`; Home scrolls to the dose module and clears it.
     var isDoseFocusRequested = false
     /// Set by `smartcap://checkin`; Home opens the mood check-in and clears it.
@@ -109,6 +138,66 @@ final class OnboardingModel {
 
     /// Today's dose, shared with the Live Activity through the App Group.
     let dose: DoseStore
+
+    /// The new onboarding's answers: medication, start date, reason, space and routine.
+    var setup = SetupState()
+    /// Where the person is inside the pairing, screw-on and tutorial screens.
+    var capSetup = CapSetupState()
+    /// What `RoutineCoordinator` last worked out: both anchors, the spot, the schedule.
+    var planOutcome = RoutineCoordinator.Outcome()
+    /// The time question, as a sheet, after the dose's neighbour changed.
+    var isAnchorQuestionPresented = false
+    /// Every check-in, one per day. Never shown on the lock screen.
+    var moodEntries: [MoodEntry] = []
+    /// The check-in was closed without saving: Home says so once.
+    var checkInSkipped = false
+    /// The check-in to open: today's, or an earlier day's from "Your week so far".
+    var checkInRequest: CheckInRequest?
+    /// The refill sheet showing over Home, if any.
+    var refillSheet: RefillSheet?
+    /// The missed-dose or trusted-contact sheet showing over Home, if any.
+    var contactSheet: ContactSheet?
+    /// "Choose someone": the trusted-contact sign-up, full screen.
+    var isContactSetupPresented = false
+    /// The refill setup (method, then pharmacy), opened from Home or Settings.
+    var isRefillSetupPresented = false
+    /// What "Find your pharmacy" searched near: an address, or "Current location".
+    var pharmacySearchArea = "Current location"
+    /// Debug: the tier the next confirm screen is forced to.
+    var forcedTier: SupportTier?
+    /// Debug: the week whose "This week" card is shown, whatever the date.
+    var forcedWeek: Int?
+    /// The milestone to show on today's taken card.
+    var milestoneToday: Milestone?
+    /// Debug: the cap noticed the bottle was moved (Part 8.5).
+    var bottleMovedDetected = false
+    /// Bumped when "Fix your model" changes the space, so the 3D scene rebuilds.
+    var spaceRevision = 0
+    /// "Your spot changed. Pick a new one?"
+    var spotChangedPrompt = false
+    /// A state the debug menu asked a screen to open in.
+    var pendingState: String?
+    /// What follows a room's scan: the confirm card, then AR placement.
+    var scanStage: ScanStage = .scanning
+    /// False runs the scan without the confirm card and AR, as the earlier flow did.
+    var usesRoomStages = true
+    /// Rooms whose scan was confirmed with "Looks right".
+    var confirmedRooms: [RoomKind] = []
+    var isRoomsListPresented = false
+    var isRoutineEditorPresented = false
+    var ar = ARPlacementState()
+    /// The person kept a surface flagged for heat or steam.
+    var bottleFlaggedOverride = false
+    /// "Later" on "Put your bottle here now?": Home shows a card for it.
+    var bottleReminderPending = false
+    /// Where each pin came from: AR, the editor, or a default.
+    var pinSources: [UUID: ActivityPin.Source] = [:]
+    var bottleSpotSource: BottleSpot.Source?
+    /// "It's there": the bottle has actually been put on its spot.
+    var bottlePlacedPhysically = false
+    /// True while a step was opened from "Edit" on the review screen; its
+    /// button then returns there.
+    var isEditingFromReview = false
 
     var cap: CapInfo?
     var medication: Medication? = .sertraline
@@ -168,6 +257,15 @@ final class OnboardingModel {
     @ObservationIgnored let scanService: any ScanService
     @ObservationIgnored let store: any SpaceStore
     @ObservationIgnored let log: EventLog
+    @ObservationIgnored var coordinator: RoutineCoordinator?
+    @ObservationIgnored var ladderTask: Task<Void, Never>?
+    @ObservationIgnored var arriveHomeTask: Task<Void, Never>?
+    /// The ladder's clock: real time, or sped up from this moment.
+    @ObservationIgnored var ladderEpoch: (real: Date, virtual: Date)?
+    @ObservationIgnored var lastDoseState: DoseState?
+    @ObservationIgnored var moodFileURL: URL?
+    /// Where the next phase change came from, for the event log.
+    @ObservationIgnored var pendingPhaseSource: String?
 
     init(
         capService: any CapService = MockCapService(),
@@ -181,6 +279,16 @@ final class OnboardingModel {
         self.store = store
         self.log = log
         self.dose = dose
+        lastDoseState = dose.state
+        if store is JSONSpaceStore {
+            moodFileURL = AppFiles.directory.appendingPathComponent("mood.json")
+            loadMood()
+        }
+        let previous = dose.onChange
+        dose.onChange = { [weak self] state in
+            previous?(state)
+            self?.doseStateChanged(state)
+        }
         if let saved = store.load() {
             restore(saved)
             syncDose()
@@ -195,6 +303,9 @@ final class OnboardingModel {
         if let spot = chosenSpot, let room = space?.room(spot.roomId) {
             dose.setSpot(name: spot.titleName, room: room.name)
         }
+        if let draft = setup.medication.nameWithStrength { dose.setMedicationName(draft) }
+        // The routine, the anchor time and the spot, through the coordinator.
+        if setup.dosePosition != nil { planChanged(.launch) }
     }
 
     // MARK: Flow
@@ -206,8 +317,8 @@ final class OnboardingModel {
     /// The primary button's default: move to whatever comes next.
     func advance() {
         switch currentRoute {
-        case .welcome: push(.pairing)
-        case .pairing: push(.medication)
+        case .welcome: push(.scanIntro)
+        case .pairing: push(.scanChoice)
         case .medication: push(.timing)
         case .timing: push(.routine)
         case .routine: push(.scanChoice)
@@ -221,8 +332,7 @@ final class OnboardingModel {
         case .placeBottle: finishOnboarding()
         case .home: break
         default:
-            // A placeholder moves on to the next screen in the brief's order.
-            if let next = currentRoute.planned?.next { push(next) }
+            advanceSetup()
         }
     }
 
@@ -290,7 +400,7 @@ final class OnboardingModel {
         cap = nil
         pairingPhase = .ready
         log.record("pairing_result", ["result": "skipped"])
-        path = Route.trail(to: .medication)
+        push(.scanChoice)
     }
 
     // MARK: Medication and timing
@@ -440,6 +550,8 @@ final class OnboardingModel {
         state.index = start
         state.isBlockedByCamera = isCameraDenied
         scan = state
+        scanStage = .scanning
+        if room == nil { confirmedRooms = [] }
         isScanPaused = false
         isScanPresented = true
         log.record("scan_started", ["rooms": state.rooms.map(\.rawValue).joined(separator: ","), "redo": String(state.isRedo)])
@@ -630,7 +742,28 @@ final class OnboardingModel {
             scan.isFinished = true
             scan.instruction = scan.isRedo ? "\(room.name) rescanned" : "All rooms scanned"
         }
-        celebrate(room)
+        if usesRoomStages {
+            roomScriptFinished(room)
+        } else {
+            celebrate(room)
+        }
+    }
+
+    /// Debug: stops the room's script so a stage can be shown over it.
+    func pauseScanScript() {
+        scanTask?.cancel()
+        scanTask = nil
+        scan.roomProgress = 1
+    }
+
+    /// "Rescan this room" on the confirm card: only this room's script replays.
+    func rescanCurrentRoom() {
+        guard let room = scan.currentRoom else { return }
+        scan.completed.removeAll { $0 == room }
+        scan.isFinished = false
+        scanStage = .scanning
+        log.record("scan_room_rescan", ["room": room.rawValue])
+        beginRoom(scan.index)
     }
 
     /// Shows the "Done with the bedroom" card for a moment. After the last room,
@@ -707,6 +840,8 @@ final class OnboardingModel {
         if scan.isRedo {
             rescannedRoomID = scan.rooms.first?.rawValue
             log.record("scan_room_redone", ["room": scan.rooms.first?.rawValue ?? ""])
+        } else if usesRoomStages {
+            path = Route.trail(to: .processing)
         } else {
             path = Route.trail(to: .scanComplete)
         }
@@ -872,6 +1007,11 @@ final class OnboardingModel {
 
     /// The person put the bottle on a surface.
     func setBottleSpot(_ objectID: String) {
+        if chosenSpotID != objectID {
+            bottleSpotSource = .editorDragged
+            bottlePlacedPhysically = false
+            log.record("bottle_moved", ["object": objectID, "suggested": String(objectID == spotSuggestion?.objectId)])
+        }
         chosenSpotID = objectID
         placementTips.hasPlacedBottle = true
     }
@@ -894,8 +1034,21 @@ final class OnboardingModel {
         guard let chosenSpotID else { return }
         let recommended = chosenSpotID == spotRecommendation?.object.id
         keptSuggestion = recommended
-        log.record("spot_confirmed", ["object": chosenSpotID, "recommended": String(recommended)])
-        path = Route.trail(to: .space) + [.placeBottle]
+        bottleFlaggedOverride = chosenSpot?.flags.isEmpty == false
+        log.record("spot_confirmed", [
+            "object": chosenSpotID, "recommended": String(recommended),
+            "source": bottleSpotSource?.rawValue ?? "",
+            "spot_anchor": arEntry(spotSuggestion?.spotAnchorActivityId)?.name ?? "",
+            "time_anchor": timeAnchorEntry?.name ?? "",
+        ])
+        Haptics.play(.success)
+        planChanged(.bottle)
+        if bottlePlacedPhysically {
+            // Already confirmed "It's there" in AR, for this same surface.
+            finishOnboarding()
+        } else {
+            path = Route.trail(to: .space) + [.placeBottle]
+        }
     }
 
     // MARK: Skip path
@@ -908,15 +1061,33 @@ final class OnboardingModel {
     func saveSuggestedRoom() {
         suggestedRoom = roomRecommendation.room
         scanSkipped = true
+        if let suggestion = spotSuggestion, setup.dosePosition != nil {
+            // Room level: the spot anchor's room and its default surface.
+            suggestedRoom = RoomKind(rawValue: suggestion.roomId) ?? suggestedRoom
+            chosenSpotID = suggestion.objectId
+            bottleSpotSource = .roomSuggestion
+        }
         log.record("room_suggestion_saved", ["room": roomRecommendation.room.rawValue])
         finishOnboarding()
     }
 
+    /// Saves everything again after a change made from Home or Settings.
+    func saveProgress() {
+        guard isOnboardingComplete else { return }
+        store.save(snapshot())
+    }
+
     func finishOnboarding() {
         isOnboardingComplete = true
+        if setup.setupCompletedAt == nil { setup.setupCompletedAt = Date() }
+        stashBottleState()
         store.save(snapshot())
         log.record("onboarding_finished", ["scan_skipped": String(scanSkipped)])
         syncDose()
+        if dose === DoseStore.shared {
+            DoseNotifications.shared.registerCategories()
+            DoseNotifications.shared.requestPermission()
+        }
         path = [.home]
     }
 
@@ -935,7 +1106,8 @@ final class OnboardingModel {
             keptSuggestion: keptSuggestion,
             suggestedRoom: suggestedRoom,
             lastDoseTakenAt: lastDoseTakenAt,
-            cap: cap
+            cap: cap,
+            setup: setup
         )
     }
 
@@ -952,6 +1124,8 @@ final class OnboardingModel {
         suggestedRoom = saved.suggestedRoom
         lastDoseTakenAt = saved.lastDoseTakenAt
         cap = saved.cap
+        setup = saved.setup ?? SetupState()
+        unstashBottleState()
         isOnboardingComplete = true
         path = [.home]
     }
@@ -970,6 +1144,14 @@ final class OnboardingModel {
         celebrationTask?.cancel()
         celebrationTask = nil
         scan = ScanState()
+        scanStage = .scanning
+        confirmedRooms = []
+        ar = ARPlacementState()
+        pinSources = [:]
+        bottleSpotSource = nil
+        bottlePlacedPhysically = false
+        bottleFlaggedOverride = false
+        bottleReminderPending = false
         scannedRooms = []
         rescannedRoomID = nil
         placementTips = PlacementTips()
@@ -979,6 +1161,17 @@ final class OnboardingModel {
         pairingPhase = .ready
         focusedRoomID = nil
         cap = nil
+        setup = SetupState()
+        moodEntries = []
+        saveMoodFile()
+        milestoneToday = nil
+        forcedTier = nil
+        forcedWeek = nil
+        capSetup = CapSetupState()
+        planOutcome = RoutineCoordinator.Outcome()
+        coordinator = nil
+        ladderTask?.cancel()
+        isEditingFromReview = false
         medication = .sertraline
         lastDoseTakenAt = nil
         pillCount = 30

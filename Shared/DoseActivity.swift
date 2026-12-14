@@ -18,6 +18,8 @@ struct DoseActivityAttributes: ActivityAttributes {
         var showName: Bool
         /// When today's window closes.
         var closesAt: Date
+        /// The window's last 15 minutes. Optional so older activities still decode.
+        var closingSoon: Bool?
     }
 
     /// "Sertraline 50 mg"
@@ -35,7 +37,8 @@ extension DoseActivityAttributes.ContentState {
             pausedUntil: state.pausedUntil,
             step: max(state.step, 1),
             showName: state.settings.showNameOnLockScreen,
-            closesAt: state.window.end(on: now)
+            closesAt: state.schedule?.closes ?? state.window.end(on: now),
+            closingSoon: state.windowClosingSoon
         )
     }
 
@@ -145,13 +148,15 @@ final class DoseActivityCenter {
                 Task { await activity.end(nil, dismissalPolicy: .immediate) }
             }
             isRunning = false
-            notifyMissed(label: state.window.label)
+            // With a schedule, the reminder ladder sends the missed notification.
+            if state.schedule == nil { notifyMissed(label: state.window.label) }
             return
         }
 
         if activities.isEmpty {
-            // The window opening is what starts it.
-            if previous == .upcoming, state.phase == .aboutToTake {
+            // With a schedule, the ladder starts it at its second step (D + 10 min).
+            // Without one, the window opening does.
+            if state.schedule == nil, previous == .upcoming, state.phase == .aboutToTake {
                 start(state)
             }
             return

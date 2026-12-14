@@ -16,6 +16,8 @@ struct SavedOnboarding: Codable, Sendable, Equatable {
     var suggestedRoom: RoomKind?
     var lastDoseTakenAt: Date? = nil
     var cap: CapInfo? = nil
+    /// The new onboarding's answers. Missing in files saved before it existed.
+    var setup: SetupState? = nil
 }
 
 @MainActor

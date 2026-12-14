@@ -266,8 +266,8 @@ public struct AchooCostBreakdown: View {
                     }
                     HStack(spacing: S.tight) {
                         GeometryReader { proxy in
-                            Capsule().fill(C.track).overlay(alignment: .leading) {
-                                Capsule().fill(LinearGradient(colors: service.kind.colors, startPoint: .leading, endPoint: .trailing))
+                            Rectangle().fill(C.track).overlay(alignment: .leading) {
+                                Rectangle().fill(LinearGradient(colors: service.kind.colors, startPoint: .leading, endPoint: .trailing))
                                     .frame(width: proxy.size.width * share)
                             }
                         }
@@ -304,7 +304,7 @@ public struct AchooCostBreakdown: View {
             AchooText(label, T.smallAction)
                 .padding(.horizontal, S.small)
                 .frame(minWidth: 63, minHeight: 28)
-                .background(C.quiet, in: Capsule())
+                .background(C.quiet, in: Rectangle())
                 .frame(minHeight: D.touch).contentShape(Rectangle())
         }
         .buttonStyle(AchooPressStyle())
@@ -395,7 +395,7 @@ public struct AchooSpendingCard<Selector: View>: View {
     private func line(_ title: String, amount: Decimal, swatch: Color?, approximate: Bool = false) -> some View {
         HStack(spacing: S.tight) {
             if let swatch {
-                RoundedRectangle(cornerRadius: 2).fill(swatch).frame(width: 10, height: 10).accessibilityHidden(true)
+                RoundedRectangle(cornerRadius: 0).fill(swatch).frame(width: 10, height: 10).accessibilityHidden(true)
             }
             AchooText(title, T.footnote)
             Spacer(minLength: S.micro)

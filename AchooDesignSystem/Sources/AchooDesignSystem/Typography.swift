@@ -36,35 +36,48 @@ public struct AchooTypeToken: Sendable {
 
 public extension AchooTokens {
     enum Typography {
-        public static let hero = AchooTypeToken(.forum, 40, 44, tracking: -0.65, relativeTo: .largeTitle)
-        public static let welcome = AchooTypeToken(.forum, 36, 38.88, tracking: -0.65, relativeTo: .largeTitle)
-        public static let sheet = AchooTypeToken(.forum, 36, 39.6, relativeTo: .title)
-        public static let detail = AchooTypeToken(.forum, 34.4, 37.84, tracking: -0.65, relativeTo: .title)
-        public static let money = AchooTypeToken(.forum, 48, 52.8, tracking: -1, relativeTo: .largeTitle)
-        public static let moneySecondary = AchooTypeToken(.forum, 36, 39, tracking: -0.65, relativeTo: .title)
-        public static let sectionTight = AchooTypeToken(.forum, 24, 26.5, tracking: -0.3, relativeTo: .title2)
-        public static let section = AchooTypeToken(.forum, 24, 28.8, tracking: -0.3, relativeTo: .title2)
-        public static let sectionRelaxed = AchooTypeToken(.forum, 24, 36, tracking: -0.3, relativeTo: .title2)
-        public static let appointmentDate = AchooTypeToken(.forum, 24, 33.6, tracking: -0.3, relativeTo: .title2)
-        public static let financeHeading = AchooTypeToken(.forum, 22, 32, tracking: -0.3, relativeTo: .title2)
-        public static let searchLabel = AchooTypeToken(.manrope, 16, 24)
-        public static let fieldValue = AchooTypeToken(.manrope, 16, 24, weight: 600)
-        public static let action = AchooTypeToken(.manrope, 16, 24, weight: 500)
-        public static let lead = AchooTypeToken(.manrope, 15, 22.5)
-        public static let body = AchooTypeToken(.manrope, 14, 21)
-        public static let reading = AchooTypeToken(.manrope, 14, 23.1)
-        public static let medium = AchooTypeToken(.manrope, 14, 21, weight: 500)
-        public static let strong = AchooTypeToken(.manrope, 14, 21, weight: 600)
-        public static let guidance = AchooTypeToken(.manrope, 13, 20.8)
-        public static let metadata = AchooTypeToken(.manrope, 13, 19.5, relativeTo: .footnote)
-        public static let footnote = AchooTypeToken(.manrope, 12, 18, relativeTo: .caption)
-        public static let badge = AchooTypeToken(.manrope, 12, 18, weight: 500, relativeTo: .caption)
-        public static let progress = AchooTypeToken(.manrope, 11, 16.5, relativeTo: .caption)
-        public static let availability = AchooTypeToken(.manrope, 9, 12, relativeTo: .caption2)
-        public static let smallAction = AchooTypeToken(.manrope, 10.6875, 10.6875, relativeTo: .caption2)
-        public static let financeSwitch = AchooTypeToken(.inter, 12, 18, weight: 500, tracking: -0.2, relativeTo: .caption)
-        public static let threshold = AchooTypeToken(.inter, 14, 17, weight: 600)
-        public static let financePhase = AchooTypeToken(.arimo, 13, 15.6, relativeTo: .footnote)
+        // Inter only. Titles are Medium with tight tracking; size, weight and
+        // grey do the hierarchy.
+        public static let hero = AchooTypeToken(.inter, 28, 33, weight: 500, tracking: -1, relativeTo: .largeTitle)
+        public static let welcome = AchooTypeToken(.inter, 28, 33, weight: 500, tracking: -1, relativeTo: .largeTitle)
+        public static let sheet = AchooTypeToken(.inter, 24, 29, weight: 500, tracking: -0.6, relativeTo: .title)
+        public static let detail = AchooTypeToken(.inter, 24, 29, weight: 500, tracking: -0.6, relativeTo: .title)
+        public static let money = AchooTypeToken(.inter, 40, 44, weight: 500, tracking: -1.4, relativeTo: .largeTitle)
+        public static let moneySecondary = AchooTypeToken(.inter, 28, 33, weight: 500, tracking: -0.8, relativeTo: .title)
+        public static let sectionTight = AchooTypeToken(.inter, 18, 24, weight: 500, tracking: -0.25, relativeTo: .title3)
+        public static let section = AchooTypeToken(.inter, 18, 24, weight: 500, tracking: -0.25, relativeTo: .title3)
+        public static let sectionRelaxed = AchooTypeToken(.inter, 18, 28, weight: 500, tracking: -0.25, relativeTo: .title3)
+        public static let appointmentDate = AchooTypeToken(.inter, 18, 26, weight: 500, tracking: -0.25, relativeTo: .title3)
+        public static let financeHeading = AchooTypeToken(.inter, 18, 26, weight: 500, tracking: -0.25, relativeTo: .title3)
+        public static let searchLabel = AchooTypeToken(.inter, 16, 22, tracking: -0.15)
+        public static let fieldValue = AchooTypeToken(.inter, 16, 22, weight: 500, tracking: -0.2)
+        public static let action = AchooTypeToken(.inter, 15, 20, weight: 600)
+        public static let lead = AchooTypeToken(.inter, 15, 22, tracking: -0.1)
+        public static let body = AchooTypeToken(.inter, 15, 22, tracking: -0.1)
+        public static let reading = AchooTypeToken(.inter, 15, 23, tracking: -0.1)
+        public static let medium = AchooTypeToken(.inter, 14, 19, weight: 500)
+        public static let strong = AchooTypeToken(.inter, 14, 19, weight: 600)
+        public static let guidance = AchooTypeToken(.inter, 13, 19)
+        public static let metadata = AchooTypeToken(.inter, 13, 19, relativeTo: .footnote)
+        public static let footnote = AchooTypeToken(.inter, 12, 16, relativeTo: .caption)
+        public static let badge = AchooTypeToken(.inter, 12, 16, weight: 500, relativeTo: .caption)
+        public static let progress = AchooTypeToken(.inter, 11, 14, relativeTo: .caption)
+        public static let availability = AchooTypeToken(.inter, 10, 12, relativeTo: .caption2)
+        public static let smallAction = AchooTypeToken(.inter, 11, 14, weight: 500, relativeTo: .caption2)
+        public static let chip = AchooTypeToken(.inter, 14, 19, tracking: -0.1)
+        /// Onboarding step titles: centred, lighter and a size down from `hero`.
+        public static let onboardingTitle = AchooTypeToken(.inter, 26, 31, tracking: -0.7, relativeTo: .title)
+        /// Home's status line: "Next 8:10", "Taken today at 8:15 AM".
+        public static let homeHeadline = AchooTypeToken(.inter, 26, 31, weight: 500, tracking: -0.7, relativeTo: .title)
+        /// Home's tablets left, under the status.
+        public static let homeCount = AchooTypeToken(.inter, 24, 29, tracking: -0.6, relativeTo: .title2)
+        /// A step in a routine timeline: "Wake up Bedroom".
+        public static let routineTitle = AchooTypeToken(.inter, 18, 22, weight: 500, tracking: -0.25)
+        /// The line under an onboarding title.
+        public static let onboardingMessage = AchooTypeToken(.inter, 15, 21, tracking: -0.1)
+        public static let financeSwitch = AchooTypeToken(.inter, 12, 18, relativeTo: .caption)
+        public static let threshold = AchooTypeToken(.inter, 14, 17, weight: 500)
+        public static let financePhase = AchooTypeToken(.inter, 13, 16, relativeTo: .footnote)
     }
 }
 
@@ -88,13 +101,13 @@ enum AchooFonts {
             assertionFailure("Missing bundled font: " + token.family.rawValue)
             return CTFontCreateWithName("Helvetica" as CFString, scaledSize, nil)
         }
-        let base = CTFontCreateWithFontDescriptor(descriptor, scaledSize, nil)
-        guard token.family != .forum else { return base }
-        let coordinates = [NSNumber(value: 0x77676874): NSNumber(value: token.weight)]
-        let variations = CTFontDescriptorCreateWithAttributes(
-            [kCTFontVariationAttribute as String: coordinates] as CFDictionary
+        guard token.family != .forum else { return CTFontCreateWithFontDescriptor(descriptor, scaledSize, nil) }
+        // Set the weight on the descriptor: the file's first named instance is
+        // its thinnest, and copying a font with new attributes keeps that one.
+        let weighted = CTFontDescriptorCreateCopyWithVariation(
+            descriptor, NSNumber(value: 0x77676874), CGFloat(token.weight)
         )
-        return CTFontCreateCopyWithAttributes(base, scaledSize, nil, variations)
+        return CTFontCreateWithFontDescriptor(weighted, scaledSize, nil)
     }
 }
 

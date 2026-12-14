@@ -1,0 +1,836 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartCap touch heatmap</title>
+<!--
+  SmartCap touch heatmap viewer.
+  The app's debug menu ("Export the heatmap") writes a copy of this page with the
+  event log and screen pictures filled in below. Opened on its own, the page
+  takes dropped files instead: exported heatmap pages, event-log.jsonl files,
+  and screen pictures named after their screen (home.today.jpg).
+-->
+<style>
+  :root {
+    --page: #F7F7F7; --card: #FFFFFF; --line: #E8E8E8; --ink: #19191A; --muted: #6B6B70;
+    --purple: #9C63FF; --purple-deep: #743DD0; --wash: #EFE6FD;
+    --critical: #dc3c3d; --mark: #2370cd;
+    --radius-card: 20px; --radius-control: 12px;
+    font-family: Inter, -apple-system, BlinkMacSystemFont, "Helvetica Neue", sans-serif;
+    color: var(--ink); background: var(--page);
+  }
+  * { box-sizing: border-box; }
+  [hidden] { display: none !important; }
+  body { margin: 0; font-size: 14px; line-height: 1.4; }
+  button, input { font: inherit; color: inherit; }
+  header {
+    display: flex; flex-wrap: wrap; gap: 12px 20px; align-items: center;
+    padding: 16px 24px; background: var(--card); border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5;
+  }
+  h1 { font-size: 18px; font-weight: 600; margin: 0; letter-spacing: -0.3px; }
+  .meta { color: var(--muted); font-size: 12px; }
+  .spacer { flex: 1; }
+  .chips { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; }
+  .chip {
+    border: 1px solid var(--line); background: var(--card); border-radius: 8px;
+    padding: 5px 10px; cursor: pointer; font-size: 13px;
+  }
+  .chips .label { color: var(--muted); font-size: 12px; margin-right: 2px; }
+  #taskResults { margin-bottom: 22px; }
+  .outcome { white-space: nowrap; }
+  .outcome .icon { display: inline-block; width: 1.2em; text-align: center; font-weight: 700; }
+  .outcome.fail .icon { color: var(--critical); }
+  .outcome.done .icon, .outcome.help .icon { color: var(--purple-deep); }
+  .chip[aria-pressed="true"] { background: var(--wash); border-color: var(--purple); color: var(--purple-deep); font-weight: 600; }
+  .button {
+    border: 0; background: var(--purple); color: #fff; border-radius: var(--radius-control);
+    padding: 8px 14px; font-weight: 600; cursor: pointer; box-shadow: 0 3px 0 var(--purple-deep);
+  }
+  .button.secondary { background: var(--card); color: var(--ink); border: 1px solid var(--line); box-shadow: none; }
+  .button:active { transform: translateY(2px); box-shadow: 0 1px 0 var(--purple-deep); }
+  main { display: grid; grid-template-columns: 260px minmax(0, 1fr) 320px; gap: 20px; padding: 20px 24px; align-items: start; }
+  @media (max-width: 1100px) { main { grid-template-columns: 220px minmax(0, 1fr); } #details { grid-column: 1 / -1; } }
+  @media (max-width: 760px) {
+    main { grid-template-columns: minmax(0, 1fr); padding: 12px; }
+    #screens { position: static; max-height: 260px; }
+    header { padding: 12px; }
+    #overview { overflow-x: auto; }
+  }
+  .card { background: var(--card); border: 1px solid var(--line); border-radius: var(--radius-card); padding: 16px; }
+  .card h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.06em; color: var(--muted); margin: 0 0 10px; font-weight: 600; }
+  #screens { position: sticky; top: 84px; max-height: calc(100vh - 104px); overflow: auto; padding: 8px; }
+  .screen-row {
+    display: flex; align-items: center; gap: 8px; width: 100%; text-align: left;
+    border: 0; background: none; padding: 8px 10px; border-radius: 10px; cursor: pointer;
+  }
+  .screen-row:hover { background: var(--page); }
+  .screen-row[aria-current="true"] { background: var(--wash); }
+  .screen-row .name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
+  .screen-row .count { color: var(--muted); font-variant-numeric: tabular-nums; font-size: 12px; }
+  .flag { color: var(--critical); font-size: 12px; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .flag::before { content: "⊘ "; }
+  .stage-card { display: flex; flex-direction: column; align-items: center; gap: 14px; }
+  .toolbar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; justify-content: center; }
+  .segmented { display: inline-flex; background: var(--page); border: 1px solid var(--line); border-radius: 10px; padding: 2px; }
+  .segmented button { border: 0; background: none; padding: 5px 12px; border-radius: 8px; cursor: pointer; font-size: 13px; }
+  .segmented button[aria-pressed="true"] { background: var(--card); box-shadow: 0 1px 2px rgba(0,0,0,0.12); font-weight: 600; }
+  label.check { display: inline-flex; gap: 5px; align-items: center; font-size: 13px; color: var(--muted); }
+  .phone {
+    position: relative; border-radius: 28px; overflow: hidden; background: #ddd;
+    box-shadow: 0 0 0 1px var(--line), 0 12px 32px rgba(0,0,0,0.08);
+  }
+  .phone img { display: block; width: 100%; height: 100%; object-fit: fill; }
+  .phone canvas { position: absolute; inset: 0; width: 100%; height: 100%; }
+  .phone .no-picture { position: absolute; inset: 0; display: grid; place-items: center; color: var(--muted); text-align: center; padding: 24px; }
+  .legend { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; font-size: 12px; color: var(--muted); justify-content: center; }
+  .ramp { width: 140px; height: 10px; border-radius: 5px; }
+  .dot { display: inline-block; width: 10px; height: 10px; border-radius: 50%; vertical-align: -1px; margin-right: 4px; }
+  .tooltip {
+    position: fixed; pointer-events: none; background: var(--ink); color: #fff; font-size: 12px;
+    padding: 6px 9px; border-radius: 8px; white-space: nowrap; z-index: 20; display: none;
+  }
+  .stats { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-bottom: 14px; }
+  .stat { background: var(--page); border-radius: 12px; padding: 10px; }
+  .stat .value { font-size: 22px; font-weight: 600; letter-spacing: -0.5px; font-variant-numeric: tabular-nums; }
+  .stat .label { font-size: 12px; color: var(--muted); }
+  #details ul { padding-left: 18px; margin: 6px 0 12px; }
+  #details li { margin: 3px 0; }
+  .empty { color: var(--muted); font-size: 13px; }
+  table { width: 100%; border-collapse: collapse; font-size: 13px; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 7px 8px; border-bottom: 1px solid var(--line); }
+  th { color: var(--muted); font-weight: 600; font-size: 12px; }
+  td.num, th.num { text-align: right; }
+  #overview { grid-column: 1 / -1; }
+  .path { font-size: 12px; color: var(--muted); }
+  #drop {
+    position: fixed; inset: 0; background: rgba(156, 99, 255, 0.12); border: 3px dashed var(--purple);
+    display: none; place-items: center; font-size: 20px; font-weight: 600; color: var(--purple-deep); z-index: 30;
+  }
+  #start { max-width: 560px; margin: 80px auto; text-align: center; }
+  #start p { color: var(--muted); }
+  .toast { position: fixed; bottom: 24px; left: 50%; transform: translateX(-50%); background: var(--ink); color: #fff; padding: 10px 16px; border-radius: 12px; display: none; z-index: 40; }
+</style>
+</head>
+<body>
+<header>
+  <div>
+    <h1>SmartCap touch heatmap</h1>
+    <div class="meta" id="meta">No data yet</div>
+  </div>
+  <div class="chips" id="participants" aria-label="Participants"></div>
+  <div class="chips" id="tasks" aria-label="Tasks" hidden></div>
+  <div class="spacer"></div>
+  <button class="button secondary" id="add">Add files…</button>
+  <button class="button secondary" id="saveImage">Save this image</button>
+  <button class="button" id="copyAI">Copy summary for AI</button>
+  <input type="file" id="files" multiple hidden accept=".html,.jsonl,.json,.jpg,.jpeg,.png">
+</header>
+
+<div id="start" hidden>
+  <h2>Drop an export here</h2>
+  <p>In the app, open the state controller and choose <b>Export the heatmap</b>. Open that file directly, or drop it here.
+     You can drop several exports, one per phone, to combine participants. An <code>event-log.jsonl</code> works too.</p>
+</div>
+
+<main id="app" hidden>
+  <nav class="card" id="screens" aria-label="Screens"></nav>
+
+  <section class="card stage-card">
+    <div class="toolbar">
+      <div class="segmented" role="group" aria-label="View">
+        <button data-mode="heat" aria-pressed="true">Heatmap</button>
+        <button data-mode="dots" aria-pressed="false">Each touch</button>
+      </div>
+      <label class="check"><input type="checkbox" data-kind="tap" checked> Taps</label>
+      <label class="check"><input type="checkbox" data-kind="hold" checked> Holds</label>
+      <label class="check"><input type="checkbox" data-kind="swipe"> Swipes</label>
+    </div>
+    <div class="phone" id="phone">
+      <img id="shot" alt="">
+      <canvas id="canvas"></canvas>
+      <div class="no-picture" id="noPicture" hidden>No picture of this screen yet.<br>Touches are placed on a blank frame.</div>
+    </div>
+    <div class="legend" id="legend"></div>
+  </section>
+
+  <aside class="card" id="details"></aside>
+
+  <section class="card" id="overview">
+    <div id="taskResults" hidden>
+      <h2>Tasks</h2>
+      <div id="taskTable"></div>
+    </div>
+    <h2>All screens</h2>
+    <div id="overviewTable"></div>
+    <h2 style="margin-top:18px">Each participant's path</h2>
+    <div id="paths"></div>
+  </section>
+</main>
+
+<div class="tooltip" id="tooltip"></div>
+<div id="drop">Drop to add</div>
+<div class="toast" id="toast"></div>
+
+<script id="heatmap-data" type="application/json">/*HEATMAP_DATA*/null</script>
+<script>
+"use strict";
+
+// Sequential, one hue, light to dark: more touches, darker blue.
+const RAMP = ["#cce3fd", "#9dc8f7", "#6aabf1", "#338ced", "#2370cd", "#1757ac", "#0e3d7e"];
+const NO_RESPONSE = "#dc3c3d";
+const MARK = "#2370cd";
+const SWIPE = "#6B6B70";
+
+const state = {
+  events: [],          // every log event
+  touches: [],         // touch events, flattened
+  screens: {},         // name -> data URL
+  meta: [],
+  participant: "all",
+  task: "all",         // a study task's id, or "all"
+  screen: null,
+  mode: "heat",
+  kinds: new Set(["tap", "hold"]),
+};
+const seen = new Set();
+
+// ---------- Loading ----------
+
+function addPayload(payload, source) {
+  if (!payload) return;
+  for (const event of payload.events || []) addEvent(event);
+  Object.assign(state.screens, payload.screens || {});
+  if (payload.exportedAt) state.meta.push(`${payload.device || "Phone"}, exported ${new Date(payload.exportedAt).toLocaleString()}`);
+  else if (source) state.meta.push(source);
+}
+
+function addEvent(event) {
+  const key = JSON.stringify([event.time, event.participant, event.name, event.details]);
+  if (seen.has(key)) return;
+  seen.add(key);
+  state.events.push(event);
+  if (event.name !== "touch") return;
+  const d = event.details || {};
+  const num = (v) => (v === undefined ? undefined : parseFloat(v));
+  const start = d.startedAt ? new Date(parseInt(d.startedAt, 10)) : new Date(event.time);
+  state.touches.push({
+    participant: event.participant, screen: d.screen, kind: d.kind || "tap",
+    x: num(d.x) / num(d.w), y: num(d.y) / num(d.h),
+    x2: d.x2 === undefined ? null : num(d.x2) / num(d.w), y2: d.y2 === undefined ? null : num(d.y2) / num(d.h),
+    w: num(d.w), h: num(d.h), ms: parseInt(d.ms || "0", 10),
+    response: d.response || null, time: start, task: d.task || null,
+  });
+}
+
+function parseExportedPage(text) {
+  const match = text.match(/<script id="heatmap-data" type="application\/json">([\s\S]*?)<\/script>/);
+  // Spelled in two parts so the app's export only fills in the real slot.
+  if (!match || match[1].trim() === "/*HEATMAP_" + "DATA*/null") return null;
+  return JSON.parse(match[1]);
+}
+
+async function addFiles(files) {
+  for (const file of files) {
+    const name = file.name;
+    if (/\.(jpe?g|png)$/i.test(name)) {
+      const url = await new Promise((resolve) => {
+        const reader = new FileReader();
+        reader.onload = () => resolve(reader.result);
+        reader.readAsDataURL(file);
+      });
+      state.screens[name.replace(/\.(jpe?g|png)$/i, "")] = url;
+      continue;
+    }
+    const text = await file.text();
+    if (/\.html?$/i.test(name)) {
+      addPayload(parseExportedPage(text), name);
+    } else {
+      for (const line of text.split("\n")) {
+        if (line.trim()) { try { addEvent(JSON.parse(line)); } catch (e) {} }
+      }
+      state.meta.push(name);
+    }
+  }
+  refresh();
+}
+
+// ---------- Analysis ----------
+
+const sortedTouches = () => state.touches.slice().sort((a, b) => a.time - b.time);
+
+function visible() {
+  return state.touches.filter((t) => (state.participant === "all" || t.participant === state.participant) &&
+                                     (state.task === "all" || t.task === state.task));
+}
+
+// ---------- Study tasks ----------
+
+/// Every task seen, in the order it was first started, with its title.
+function tasks() {
+  const found = new Map();
+  for (const e of state.events.slice().sort((a, b) => new Date(a.time) - new Date(b.time))) {
+    const d = e.details || {};
+    if ((e.name === "task_started" || e.name === "task_result") && d.task && !found.has(d.task)) found.set(d.task, d.title || readable(d.task));
+  }
+  for (const t of state.touches) if (t.task && !found.has(t.task)) found.set(t.task, readable(t.task));
+  return [...found.entries()].map(([id, title]) => ({ id, title }));
+}
+
+/// "addMedication" → "Add medication", for logs written before tasks had titles.
+const readable = (id) => { const s = id.replace(/([A-Z])/g, " $1").toLowerCase(); return s.charAt(0).toUpperCase() + s.slice(1); };
+
+const taskTitle = (id) => (tasks().find((t) => t.id === id) || { title: id }).title;
+
+/// When each person was doing the selected task: [participant, from, to] spans.
+function taskWindows() {
+  const spans = [];
+  const open = new Map();
+  for (const e of state.events.slice().sort((a, b) => new Date(a.time) - new Date(b.time))) {
+    const d = e.details || {};
+    if (d.task !== state.task) continue;
+    if (e.name === "task_started") open.set(e.participant, new Date(e.time));
+    else if ((e.name === "task_result" || e.name === "task_restarted") && open.has(e.participant)) {
+      spans.push([e.participant, open.get(e.participant), new Date(e.time)]);
+      open.delete(e.participant);
+    }
+  }
+  for (const [p, from] of open) spans.push([p, from, new Date(8.64e15)]);
+  return spans;
+}
+
+/// Whether an event falls inside the selected task (always, with no task selected).
+function inTask(event) {
+  if (state.task === "all") return true;
+  const time = new Date(event.time);
+  return taskWindows().some(([p, from, to]) => p === event.participant && time >= from && time <= to);
+}
+
+/// The moderator's marks: the last result per person and task.
+function taskResults() {
+  const results = new Map();
+  for (const e of state.events) {
+    if (e.name !== "task_result" || !e.details) continue;
+    if (state.participant !== "all" && e.participant !== state.participant) continue;
+    results.set(e.participant + "|" + e.details.task, { participant: e.participant, ...e.details });
+  }
+  return [...results.values()];
+}
+
+const OUTCOMES = {
+  completed: { label: "Completed", icon: "✓", cls: "done" },
+  withHelp: { label: "Completed with help", icon: "✓", cls: "help" },
+  notCompleted: { label: "Not completed", icon: "×", cls: "fail" },
+  skipped: { label: "Skipped", icon: "–", cls: "skip" },
+};
+
+function participants() {
+  return [...new Set(state.events.map((e) => e.participant))].sort();
+}
+
+/// Screens in the order people first reached them.
+function screenOrder() {
+  const first = new Map();
+  const touches = state.task === "all" ? sortedTouches() : visible().sort((a, b) => a.time - b.time);
+  for (const t of touches) if (!first.has(t.screen)) first.set(t.screen, t.time);
+  if (state.task === "all") for (const name of Object.keys(state.screens)) if (!first.has(name)) first.set(name, new Date(8.64e15));
+  return [...first.entries()].sort((a, b) => a[1] - b[1]).map(([name]) => name);
+}
+
+/// Three or more quick taps close together by one person: a sign of frustration.
+function rageClusters(touches) {
+  const clusters = [];
+  const byPerson = new Map();
+  for (const t of touches.filter((t) => t.kind === "tap").sort((a, b) => a.time - b.time)) {
+    const key = t.participant + "|" + t.screen;
+    if (!byPerson.has(key)) byPerson.set(key, []);
+    byPerson.get(key).push(t);
+  }
+  for (const list of byPerson.values()) {
+    let i = 0;
+    while (i < list.length) {
+      const group = [list[i]];
+      let j = i + 1;
+      while (j < list.length && list[j].time - group[group.length - 1].time < 700 &&
+             Math.hypot((list[j].x - list[i].x) * list[i].w, (list[j].y - list[i].y) * list[i].h) < 40) {
+        group.push(list[j]); j++;
+      }
+      if (group.length >= 3) clusters.push(group);
+      i = group.length >= 3 ? j : i + 1;
+    }
+  }
+  return clusters;
+}
+
+function screenStats(name, touches) {
+  const here = touches.filter((t) => t.screen === name);
+  const taps = here.filter((t) => t.kind !== "swipe");
+  const dead = taps.filter((t) => t.response === "no");
+  const people = new Set(here.map((t) => t.participant));
+  const times = state.events
+    .filter((e) => e.name === "screen_time" && e.details && e.details.screen === name &&
+                   (state.participant === "all" || e.participant === state.participant) && inTask(e))
+    .map((e) => parseFloat(e.details.seconds)).sort((a, b) => a - b);
+  const median = times.length ? times[Math.floor(times.length / 2)] : null;
+  return { here, taps, dead, people, rage: rageClusters(here), median,
+           swipes: here.filter((t) => t.kind === "swipe").length,
+           holds: here.filter((t) => t.kind === "hold").length };
+}
+
+function lastScreens(touches) {
+  const last = new Map();
+  for (const t of touches.slice().sort((a, b) => a.time - b.time)) last.set(t.participant, t.screen);
+  return last;
+}
+
+function paths(touches) {
+  const result = new Map();
+  for (const t of touches.slice().sort((a, b) => a.time - b.time)) {
+    if (!result.has(t.participant)) result.set(t.participant, []);
+    const list = result.get(t.participant);
+    if (list[list.length - 1] !== t.screen) list.push(t.screen);
+  }
+  return result;
+}
+
+/// "top centre (48% across, 18% down)": the words for people, the numbers for the AI.
+function place(x, y) {
+  return `${region(x, y)} (${Math.round(x * 100)}% across, ${Math.round(y * 100)}% down)`;
+}
+
+const plural = (n, one, many) => `${n} ${n === 1 ? one : many}`;
+
+function region(x, y) {
+  const v = y < 0.33 ? "top" : y < 0.66 ? "middle" : "bottom";
+  const h = x < 0.33 ? "left" : x < 0.66 ? "centre" : "right";
+  return `${v} ${h}`;
+}
+
+// ---------- Drawing ----------
+
+const canvas = document.getElementById("canvas");
+const shot = document.getElementById("shot");
+const phone = document.getElementById("phone");
+const tooltip = document.getElementById("tooltip");
+let drawn = []; // dots on screen, for hover
+
+function phoneSize() {
+  const sample = state.touches.find((t) => t.screen === state.screen) || state.touches[0];
+  const aspect = sample ? sample.h / sample.w : 2.16;
+  const room = phone.parentElement.clientWidth - 32;
+  let height = Math.max(360, Math.min(720, window.innerHeight - 220));
+  if (height / aspect > room) height = room * aspect;
+  return { width: Math.round(height / aspect), height: Math.round(height) };
+}
+
+function hexToRgb(hex) {
+  const n = parseInt(hex.slice(1), 16);
+  return [(n >> 16) & 255, (n >> 8) & 255, n & 255];
+}
+const RAMP_RGB = RAMP.map(hexToRgb);
+function rampColor(t) {
+  const p = Math.max(0, Math.min(1, t)) * (RAMP_RGB.length - 1);
+  const i = Math.min(RAMP_RGB.length - 2, Math.floor(p));
+  const f = p - i;
+  return RAMP_RGB[i].map((c, k) => Math.round(c + (RAMP_RGB[i + 1][k] - c) * f));
+}
+
+function draw() {
+  const { width, height } = phoneSize();
+  phone.style.width = width + "px";
+  phone.style.height = height + "px";
+  const ratio = window.devicePixelRatio || 1;
+  canvas.width = width * ratio;
+  canvas.height = height * ratio;
+  const ctx = canvas.getContext("2d");
+  ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
+  ctx.clearRect(0, 0, width, height);
+
+  const picture = state.screens[state.screen];
+  shot.hidden = !picture;
+  document.getElementById("noPicture").hidden = !!picture;
+  if (picture) { shot.src = picture; shot.alt = `Screenshot of ${state.screen}`; }
+
+  const touches = visible().filter((t) => t.screen === state.screen && state.kinds.has(t.kind));
+  drawn = [];
+  const legend = document.getElementById("legend");
+
+  if (state.mode === "heat") {
+    const points = touches.filter((t) => t.kind !== "swipe");
+    // Density on a half-resolution grid; a touch adds a soft blob about a fingertip wide.
+    const scale = 2;
+    const gw = Math.ceil(width / scale), gh = Math.ceil(height / scale);
+    const grid = new Float32Array(gw * gh);
+    const pointsPerPt = width / (points[0] ? points[0].w : 375);
+    const sigma = (14 * pointsPerPt) / scale;
+    const reach = Math.ceil(sigma * 3);
+    for (const t of points) {
+      const cx = (t.x * width) / scale, cy = (t.y * height) / scale;
+      for (let y = Math.max(0, Math.floor(cy - reach)); y < Math.min(gh, cy + reach); y++) {
+        for (let x = Math.max(0, Math.floor(cx - reach)); x < Math.min(gw, cx + reach); x++) {
+          const d2 = (x - cx) ** 2 + (y - cy) ** 2;
+          grid[y * gw + x] += Math.exp(-d2 / (2 * sigma * sigma));
+        }
+      }
+    }
+    let max = 0;
+    for (const v of grid) if (v > max) max = v;
+    if (max > 0) {
+      const image = ctx.createImageData(gw, gh);
+      for (let i = 0; i < grid.length; i++) {
+        if (grid[i] < 0.08) continue;
+        // Square root, so a spot touched once still shows next to one touched ten times.
+        const t = Math.sqrt(grid[i] / Math.max(max, 1));
+        const [r, g, b] = rampColor(t);
+        // Edges fade out; the rest stays solid enough to read over the screenshot.
+        const edge = Math.min(1, grid[i] / 0.35);
+        image.data[i * 4] = r; image.data[i * 4 + 1] = g; image.data[i * 4 + 2] = b;
+        image.data[i * 4 + 3] = Math.round(255 * edge * Math.min(0.85, 0.5 + t * 0.35));
+      }
+      const off = document.createElement("canvas");
+      off.width = gw; off.height = gh;
+      off.getContext("2d").putImageData(image, 0, 0);
+      ctx.imageSmoothingEnabled = true;
+      ctx.drawImage(off, 0, 0, width, height);
+    }
+    // Swipes stay visible as thin arrows if chosen.
+    drawSwipes(ctx, touches, width, height);
+    const peak = Math.max(1, Math.round(max));
+    legend.innerHTML = `<span>1 touch</span><span class="ramp" style="background:linear-gradient(90deg,${RAMP.join(",")})"></span>` +
+      `<span>${peak} touches on one spot</span><span>· ${points.length} touches shown</span>`;
+  } else {
+    drawSwipes(ctx, touches, width, height);
+    for (const t of touches.filter((t) => t.kind !== "swipe")) {
+      const x = t.x * width, y = t.y * height;
+      const dead = t.response === "no";
+      ctx.beginPath();
+      ctx.arc(x, y, t.kind === "hold" ? 8 : 6, 0, Math.PI * 2);
+      ctx.fillStyle = dead ? "rgba(255,255,255,0.9)" : MARK;
+      ctx.fill();
+      ctx.lineWidth = 2;
+      ctx.strokeStyle = dead ? NO_RESPONSE : "#ffffff";
+      ctx.stroke();
+      if (dead) { // a cross, so it reads without colour
+        ctx.beginPath();
+        ctx.moveTo(x - 3, y - 3); ctx.lineTo(x + 3, y + 3);
+        ctx.moveTo(x + 3, y - 3); ctx.lineTo(x - 3, y + 3);
+        ctx.strokeStyle = NO_RESPONSE; ctx.stroke();
+      }
+      drawn.push({ x, y, t });
+    }
+    legend.innerHTML = `<span><span class="dot" style="background:${MARK}"></span>Something changed</span>` +
+      `<span><span class="dot" style="background:#fff;border:2px solid ${NO_RESPONSE}"></span>⊘ Nothing changed</span>` +
+      `<span>Bigger dot: hold</span><span>Hover a dot for details</span>`;
+  }
+}
+
+function drawSwipes(ctx, touches, width, height) {
+  for (const t of touches.filter((t) => t.kind === "swipe" && t.x2 !== null)) {
+    const x1 = t.x * width, y1 = t.y * height, x2 = t.x2 * width, y2 = t.y2 * height;
+    ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2);
+    ctx.lineWidth = 2; ctx.strokeStyle = SWIPE; ctx.stroke();
+    const angle = Math.atan2(y2 - y1, x2 - x1);
+    ctx.beginPath();
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(angle - 0.4), y2 - 8 * Math.sin(angle - 0.4));
+    ctx.moveTo(x2, y2);
+    ctx.lineTo(x2 - 8 * Math.cos(angle + 0.4), y2 - 8 * Math.sin(angle + 0.4));
+    ctx.stroke();
+  }
+}
+
+canvas.addEventListener("pointermove", (event) => {
+  const box = canvas.getBoundingClientRect();
+  const x = event.clientX - box.left, y = event.clientY - box.top;
+  let best = null, bestD = 14;
+  for (const d of drawn) {
+    const dist = Math.hypot(d.x - x, d.y - y);
+    if (dist < bestD) { best = d; bestD = dist; }
+  }
+  if (state.mode === "heat") {
+    const near = visible().filter((t) => t.screen === state.screen && t.kind !== "swipe" && state.kinds.has(t.kind) &&
+      Math.hypot((t.x * box.width) - x, (t.y * box.height) - y) < 20);
+    if (near.length) {
+      const dead = near.filter((t) => t.response === "no").length;
+      showTip(event, `${near.length} touch${near.length > 1 ? "es" : ""} here · ${new Set(near.map((t) => t.participant)).size} people` +
+        (dead ? ` · ${dead} with no response` : ""));
+    } else hideTip();
+    return;
+  }
+  if (!best) return hideTip();
+  const t = best.t;
+  showTip(event, `${t.participant} · ${t.kind} · ${t.response === "no" ? "nothing changed" : "something changed"} · ` +
+    `${t.time.toLocaleTimeString()}${t.kind === "hold" ? ` · ${(t.ms / 1000).toFixed(1)} s` : ""}`);
+});
+canvas.addEventListener("pointerleave", hideTip);
+function showTip(event, text) {
+  tooltip.textContent = text;
+  tooltip.style.display = "block";
+  tooltip.style.left = event.clientX + 14 + "px";
+  tooltip.style.top = event.clientY + 14 + "px";
+}
+function hideTip() { tooltip.style.display = "none"; }
+
+// ---------- Panels ----------
+
+const esc = (s) => String(s).replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+
+function renderParticipants() {
+  const box = document.getElementById("participants");
+  const list = ["all", ...participants()];
+  box.innerHTML = list.map((p) =>
+    `<button class="chip" data-p="${esc(p)}" aria-pressed="${state.participant === p}">${p === "all" ? "Everyone" : esc(p)}</button>`).join("");
+  box.querySelectorAll("button").forEach((b) => b.onclick = () => { state.participant = b.dataset.p; refresh(); });
+}
+
+function renderTasks() {
+  const box = document.getElementById("tasks");
+  const list = tasks();
+  box.hidden = list.length === 0;
+  box.innerHTML = `<span class="label">Task</span>` + [{ id: "all", title: "All" }, ...list].map((t) =>
+    `<button class="chip" data-t="${esc(t.id)}" aria-pressed="${state.task === t.id}">${esc(t.title)}</button>`).join("");
+  box.querySelectorAll("button").forEach((b) => b.onclick = () => { state.task = b.dataset.t; refresh(); });
+
+  const results = taskResults();
+  document.getElementById("taskResults").hidden = results.length === 0;
+  if (!results.length) return;
+  const people = [...new Set(results.map((r) => r.participant))].sort();
+  const rows = list.filter((t) => results.some((r) => r.task === t.id)).map((t) => {
+    const mine = results.filter((r) => r.task === t.id);
+    const done = mine.filter((r) => r.outcome === "completed" || r.outcome === "withHelp");
+    const seconds = done.map((r) => parseInt(r.seconds, 10)).sort((a, b) => a - b);
+    const median = seconds.length ? seconds[Math.floor(seconds.length / 2)] : null;
+    return { t, mine, done, median };
+  });
+  document.getElementById("taskTable").innerHTML = `<table>
+    <thead><tr><th>Task</th><th class="num">Success</th><th class="num">Median time (successes)</th>
+      ${people.map((p) => `<th>${esc(p)}</th>`).join("")}</tr></thead>
+    <tbody>${rows.map(({ t, mine, done, median }) => `<tr>
+      <td><a href="#" data-t="${esc(t.id)}">${esc(t.title)}</a></td>
+      <td class="num">${done.length} of ${mine.length}</td>
+      <td class="num">${median === null ? "–" : clock(median)}</td>
+      ${people.map((p) => {
+        const r = mine.find((r) => r.participant === p);
+        if (!r) return "<td></td>";
+        const o = OUTCOMES[r.outcome] || { label: r.outcome, icon: "", cls: "" };
+        return `<td><span class="outcome ${o.cls}" title="${esc(plural(parseInt(r.touches, 10), "touch", "touches"))}, ${esc(r.noResponse)} did nothing">` +
+          `<span class="icon" aria-hidden="true">${o.icon}</span> ${o.label} · ${clock(parseInt(r.seconds, 10))}</span></td>`;
+      }).join("")}</tr>`).join("")}
+    </tbody></table>`;
+  document.querySelectorAll("#taskTable a").forEach((a) => a.onclick = (e) => {
+    e.preventDefault(); state.task = a.dataset.t; refresh(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+}
+
+const clock = (s) => `${Math.floor(s / 60)}:${String(s % 60).padStart(2, "0")}`;
+
+function renderScreens() {
+  const nav = document.getElementById("screens");
+  const touches = visible();
+  nav.innerHTML = `<h2 style="padding:8px 10px 0">Screens</h2>` + screenOrder().map((name) => {
+    const s = screenStats(name, touches);
+    return `<button class="screen-row" data-s="${esc(name)}" aria-current="${state.screen === name}">
+      <span class="name" title="${esc(name)}">${esc(name)}</span>
+      ${s.dead.length ? `<span class="flag" title="Taps where nothing changed">${s.dead.length}</span>` : ""}
+      <span class="count">${s.here.length}</span></button>`;
+  }).join("");
+  nav.querySelectorAll("button").forEach((b) => b.onclick = () => { state.screen = b.dataset.s; refresh(); });
+}
+
+function renderDetails() {
+  const touches = visible();
+  const s = screenStats(state.screen, touches);
+  const quitHere = [...lastScreens(touches).entries()].filter(([, screen]) => screen === state.screen).map(([p]) => p);
+  const deadRate = s.taps.length ? Math.round((s.dead.length / s.taps.length) * 100) : 0;
+  const deadSpots = groupSpots(s.dead);
+  document.getElementById("details").innerHTML = `
+    <h2>${esc(state.screen)}</h2>
+    <div class="stats">
+      <div class="stat"><div class="value">${s.people.size}</div><div class="label">people touched it</div></div>
+      <div class="stat"><div class="value">${s.taps.length}</div><div class="label">taps and holds</div></div>
+      <div class="stat"><div class="value">${deadRate}%</div><div class="label">taps where nothing changed (${s.dead.length})</div></div>
+      <div class="stat"><div class="value">${s.median === null ? "–" : s.median.toFixed(0) + " s"}</div><div class="label">median time on screen</div></div>
+      <div class="stat"><div class="value">${s.rage.length}</div><div class="label">bursts of repeated taps</div></div>
+      <div class="stat"><div class="value">${quitHere.length}</div><div class="label">people's last screen</div></div>
+    </div>
+    <h2>Where taps did nothing</h2>
+    ${deadSpots.length ? `<ul>${deadSpots.map((g) => `<li>${g.count}× near the ${g.place} (${g.people.join(", ")})</li>`).join("")}</ul>`
+      : `<p class="empty">Every tap here changed something.</p>`}
+    <h2>Repeated taps</h2>
+    ${s.rage.length ? `<ul>${s.rage.map((g) => `<li>${g[0].participant}: ${g.length} taps in ${((g[g.length - 1].time - g[0].time) / 1000).toFixed(1)} s, ${place(g[0].x, g[0].y)}</li>`).join("")}</ul>`
+      : `<p class="empty">None.</p>`}
+    ${quitHere.length ? `<h2>Stopped here</h2><p>${quitHere.map(esc).join(", ")}</p>` : ""}
+    <p class="empty">“Nothing changed” means the screen looked the same 0.65 s after the tap. Live camera and AR screens always change, so they rarely show it.</p>`;
+}
+
+/// Groups taps that landed within about a fingertip of each other.
+function groupSpots(list) {
+  const groups = [];
+  for (const t of list) {
+    const g = groups.find((g) => Math.hypot((g.x - t.x) * t.w, (g.y - t.y) * t.h) < 30);
+    if (g) { g.count++; g.people.add(t.participant); }
+    else groups.push({ x: t.x, y: t.y, count: 1, people: new Set([t.participant]) });
+  }
+  return groups.sort((a, b) => b.count - a.count)
+    .map((g) => ({ ...g, region: region(g.x, g.y), place: place(g.x, g.y), people: [...g.people].sort() }));
+}
+
+function renderOverview() {
+  const touches = visible();
+  const last = lastScreens(touches);
+  const rows = screenOrder().map((name) => {
+    const s = screenStats(name, touches);
+    const quit = [...last.values()].filter((v) => v === name).length;
+    return { name, s, quit };
+  });
+  document.getElementById("overviewTable").innerHTML = `<table>
+    <thead><tr><th>Screen</th><th class="num">People</th><th class="num">Taps</th><th class="num">Nothing changed</th>
+      <th class="num">Repeated-tap bursts</th><th class="num">Swipes</th><th class="num">Median time</th><th class="num">Last screen for</th></tr></thead>
+    <tbody>${rows.map(({ name, s, quit }) => `<tr>
+      <td><a href="#" data-s="${esc(name)}">${esc(name)}</a></td><td class="num">${s.people.size}</td><td class="num">${s.taps.length}</td>
+      <td class="num">${s.dead.length ? `<span class="flag">${s.dead.length}</span>` : "0"}</td><td class="num">${s.rage.length}</td>
+      <td class="num">${s.swipes}</td><td class="num">${s.median === null ? "–" : s.median.toFixed(0) + " s"}</td><td class="num">${quit || ""}</td></tr>`).join("")}
+    </tbody></table>`;
+  document.querySelectorAll("#overviewTable a").forEach((a) => a.onclick = (e) => {
+    e.preventDefault(); state.screen = a.dataset.s; refresh(); window.scrollTo({ top: 0, behavior: "smooth" });
+  });
+  document.getElementById("paths").innerHTML = [...paths(touches).entries()]
+    .map(([p, list]) => `<p><b>${esc(p)}</b> <span class="path">${list.map(esc).join(" → ")}</span></p>`).join("") ||
+    `<p class="empty">No touches yet.</p>`;
+}
+
+function refresh() {
+  const has = state.events.length > 0 || Object.keys(state.screens).length > 0;
+  document.getElementById("start").hidden = has;
+  document.getElementById("app").hidden = !has;
+  document.getElementById("saveImage").hidden = !has;
+  document.getElementById("copyAI").hidden = !has;
+  document.getElementById("meta").textContent = has
+    ? `${state.touches.length} touches from ${participants().length} participant${participants().length === 1 ? "" : "s"} · ${state.meta.join(" · ")}`
+    : "No data yet";
+  if (!has) return;
+  const order = screenOrder();
+  if (!order.includes(state.screen)) state.screen = order[0];
+  if (state.participant !== "all" && !participants().includes(state.participant)) state.participant = "all";
+  if (state.task !== "all" && !tasks().some((t) => t.id === state.task)) state.task = "all";
+  const shown = screenOrder();
+  if (!shown.includes(state.screen)) state.screen = shown[0] || order[0];
+  renderParticipants();
+  renderTasks();
+  renderScreens();
+  renderDetails();
+  renderOverview();
+  draw();
+}
+
+// ---------- Summary for AI ----------
+
+function summaryForAI() {
+  const touches = visible();
+  const last = lastScreens(touches);
+  const lines = [];
+  lines.push("You are a UX researcher. Below is touch data from moderated usability tests of SmartCap, an iPhone prototype that helps people fit a daily medication into their routine.");
+  lines.push("For each screen: where did people struggle, what did they seem to expect, and what would you change? Rank the problems by how many people they affected. Say when a finding rests on one person.");
+  lines.push("“Nothing changed” = the screen looked identical 0.65 s after the tap (likely a tap on something that isn't a control). Positions are regions of a portrait phone screen. Screenshots with heatmaps may be attached, named after their screen.");
+  lines.push("");
+  lines.push(`Participants: ${participants().filter((p) => state.participant === "all" || p === state.participant).join(", ")}. Touches: ${touches.length}.`);
+  if (state.task !== "all") lines.push(`Only the task “${taskTitle(state.task)}”.`);
+  lines.push("");
+  const results = taskResults().filter((r) => state.task === "all" || r.task === state.task);
+  if (results.length) {
+    lines.push("## Task results (marked by the moderator)");
+    for (const t of tasks()) {
+      const mine = results.filter((r) => r.task === t.id);
+      if (!mine.length) continue;
+      lines.push(`- ${t.title}: ${mine.map((r) => `${r.participant} ${(OUTCOMES[r.outcome] || { label: r.outcome }).label.toLowerCase()} in ${clock(parseInt(r.seconds, 10))}`).join("; ")}`);
+    }
+    lines.push("");
+  }
+  for (const name of screenOrder()) {
+    const s = screenStats(name, touches);
+    if (!s.here.length) continue;
+    const quit = [...last.entries()].filter(([, v]) => v === name).map(([p]) => p);
+    lines.push(`## ${name}`);
+    lines.push(`- ${plural(s.people.size, "person", "people")}, ${plural(s.taps.length, "tap or hold", "taps and holds")}, ${plural(s.swipes, "swipe", "swipes")}` +
+      (s.median !== null ? `, median ${s.median.toFixed(0)} s on screen` : ""));
+    const tapSpots = groupSpots(s.taps).slice(0, 5);
+    if (tapSpots.length) lines.push(`- Most tapped: ${tapSpots.map((g) => `${g.place} ×${g.count}`).join("; ")}`);
+    const dead = groupSpots(s.dead);
+    if (dead.length) lines.push(`- Taps where nothing changed: ${dead.map((g) => `${g.place} ×${g.count} (${g.people.join(", ")})`).join("; ")}`);
+    if (s.rage.length) lines.push(`- Repeated-tap bursts: ${s.rage.map((g) => `${g[0].participant} ${g.length} taps at ${place(g[0].x, g[0].y)}`).join("; ")}`);
+    if (quit.length) lines.push(`- Last screen for: ${quit.join(", ")}`);
+    lines.push("");
+  }
+  lines.push("## Paths");
+  for (const [p, list] of paths(touches)) lines.push(`- ${p}: ${list.join(" → ")}`);
+  return lines.join("\n");
+}
+
+function toast(text) {
+  const el = document.getElementById("toast");
+  el.textContent = text; el.style.display = "block";
+  clearTimeout(toast.timer);
+  toast.timer = setTimeout(() => (el.style.display = "none"), 2400);
+}
+
+document.getElementById("copyAI").onclick = async () => {
+  const text = summaryForAI();
+  try { await navigator.clipboard.writeText(text); toast("Summary copied. Paste it into Claude with the saved images."); }
+  catch (e) {
+    const area = document.createElement("textarea");
+    area.value = text; document.body.appendChild(area); area.select(); document.execCommand("copy"); area.remove();
+    toast("Summary copied.");
+  }
+};
+
+document.getElementById("saveImage").onclick = () => {
+  const out = document.createElement("canvas");
+  out.width = canvas.width; out.height = canvas.height;
+  const ctx = out.getContext("2d");
+  if (state.screens[state.screen] && shot.complete) ctx.drawImage(shot, 0, 0, out.width, out.height);
+  else { ctx.fillStyle = "#ddd"; ctx.fillRect(0, 0, out.width, out.height); }
+  ctx.drawImage(canvas, 0, 0);
+  const link = document.createElement("a");
+  link.download = `${state.screen} ${state.mode === "heat" ? "heatmap" : "touches"}${state.participant === "all" ? "" : " " + state.participant}${state.task === "all" ? "" : " " + state.task}.png`;
+  link.href = out.toDataURL("image/png");
+  link.click();
+};
+
+// ---------- Controls ----------
+
+document.querySelectorAll("[data-mode]").forEach((b) => b.onclick = () => {
+  state.mode = b.dataset.mode;
+  document.querySelectorAll("[data-mode]").forEach((o) => o.setAttribute("aria-pressed", o === b));
+  draw();
+});
+document.querySelectorAll("[data-kind]").forEach((box) => box.onchange = () => {
+  box.checked ? state.kinds.add(box.dataset.kind) : state.kinds.delete(box.dataset.kind);
+  draw();
+});
+document.getElementById("add").onclick = () => document.getElementById("files").click();
+document.getElementById("files").onchange = (e) => addFiles([...e.target.files]);
+shot.onload = () => draw();
+window.addEventListener("resize", () => state.screen && draw());
+
+const drop = document.getElementById("drop");
+let depth = 0;
+window.addEventListener("dragenter", (e) => { e.preventDefault(); depth++; drop.style.display = "grid"; });
+window.addEventListener("dragleave", () => { if (--depth <= 0) { depth = 0; drop.style.display = "none"; } });
+window.addEventListener("dragover", (e) => e.preventDefault());
+window.addEventListener("drop", (e) => {
+  e.preventDefault(); depth = 0; drop.style.display = "none";
+  addFiles([...e.dataTransfer.files]);
+});
+
+// ---------- Start ----------
+
+try {
+  addPayload(JSON.parse(document.getElementById("heatmap-data").textContent));
+} catch (e) {
+  // A bare viewer: wait for dropped files.
+}
+refresh();
+</script>
+</body>
+</html>

@@ -1,24 +1,32 @@
 import AchooDesignSystem
 import SwiftUI
 
-/// Progress is a thin line at the very top of the screen. Never a step counter.
+/// Setup progress: a few short segments in a row beside the back button.
+/// Each segment fills in turn as the steps go by. Never a step counter.
 struct ProgressLine: View {
     let value: Double
+    var segments = 4
 
     var body: some View {
-        GeometryReader { proxy in
-            ZStack(alignment: .leading) {
-                Capsule().fill(BrandColor.unvisited)
-                Capsule().fill(BrandColor.navy)
-                    .frame(width: proxy.size.width * min(max(value, 0), 1))
+        let clamped = min(max(value, 0), 1)
+        HStack(spacing: 4) {
+            ForEach(0..<segments, id: \.self) { index in
+                let fill = min(max(clamped * Double(segments) - Double(index), 0), 1)
+                GeometryReader { proxy in
+                    ZStack(alignment: .leading) {
+                        Capsule().fill(BrandColor.unvisited)
+                        Capsule().fill(BrandColor.accent)
+                            .frame(width: fill == 0 ? 0 : max(proxy.size.height * 2, proxy.size.width * fill))
+                            .opacity(fill == 0 ? 0 : 1)
+                    }
+                }
             }
         }
-        .frame(height: BrandSize.progress)
-        .padding(.horizontal, BrandSpace.page)
-        .animation(.cap, value: value)
+        .frame(height: 8)
+        .animation(DS.Motion.springStandard, value: value)
         .accessibilityElement()
         .accessibilityLabel("Setup progress")
-        .accessibilityValue("\(Int((value * 100).rounded())) percent")
+        .accessibilityValue("\(Int((clamped * 100).rounded())) percent")
     }
 }
 
@@ -33,7 +41,7 @@ struct SelectableRow: View {
 
     var body: some View {
         Button(action: action) {
-            HStack(alignment: .top, spacing: BrandSpace.small) {
+            HStack(alignment: detail == nil ? .center : .top, spacing: BrandSpace.small) {
                 VStack(alignment: .leading, spacing: BrandSpace.micro) {
                     AchooText(title, BrandType.fieldValue, color: palette.ink)
                     if let detail { AchooText(detail, BrandType.reading, color: palette.secondary) }
@@ -41,21 +49,22 @@ struct SelectableRow: View {
                 Spacer(minLength: 0)
                 Image(systemName: isSelected ? "largecircle.fill.circle" : "circle")
                     .font(.system(size: 20))
-                    .foregroundStyle(isSelected ? palette.ink : palette.controlLine)
+                    .foregroundStyle(isSelected ? palette.accent : palette.controlLine)
                     .accessibilityHidden(true)
             }
             .multilineTextAlignment(.leading)
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, 20)
-            .padding(.vertical, 20)
+            .padding(.leading, 17)
+            .padding(.trailing, 19)
+            .padding(.vertical, 18)
             .foregroundStyle(palette.ink)
             .background(
-                isSelected ? palette.selection : palette.card,
+                isSelected ? palette.card : palette.card,
                 in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
             )
             .overlay(
                 RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
-                    .strokeBorder(isSelected ? palette.controlLine : palette.hairline, lineWidth: 1)
+                    .strokeBorder(isSelected ? palette.accent : palette.hairline, lineWidth: isSelected ? 2 : 1)
             )
             .contentShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
@@ -80,7 +89,8 @@ struct CheckRow: View {
                     .multilineTextAlignment(.leading)
                 Spacer(minLength: 12)
                 Image(systemName: "checkmark")
-                    .font(.body.weight(.semibold))
+                    .font(.body)
+                    .foregroundStyle(palette.accent)
                     .opacity(isSelected ? 1 : 0)
                     .accessibilityHidden(true)
             }
@@ -117,8 +127,8 @@ struct TagChip: View {
         .padding(.horizontal, 16)
         .padding(.vertical, 10)
         .foregroundStyle(palette.ink)
-        .background(isInverted ? palette.selection : palette.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.controlLine, lineWidth: 1))
+        .background(isInverted ? palette.selection : palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous).strokeBorder(palette.controlLine, lineWidth: 1))
     }
 }
 
@@ -136,10 +146,10 @@ struct Card<Content: View>: View {
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(20)
         .foregroundStyle(palette.ink)
-        .background(isEmphasised ? palette.selection : palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         .overlay(
             RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
-                .strokeBorder(isEmphasised ? palette.controlLine : palette.hairline, lineWidth: 1)
+                .strokeBorder(isEmphasised ? palette.accent : palette.hairline, lineWidth: isEmphasised ? 2 : 1)
         )
     }
 }

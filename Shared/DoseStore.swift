@@ -256,6 +256,52 @@ final class DoseStore {
         }
     }
 
+    // MARK: The schedule
+
+    /// A new window opens: yesterday's dose is done with, whatever it was.
+    /// The pill it took stays off the count.
+    func startNewDoseDay(at now: Date = Date()) {
+        pauseTask?.cancel()
+        change { state in
+            state.phase = .upcoming
+            state.pillCountedToday = false
+            state.takenAt = nil
+            state.pausedUntil = nil
+            state.pauseCount = 0
+            state.flags = DoseState.Flags()
+            state.windowClosingSoon = false
+        }
+    }
+
+    /// The ladder's last call: the Live Activity says when the window closes.
+    func setWindowClosingSoon(_ isClosing: Bool) {
+        change { $0.windowClosingSoon = isClosing }
+    }
+
+    /// Records how a day went against its window, once it is known.
+    func annotate(
+        day: Date, status: DoseStatus?, source: DoseSource?, schedule: DoseSchedule?
+    ) {
+        change { state in
+            Self.updateRecord(in: &state, on: day, calendar: calendar) { record in
+                record.status = status
+                record.source = source
+                record.expected = schedule?.expected
+                record.opens = schedule?.opens
+                record.closes = schedule?.closes
+                if let status {
+                    record.late = status == .late
+                    record.missed = status == .missed
+                }
+            }
+        }
+    }
+
+    /// Debug: swaps the whole history for a seeded one.
+    func replaceHistory(_ records: [DoseState.DayRecord]) {
+        change { $0.history = records.sorted { $0.date < $1.date } }
+    }
+
     // MARK: History
 
     func setMood(_ mood: Int?, on day: Date = Date()) {

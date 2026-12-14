@@ -55,8 +55,8 @@ public struct AchooChoiceChip: View {
             AchooText(title, T.medium)
                 .padding(.horizontal, S.controlInset)
                 .frame(minHeight: D.compactAction)
-                .background(selected ? C.accent : C.card, in: Capsule())
-                .overlay { Capsule().strokeBorder(selected ? C.accent : C.controlBorder) }
+                .background(selected ? C.accent : C.card, in: Rectangle())
+                .overlay { Rectangle().strokeBorder(selected ? C.accent : C.controlBorder) }
                 .frame(minHeight: D.touch).contentShape(Rectangle())
         }
         .buttonStyle(AchooPressStyle())

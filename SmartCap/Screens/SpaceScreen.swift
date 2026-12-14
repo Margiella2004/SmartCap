@@ -20,11 +20,29 @@ struct SpaceScreen: View {
             }
         }
         .toolbar(.hidden, for: .navigationBar)
+        .onChange(of: model.spaceRevision) {
+            // "Fix your model" changed the furniture: build the scene again.
+            session?.reset()
+            controller?.stop()
+            controller = nil
+            session = nil
+            build()
+        }
         .onAppear {
             guard controller == nil else {
                 controller?.resume()
                 return
             }
+            build()
+        }
+        .onDisappear {
+            session?.reset()
+            controller?.stop()
+        }
+    }
+
+    private func build() {
+        do {
             model.ensureSpace()
             let controller = SpaceSceneController(space: model.space ?? model.scanPreview)
             controller.reduceMotion = reduceMotion
@@ -37,10 +55,6 @@ struct SpaceScreen: View {
             }
             self.controller = controller
             session = BottleSession(model: model, controller: controller)
-        }
-        .onDisappear {
-            session?.reset()
-            controller?.stop()
         }
     }
 }
@@ -71,6 +85,9 @@ private struct SpaceCanvas: View {
     @State private var isConfirmingWarning = false
     /// "Keep it here anyway" was tapped: go ahead once the sheet has closed.
     @State private var keepsWarnedSpot = false
+    @State private var isFixingModel = false
+    /// Where the bottle was before the last placement, while "Undo" shows.
+    @State private var undo: (spot: String?, id: UUID)?
 
     private var isFocused: Bool { model.focusedRoomID != nil }
 
@@ -97,6 +114,12 @@ private struct SpaceCanvas: View {
                 RoomLabels(controller: controller, isHidden: isFocused || session.isCarrying, openTag: $openTag)
                     .ignoresSafeArea()
 
+                EditorMarkers(controller: controller, isHidden: session.isCarrying) { objectID in
+                    controller.restBottle(on: objectID, animated: true)
+                    model.useSuggestedSpot()
+                }
+                .ignoresSafeArea()
+
                 if model.debug.showSnapRadii {
                     SnapRadii(session: session)
                         .ignoresSafeArea()
@@ -110,6 +133,19 @@ private struct SpaceCanvas: View {
             }
         }
         .foregroundStyle(palette.ink)
+        .onChange(of: model.chosenSpotID) { old, new in
+            // "Undo" stays for 4 seconds after each placement.
+            guard new != nil, old != new else { return }
+            let mark = UUID()
+            undo = (old, mark)
+            Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(4)) } catch { return }
+                if undo?.id == mark { undo = nil }
+            }
+        }
+        .onChange(of: model.reorderSuggestion?.id) { _, id in
+            if id != nil { model.log.record("reorder_suggestion_shown") }
+        }
         .onChange(of: model.focusedRoomID) { _, roomID in
             session.focusDidChange(to: roomID)
             openTag = nil
@@ -125,6 +161,14 @@ private struct SpaceCanvas: View {
             guard let roomID else { return }
             controller.playRise(roomID: roomID, delay: 0.45)
             model.rescannedRoomID = nil
+        }
+        .sheet(isPresented: $isFixingModel) {
+            FixModelSheet().environment(model)
+        }
+        .alert("Your spot changed. Pick a new one?", isPresented: Binding(
+            get: { model.spotChangedPrompt }, set: { model.spotChangedPrompt = $0 }
+        )) {
+            Button("OK") {}
         }
         .sheet(isPresented: $isConfirmingWarning, onDismiss: {
             if keepsWarnedSpot {
@@ -206,8 +250,8 @@ private struct SpaceCanvas: View {
                 .foregroundStyle(hint.isCorrection ? BrandColor.warningInk : palette.ink)
                 .padding(.horizontal, 16)
                 .padding(.vertical, 9)
-                .background(hint.isCorrection ? BrandColor.warning : palette.card, in: Capsule())
-                .overlay(Capsule().strokeBorder(palette.hairline, lineWidth: 1))
+                .background(hint.isCorrection ? BrandColor.warning : palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                .overlay(RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
                 .padding(.bottom, 4)
                 .id(hint.text)
                 .transition(.opacity)
@@ -217,19 +261,29 @@ private struct SpaceCanvas: View {
     private var heading: some View {
         VStack(alignment: .leading, spacing: 0) {
             HStack(alignment: .center) {
-                Button {
-                    if isFocused {
-                        model.unfocusRoom()
-                    } else {
-                        model.backToRecommendation()
+                // Back only inside a room, or when this was opened from somewhere to go back to.
+                if isFocused || model.path.count > 1 {
+                    Button {
+                        if isFocused {
+                            model.unfocusRoom()
+                        } else if model.path.contains(.spot) {
+                            model.backToRecommendation()
+                        } else {
+                            model.path.removeLast()
+                        }
+                    } label: {
+                        Image(systemName: "chevron.left")
                     }
-                } label: {
-                    Image(systemName: "chevron.left")
+                    .buttonStyle(RoundIconButtonStyle())
+                    .accessibilityLabel(isFocused ? "Back to all rooms" : "Back")
                 }
-                .buttonStyle(RoundIconButtonStyle())
-                .accessibilityLabel(isFocused ? "Back to all rooms" : "Back to our suggestion")
 
                 Spacer()
+                if !isFocused {
+                    Button { isFixingModel = true } label: { Image(systemName: "wrench.adjustable") }
+                        .buttonStyle(RoundIconButtonStyle())
+                        .accessibilityLabel("Fix your model")
+                }
                 ViewAngleSwitcher(selection: controller.viewAngle) { angle in
                     controller.setViewAngle(angle)
                     Haptics.play(.rotate)
@@ -255,11 +309,42 @@ private struct SpaceCanvas: View {
                 .minimumScaleFactor(0.8)
                 .fixedSize(horizontal: false, vertical: true)
                 .padding(.top, 6)
+
+            if !session.isCarrying, let entry = model.reorderSuggestion {
+                Button {
+                    model.takeDoseAfter(entry)
+                } label: {
+                    Text("Take your dose after \(AnchorCopy.gerund(for: entry.name)) instead?")
+                        .achooTypography(BrandType.lead)
+                        .underline()
+                        .foregroundStyle(palette.ink)
+                        .multilineTextAlignment(.leading)
+                        .frame(minHeight: BrandSize.touch, alignment: .leading)
+                }
+                .buttonStyle(.plain)
+                .transition(.opacity)
+            }
         }
     }
 
     private var controls: some View {
         VStack(spacing: 12) {
+            if !session.isCarrying, model.setup.dosePosition != nil {
+                RoutineRibbon()
+                    .transition(.move(edge: .bottom).combined(with: .opacity))
+            }
+
+            if !session.isCarrying, let name = model.suggestedSpotName {
+                Button("Use our suggestion: the \(name)") {
+                    if let id = model.spotSuggestion?.objectId {
+                        controller.restBottle(on: id, animated: true)
+                        model.useSuggestedSpot()
+                    }
+                }
+                .buttonStyle(CapsuleChoiceStyle(isFilled: false))
+                .transition(.opacity)
+            }
+
             HStack(alignment: .bottom) {
                 turnButton(steps: -1)
                 Spacer(minLength: 8)
@@ -278,7 +363,7 @@ private struct SpaceCanvas: View {
             }
 
             VStack(spacing: 4) {
-                PrimaryButton("Keep it here") {
+                PrimaryButton("Save spot") {
                     // A spot with a heat or humidity warning is confirmed twice.
                     if model.chosenSpotWarning != nil {
                         isConfirmingWarning = true
@@ -288,7 +373,23 @@ private struct SpaceCanvas: View {
                 }
                 .disabled(model.chosenSpotID == nil)
 
-                rescanControl
+                if let undo, !session.isCarrying {
+                    LinkButton("Undo") {
+                        if let spot = undo.spot {
+                            controller.restBottle(on: spot, animated: true)
+                            model.setBottleSpot(spot)
+                        } else {
+                            controller.restBottleInTray(animated: true)
+                            model.chosenSpotID = nil
+                        }
+                        Haptics.play(.returnToTray)
+                        model.log.record("bottle_undo")
+                        self.undo = nil
+                    }
+                    .transition(.opacity)
+                } else {
+                    rescanControl
+                }
             }
             .frame(maxWidth: .infinity)
         }
@@ -465,6 +566,7 @@ private struct WarnedSpotSheet: View {
         .background(Palette.light.paper.ignoresSafeArea())
         .inverted(false)
         .presentationDetents([.medium, .large])
+        .presentationCornerRadius(0)
         .presentationDragIndicator(.visible)
     }
 }
@@ -501,8 +603,8 @@ private struct ViewAngleSwitcher: View {
                         .foregroundStyle(palette.ink)
                         .padding(.horizontal, 16)
                         .frame(minHeight: 40)
-                        .background(isSelected ? palette.selection : Color.clear, in: Capsule())
-                        .contentShape(Capsule())
+                        .background(isSelected ? palette.selection : Color.clear, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                        .contentShape(Rectangle())
                 }
                 .buttonStyle(.plain)
                 .accessibilityLabel(angle.accessibilityLabel)
@@ -510,8 +612,8 @@ private struct ViewAngleSwitcher: View {
             }
         }
         .padding(4)
-        .background(palette.card, in: Capsule())
-        .overlay(Capsule().strokeBorder(palette.hairline, lineWidth: 1))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+        .overlay(RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous).strokeBorder(palette.hairline, lineWidth: 1))
         .animation(.cap, value: selection)
     }
 }
@@ -625,9 +727,9 @@ private struct RoutineTag: View {
                 .foregroundStyle(palette.ink)
                 .padding(.horizontal, 9)
                 .padding(.vertical, 5)
-                .background(palette.card, in: RoundedRectangle(cornerRadius: 10, style: .continuous))
+                .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
                 .overlay(
-                    RoundedRectangle(cornerRadius: 10, style: .continuous)
+                    RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
                         .strokeBorder(palette.ink.opacity(0.18), lineWidth: 1)
                 )
                 .fixedSize()
@@ -666,9 +768,9 @@ private struct RoutineTag: View {
         .padding(.vertical, 4)
         .frame(width: 248)
         .foregroundStyle(palette.ink)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: 16, style: .continuous))
+        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         .overlay(
-            RoundedRectangle(cornerRadius: 16, style: .continuous)
+            RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
                 .strokeBorder(palette.ink, lineWidth: 1)
         )
         .animation(.cap, value: isEditing)
@@ -782,5 +884,79 @@ private struct SnapRadii: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .allowsHitTesting(false)
         .accessibilityHidden(true)
+    }
+}
+
+/// The markers that stand on the furniture inside a room (Part 8.4): each
+/// pinned activity as a small capsule, and the suggested spot as a hollow bottle.
+private struct EditorMarkers: View {
+    @Environment(OnboardingModel.self) private var model
+    let controller: SpaceSceneController
+    let isHidden: Bool
+    let onUseSuggestion: (String) -> Void
+
+    var body: some View {
+        let camera = controller.camera
+        let space = controller.space
+        let roomID = model.focusedRoomID
+        let anchorId = model.timeAnchorEntry?.id
+        let time = model.setup.scheduleAnchor?.usualTime.text
+        // Several activities can share one surface: they stack upward.
+        let pinned = model.setup.activities.compactMap { entry -> (RoutineEntry, SpaceObject)? in
+            guard let object = model.pins[entry.id].flatMap({ space.object($0) }), object.roomId == roomID else { return nil }
+            return (entry, object)
+        }
+
+        ZStack {
+            ForEach(Array(pinned.enumerated()), id: \.element.0.id) { index, item in
+                let earlier = pinned[..<index].filter { $0.1.id == item.1.id }.count
+                let point = camera.project(item.1.topCentre + SIMD3(0, 0.04, 0))
+                VStack(spacing: 0) {
+                    HStack(spacing: 4) {
+                        Image(systemName: item.0.icon).font(.system(size: 11)).accessibilityHidden(true)
+                        Text(item.0.id == anchorId && time != nil ? "\(item.0.name) · \(time ?? "")" : item.0.name)
+                            .achooTypography(BrandType.metadata)
+                    }
+                    .foregroundStyle(DS.Colour.ink)
+                    .padding(.horizontal, 8)
+                    .frame(height: 24)
+                    .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                    .overlay { RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous).strokeBorder(BrandColor.cardBorder) }
+                    Rectangle().fill(DS.Colour.ink).frame(width: 1, height: 8)
+                }
+                .opacity(model.setup.stalePinNote == nil ? 1 : 0.5)
+                // Clear of the bottle when it stands on the same surface.
+                .position(
+                    x: point.x,
+                    y: point.y - 16 - CGFloat(earlier) * 26 - (controller.bottleObjectID == item.1.id ? 34 : 0)
+                )
+                .allowsHitTesting(false)
+                .accessibilityElement(children: .combine)
+                .accessibilityLabel("\(item.0.name), on the \(item.1.displayName)")
+            }
+
+            // No spot saved yet: a hollow bottle on the suggested surface. Tap it to place the bottle there.
+            if model.chosenSpotID == nil, let id = model.spotSuggestion?.objectId,
+               let object = space.object(id), object.roomId == roomID {
+                let point = camera.project(object.topCentre)
+                Button { onUseSuggestion(id) } label: {
+                    VStack(spacing: 1) {
+                        RoundedRectangle(cornerRadius: BrandRadius.card).strokeBorder(DS.Colour.ink, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                            .frame(width: 12, height: 5)
+                        RoundedRectangle(cornerRadius: BrandRadius.card).strokeBorder(DS.Colour.ink, style: StrokeStyle(lineWidth: 1.5, dash: [3, 2]))
+                            .frame(width: 18, height: 24)
+                    }
+                    .frame(width: BrandSize.touch, height: BrandSize.touch)
+                    .contentShape(Rectangle())
+                }
+                .buttonStyle(PressScaleButtonStyle())
+                .position(x: point.x, y: point.y - 16)
+                .accessibilityLabel("Suggested spot: the \(object.displayName). Places your bottle here")
+            }
+        }
+        .opacity(isHidden || roomID == nil ? 0 : 1)
+        .allowsHitTesting(!isHidden && roomID != nil)
+        .animation(.cap, value: isHidden)
+        .animation(.cap, value: roomID)
     }
 }

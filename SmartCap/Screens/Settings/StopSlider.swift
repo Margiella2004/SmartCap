@@ -28,8 +28,8 @@ struct StopSlider: View {
             GeometryReader { proxy in
                 let travel = max(proxy.size.width - knob, 1)
                 ZStack(alignment: .leading) {
-                    Capsule().fill(DS.Colour.line)
-                    Capsule().fill(DS.Colour.ink)
+                    Rectangle().fill(DS.Colour.line)
+                    Rectangle().fill(DS.Colour.ink)
                         .frame(width: knob / 2 + travel * fraction + knob / 2)
                     Image(systemName: systemImage)
                         .font(.system(size: 20, weight: .medium))

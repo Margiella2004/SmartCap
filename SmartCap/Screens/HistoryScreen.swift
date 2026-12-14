@@ -60,6 +60,7 @@ struct HistoryScreen: View {
             }
             .padding(BrandSpace.page)
             .presentationDetents([.height(300)])
+            .presentationCornerRadius(0)
             .presentationBackground(BrandColor.paper)
             .presentationDragIndicator(.visible)
         }

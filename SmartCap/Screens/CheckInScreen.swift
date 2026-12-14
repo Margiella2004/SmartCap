@@ -4,265 +4,163 @@ import SwiftUI
 enum Mood: Int, CaseIterable {
     case veryLow = 1, low, okay, good, great
 
-    var title: String {
-        switch self {
-        case .veryLow: "Very low"
-        case .low: "Low"
-        case .okay: "Okay"
-        case .good: "Good"
-        case .great: "Great"
-        }
-    }
+    var title: String { MoodWords.mood[rawValue - 1] }
 }
 
-private enum Symptom: String, CaseIterable {
-    case lowEnergy, lossOfInterest, difficultyConcentrating
-
-    var title: String {
-        switch self {
-        case .lowEnergy: "Low energy"
-        case .lossOfInterest: "Loss of interest"
-        case .difficultyConcentrating: "Difficulty concentrating"
-        }
-    }
-
-    var cardTitle: String {
-        switch self {
-        case .lowEnergy: "Low\nenergy"
-        case .lossOfInterest: "Loss of\ninterest"
-        case .difficultyConcentrating: "Difficulty\nconcentrating"
-        }
-    }
-}
-
-private enum Severity: String, CaseIterable {
-    case none = "None"
-    case mild = "Mild"
-    case strong = "Strong"
-}
-
-struct CheckInScreen: View {
-    var source = "debug"
-
-    @Environment(OnboardingModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @Environment(\.dynamicTypeSize) private var typeSize
-    @State private var mood: Mood?
-    @State private var symptoms: [Symptom: Severity] = [:]
-    @State private var needsMood = false
-    @State private var shakeCount = 0
-    @State private var date = Date()
-
-    var body: some View {
-        ScrollView {
-            VStack(spacing: 0) {
-                moodBand
-                symptomSection
-            }
-            .frame(maxWidth: .infinity)
-        }
-        .background { AchooBackdrop(.brand) }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            FooterBar {
-                PrimaryButton("Save check-in", action: save)
-                    .accessibilityIdentifier("checkin.save")
-            }
-            .background(BrandColor.paper)
-        }
-        .foregroundStyle(BrandColor.ink)
-        .preferredColorScheme(.dark)
-        .environment(\.colorScheme, .light)
-        .onAppear {
-            model.log.record("checkin_opened", ["source": source])
-        }
-    }
-
-    private var moodBand: some View {
-        VStack(spacing: 0) {
-            Text(date, format: Date.VerbatimFormatStyle(format: "\(weekday: .wide), \(day: .defaultDigits) \(month: .wide)", locale: .current, timeZone: .current, calendar: .current))
-                .achooTypography(BrandType.searchLabel)
-                .foregroundStyle(BrandColor.onBrand)
-                .multilineTextAlignment(.center)
-                .frame(maxWidth: .infinity, minHeight: 44)
-                .padding(.horizontal, 44)
-                .overlay(alignment: .leading) {
-                    AchooIconButton("Close check-in") { dismiss() }
-                    .accessibilityIdentifier("checkin.close")
-                }
-
-            AchooText("How are you feeling today?", BrandType.hero, color: BrandColor.onBrand)
-                .multilineTextAlignment(.center)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 32)
-
-            moodChoices
-                .padding(.top, 30)
-                .modifier(MoodShake(progress: Double(shakeCount)))
-
-            if needsMood {
-                AchooText("Pick how you're feeling first", BrandType.guidance, color: BrandColor.danger)
-                    .padding(.horizontal, BrandSpace.medium)
-                    .padding(.vertical, BrandSpace.micro)
-                    .background(BrandColor.dangerSurface, in: Capsule())
-                    .padding(.top, 12)
-            }
-        }
-        .padding(.top, 8)
-        .padding(.horizontal, BrandSpace.page)
-        .padding(.bottom, BrandSpace.section)
-        .frame(maxWidth: .infinity)
-    }
-
-    private var moodChoices: some View {
-        Group {
-            if typeSize.isAccessibilitySize {
-                LazyVGrid(columns: [GridItem(.adaptive(minimum: 150), alignment: .top)], spacing: 20) {
-                    ForEach(Mood.allCases, id: \.self, content: moodButton)
-                }
-            } else {
-                HStack(alignment: .top, spacing: 4) {
-                    ForEach(Mood.allCases, id: \.self, content: moodButton)
-                }
-            }
-        }
-    }
-
-    private func moodButton(_ option: Mood) -> some View {
-        let selected = mood == option
-        return Button {
-            mood = option
-            needsMood = false
-            Haptics.play(.select)
-            model.log.record("mood_selected", ["value": String(option.rawValue)])
-        } label: {
-            VStack(spacing: 10) {
-                MoodFace(mood: option)
-                    .stroke(BrandColor.ink, style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
-                    .frame(width: 48, height: 48)
-                    .background(selected ? BrandColor.accent : BrandColor.card, in: Circle())
-                    .overlay(Circle().strokeBorder(selected ? BrandColor.ink : BrandColor.cardBorder, lineWidth: 1))
-                AchooText(option.title, BrandType.metadata, color: selected ? BrandColor.ink : BrandColor.supporting)
-                    .multilineTextAlignment(.center)
-                    .padding(.horizontal, BrandSpace.tight)
-                    .padding(.vertical, BrandSpace.micro)
-                    .background(BrandColor.card, in: Capsule())
-            }
-            .frame(maxWidth: .infinity)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityIdentifier("checkin.mood.\(option.rawValue)")
-        .accessibilityAddTraits(selected ? .isSelected : [])
-    }
-
-    private var symptomSection: some View {
-        VStack(alignment: .leading, spacing: 20) {
-            AchooText("What are you noticing?", BrandType.section)
-                .accessibilityAddTraits(.isHeader)
-
-            let layout = typeSize.isAccessibilitySize
-                ? AnyLayout(VStackLayout(spacing: 10))
-                : AnyLayout(HStackLayout(alignment: .top, spacing: 10))
-            layout {
-                ForEach(Symptom.allCases, id: \.self, content: symptomCard)
-            }
-        }
-        .padding(.horizontal, Metrics.margin)
-        .padding(.vertical, 30)
-    }
-
-    private func symptomCard(_ symptom: Symptom) -> some View {
-        VStack(spacing: 8) {
-            AchooText(typeSize.isAccessibilitySize ? symptom.title : symptom.cardTitle, BrandType.medium)
-                .multilineTextAlignment(.center)
-                .lineLimit(typeSize.isAccessibilitySize ? nil : 2)
-                .minimumScaleFactor(0.78)
-                .frame(height: typeSize.isAccessibilitySize ? nil : 44)
-                .padding(.horizontal, 3)
-                .padding(.bottom, 6)
-                .accessibilityAddTraits(.isHeader)
-
-            ForEach(Severity.allCases, id: \.self) { severity in
-                let selected = (symptoms[symptom] ?? .none) == severity
-                Button {
-                    symptoms[symptom] = severity
-                    Haptics.play(.select)
-                    model.log.record("symptom_changed", ["symptom": symptom.rawValue, "severity": severity.rawValue.lowercased()])
-                } label: {
-                    AchooText(severity.rawValue, BrandType.metadata)
-                        .padding(.vertical, 4)
-                        .frame(maxWidth: .infinity, minHeight: 34)
-                        .background(selected ? BrandColor.successSurface : BrandColor.card, in: Capsule())
-                        .overlay { Capsule().strokeBorder(selected ? BrandColor.controlBorder : BrandColor.cardBorder) }
-                        .frame(minHeight: BrandSize.touch)
-                        .contentShape(Rectangle())
-                }
-                .buttonStyle(.plain)
-                .accessibilityLabel("\(symptom.title), \(severity.rawValue)")
-                .accessibilityIdentifier("checkin.\(symptom.rawValue).\(severity.rawValue.lowercased())")
-                .accessibilityAddTraits(selected ? .isSelected : [])
-                .padding(.horizontal, 12)
-            }
-        }
-        .padding(.vertical, 16)
-        .frame(maxWidth: .infinity)
-        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: BrandRadius.search))
-        .overlay { RoundedRectangle(cornerRadius: BrandRadius.search).strokeBorder(BrandColor.cardBorder).allowsHitTesting(false) }
-        .accessibilityElement(children: .contain)
-    }
-
-    private func save() {
-        guard mood != nil else {
-            model.log.record("save_without_mood")
-            needsMood = true
-            if !reduceMotion {
-                withAnimation(.linear(duration: 0.28)) { shakeCount += 1 }
-            }
-            AccessibilityNotification.Announcement("Pick how you're feeling first").post()
-            return
-        }
-        if let mood {
-            model.dose.setMood(mood.rawValue)
-            model.log.record("checkin_saved", ["mood": String(mood.rawValue)])
-        }
-        Haptics.play(.success)
-        dismiss()
-    }
-}
-
+/// The small, still mood face for lists and the week strip.
 struct MoodFace: Shape {
     let mood: Mood
 
     func path(in rect: CGRect) -> Path {
+        MoodFaceShape(value: Double(mood.rawValue), drawsOutline: false).path(in: rect)
+    }
+}
+
+/// The face: two dot eyes and a mouth that bends from a deep frown to a wide
+/// smile as `value` runs from 1 to 5. Drawn, not emoji, so it can morph.
+struct MoodFaceShape: Shape {
+    /// 1 very low … 5 great. Any value in between.
+    var value: Double
+    var drawsOutline = true
+
+    var animatableData: Double {
+        get { value }
+        set { value = newValue }
+    }
+
+    func path(in rect: CGRect) -> Path {
         let side = min(rect.width, rect.height)
-        let center = CGPoint(x: rect.midX, y: rect.midY)
-        let eyes = side * 0.145
-        let mouthY = center.y + side * 0.10
-        let halfMouth = side * 0.16
-        let curve = CGFloat(mood.rawValue - Mood.okay.rawValue) * side * 0.073
+        let centre = CGPoint(x: rect.midX, y: rect.midY)
+        let bend = CGFloat(min(max(value, 1), 5) - 3) / 2 // -1 … 1
         var path = Path()
-        for x in [center.x - eyes, center.x + eyes] {
-            path.addEllipse(in: CGRect(x: x - 0.55, y: center.y - side * 0.12 - 0.55, width: 1.1, height: 1.1))
+        if drawsOutline {
+            path.addEllipse(in: CGRect(x: centre.x - side / 2, y: centre.y - side / 2, width: side, height: side)
+                .insetBy(dx: 1, dy: 1))
         }
-        path.move(to: CGPoint(x: center.x - halfMouth, y: mouthY))
+        // The eyes narrow a little at "very low".
+        let eye = max(side * 0.045, 1.1)
+        let squint = 1 - 0.45 * max(-bend - 0.5, 0) * 2
+        for x in [centre.x - side * 0.17, centre.x + side * 0.17] {
+            path.addEllipse(in: CGRect(
+                x: x - eye / 2, y: centre.y - side * 0.13 - eye * squint / 2, width: eye, height: eye * squint
+            ))
+        }
+        let half = side * (0.17 + 0.05 * abs(bend))
+        let mouthY = centre.y + side * 0.14 - bend * side * 0.03
+        path.move(to: CGPoint(x: centre.x - half, y: mouthY))
         path.addQuadCurve(
-            to: CGPoint(x: center.x + halfMouth, y: mouthY),
-            control: CGPoint(x: center.x, y: mouthY + curve * 2)
+            to: CGPoint(x: centre.x + half, y: mouthY),
+            control: CGPoint(x: centre.x, y: mouthY + bend * side * 0.26)
         )
         return path
     }
 }
 
-private struct MoodShake: GeometryEffect {
-    var progress: Double
+/// A drawn face at any size, with its stroke scaled to match.
+struct MoodFaceView: View {
+    var value: Double
+    var size: CGFloat = 28
+    var isDashed = false
 
-    var animatableData: Double {
-        get { progress }
-        set { progress = newValue }
+    var body: some View {
+        Group {
+            if isDashed {
+                Circle()
+                    .strokeBorder(DS.Colour.inkTertiary, style: StrokeStyle(lineWidth: 1.5, dash: [3, 3]))
+            } else {
+                MoodFaceShape(value: value)
+                    .stroke(DS.Colour.ink, style: StrokeStyle(lineWidth: max(size / 48, 1.3), lineCap: .round))
+            }
+        }
+        .frame(width: size, height: size)
+        .accessibilityHidden(true)
     }
+}
 
-    func effectValue(size: CGSize) -> ProjectionTransform {
-        ProjectionTransform(CGAffineTransform(translationX: 5 * sin(progress * 4 * .pi), y: 0))
+/// A five-stop slider: continuous while dragging, snapping to a stop on release.
+struct FiveStopSlider: View {
+    /// 1…5 once set; `nil` until the person touches it.
+    @Binding var value: Int?
+    /// The knob's position while it is dragged, 1…5.
+    var onDrag: (Double) -> Void = { _ in }
+    let words: [String]
+    let lowLabel: String
+    let highLabel: String
+    let label: String
+
+    @State private var drag: Double?
+    @State private var lastStop: Int?
+
+    private let knob: CGFloat = 28
+
+    var body: some View {
+        let position = drag ?? Double(value ?? 3)
+        let isSet = value != nil || drag != nil
+
+        VStack(spacing: 6) {
+            GeometryReader { proxy in
+                let travel = max(proxy.size.width - knob, 1)
+                let x = travel * CGFloat((position - 1) / 4)
+                ZStack(alignment: .leading) {
+                    Rectangle().fill(DS.Colour.line).frame(height: 4).padding(.horizontal, knob / 2)
+                    Rectangle().fill(DS.Colour.ink)
+                        .frame(width: isSet ? x : 0, height: 4)
+                        .padding(.leading, knob / 2)
+                    ForEach(0..<5, id: \.self) { stop in
+                        Circle()
+                            .fill(isSet && Double(stop + 1) <= position ? DS.Colour.ink : DS.Colour.line)
+                            .frame(width: 10, height: 10)
+                            .offset(x: travel * CGFloat(stop) / 4 + knob / 2 - 5)
+                    }
+                    Circle()
+                        .fill(DS.Colour.ink)
+                        .overlay { Circle().strokeBorder(DS.Colour.inverse, lineWidth: 3) }
+                        .frame(width: knob, height: knob)
+                        .opacity(isSet ? 1 : 0.3)
+                        .offset(x: x)
+                }
+                .frame(height: BrandSize.touch)
+                .contentShape(Rectangle())
+                .gesture(
+                    DragGesture(minimumDistance: 0)
+                        .onChanged { gesture in
+                            let fraction = min(max((gesture.location.x - knob / 2) / travel, 0), 1)
+                            let next = 1 + Double(fraction) * 4
+                            drag = next
+                            onDrag(next)
+                            let stop = Int(next.rounded())
+                            if stop != lastStop {
+                                if lastStop != nil { Haptics.play(.sliderStop) }
+                                lastStop = stop
+                            }
+                        }
+                        .onEnded { _ in
+                            let stop = Int((drag ?? 3).rounded())
+                            withAnimation(DS.Motion.springSnappy) {
+                                value = stop
+                                drag = nil
+                            }
+                            onDrag(Double(stop))
+                            lastStop = nil
+                        }
+                )
+            }
+            .frame(height: BrandSize.touch)
+
+            HStack {
+                Text(lowLabel).captionStyle()
+                Spacer()
+                Text(highLabel).captionStyle()
+            }
+        }
+        .animation(DS.Motion.springSnappy, value: isSet)
+        .accessibilityElement()
+        .accessibilityLabel(label)
+        .accessibilityValue(MoodWords.word(words, value) ?? "Not set")
+        .accessibilityAdjustableAction { direction in
+            let current = value ?? 3
+            value = direction == .increment ? min(current + 1, 5) : max(current - 1, 1)
+            onDrag(Double(value ?? 3))
+        }
     }
 }

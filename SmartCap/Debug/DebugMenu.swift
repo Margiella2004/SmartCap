@@ -11,6 +11,9 @@ struct DebugMenu: View {
     @State private var testMode = true
     @State private var confirmsResetEverything = false
     @State private var confirmsTestModeOff = false
+    @State private var recordsTaps = TapRecorder.isOn
+    @State private var heatmapURL: URL?
+    @State private var heatmapError: String?
 
     /// Turning test mode off asks first; turning it on is immediate.
     private var testModeBinding: Binding<Bool> {
@@ -34,6 +37,13 @@ struct DebugMenu: View {
         NavigationStack {
             List {
                 Section {
+                    NavigationLink {
+                        AppMapScreen()
+                    } label: {
+                        Label("App map", systemImage: "map")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("debug.appMap")
                     NavigationLink("Jump to a screen") { ScreenJumpList() }
                     LabeledContent("Participant") {
                         TextField("P01", text: $participant)
@@ -46,7 +56,15 @@ struct DebugMenu: View {
                         model.reset()
                         model.isDebugMenuPresented = false
                     }
+                    Button("Reset today") { model.resetToday() }
                     Button("Reset everything") { confirmsResetEverything = true }
+                    Menu("Load profile") {
+                        ForEach(OnboardingModel.Profile.allCases) { profile in
+                            Button(profile.label) { model.loadProfile(profile) }
+                        }
+                    }
+                    Toggle("Slow animations ×4", isOn: $model.debug.slowAnimations)
+                    Toggle("Reduce Motion preview", isOn: $model.debug.previewReduceMotion)
                     Toggle("Haptics", isOn: $model.debug.hapticsEnabled)
                     Toggle("Test mode", isOn: testModeBinding)
                 } header: {
@@ -56,12 +74,36 @@ struct DebugMenu: View {
                 }
 
                 Section {
-                    Button("Open check-in") { showsCheckIn = true }
+                    NavigationLink("Run a study") { StudySetupScreen() }
+                        .accessibilityIdentifier("debug.runStudy")
+                } header: {
+                    header("User testing")
+                } footer: {
+                    Text("Pick a participant and tasks. The phone reads each task to them; you mark it from the task tab.")
+                }
+
+                Section {
+                    Button("Open check-in") {
+                        model.isDebugMenuPresented = false
+                        model.openCheckIn(source: "debug")
+                    }
                 } header: {
                     header("Mood and education")
                 }
 
                 Section {
+                    Toggle("Fake label scan", isOn: $model.debug.fakeLabelScan)
+                    Menu("Prefill a profile") {
+                        Button("Apartment, morning") { model.prefillSetup(dorm: false) }
+                        Button("Dorm, night") { model.prefillSetup(dorm: true) }
+                    }
+                    Menu("Set the start date") {
+                        Button("Today") { model.setStartDate(daysAgo: 0) }
+                        Button("2 weeks ago") { model.setStartDate(daysAgo: 14) }
+                        Button("5 weeks ago") { model.setStartDate(daysAgo: 35) }
+                        Button("3 months ago") { model.setStartDate(daysAgo: 90) }
+                    }
+                    Button("Add a dose change today") { model.debugAddDoseChange() }
                     Button("Load the seed routine") { model.loadSeedRoutine() }
                     Button("Load an alternative routine") { model.loadAlternativeRoutine() }
                     Picker("Cap", selection: $model.debug.capBehaviour) {
@@ -97,6 +139,14 @@ struct DebugMenu: View {
                     .disabled(!model.isScanPresented || model.scan.isFinished)
 
                     Toggle("Show snap radii", isOn: $model.debug.showSnapRadii)
+                    Button("Load the flagged-surface routine") { model.loadProfile(.flaggedAnchor) }
+                    Button("Show \"Your routine changed\" card") {
+                        model.ensureSampleSetup()
+                        model.setup.spotNeedsCheck = true
+                        model.setup.setupCompletedAt = Calendar.current.date(byAdding: .day, value: -10, to: Date())
+                        model.isDebugMenuPresented = false
+                        model.path = [.home]
+                    }
                 } header: {
                     header("Scan, AR and editor")
                 } footer: {
@@ -104,6 +154,8 @@ struct DebugMenu: View {
                         ? "When motion is required, panning the phone advances the scan. \"Scan paused\" is available while scanning."
                         : "\"Scan paused\" is available while the scan is on screen.")
                 }
+
+                MasterDebugSections()
 
                 DoseDebugSections()
 
@@ -139,12 +191,34 @@ struct DebugMenu: View {
                     }
                     Button("Clear the event log") {
                         model.log.clear()
+                        TapRecorder.shared.clearScreens()
                         eventCount = 0
                     }
                 } header: {
                     header("Event log")
                 } footer: {
-                    Text("\(eventCount) events recorded, one JSON object per line, each with the participant ID.")
+                    Text("\(eventCount) events recorded, one JSON object per line, each with the participant ID. Clearing also deletes the heatmap screenshots.")
+                }
+
+                Section {
+                    Toggle("Record touches", isOn: $recordsTaps)
+                        .onChange(of: recordsTaps) { _, on in
+                            TapRecorder.isOn = on
+                            model.log.record("tap_recording", ["on": on ? "true" : "false"])
+                        }
+                    Button("Export the heatmap") {
+                        do {
+                            heatmapURL = try HeatmapExport.make(log: model.log)
+                            heatmapError = nil
+                        } catch {
+                            heatmapError = "The heatmap viewer is missing from the app bundle."
+                        }
+                    }
+                    .accessibilityIdentifier("debug.exportHeatmap")
+                } header: {
+                    header("Heatmap")
+                } footer: {
+                    Text(heatmapError ?? "Every touch is logged with its screen, and each screen is photographed the first time it's touched. The export is one web page: open it on a Mac in any browser.")
                 }
 
                 Section {
@@ -191,6 +265,9 @@ struct DebugMenu: View {
         }
         .tint(.black)
         .preferredColorScheme(.light)
+        .sheet(item: $heatmapURL) { url in
+            ShareSheet(items: [url]).ignoresSafeArea()
+        }
         .fullScreenCover(isPresented: $showsCheckIn) {
             CheckInScreen(source: "debug")
                 .environment(model)

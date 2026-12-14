@@ -14,6 +14,8 @@ final class BottleNotificationService: NSObject, UNUserNotificationCenterDelegat
     private static let tapRequestID = "smartcap.simulated.tap"
 
     private var onDeepLink: (@MainActor (URL) -> Void)?
+    /// A button on a dose notification: "Ring my cap", "I took it", "Remind me in 15 min".
+    var onAction: (@MainActor (String) -> Void)?
 
     func configure(onDeepLink: @escaping @MainActor (URL) -> Void) {
         self.onDeepLink = onDeepLink
@@ -70,9 +72,19 @@ final class BottleNotificationService: NSObject, UNUserNotificationCenterDelegat
         _ center: UNUserNotificationCenter,
         didReceive response: UNNotificationResponse
     ) async {
+        let action = response.actionIdentifier
+        if action.hasPrefix("dose.") {
+            await dispatchAction(action)
+            return
+        }
         guard let raw = response.notification.request.content.userInfo["deepLink"] as? String,
               let url = URL(string: raw)
         else { return }
         await dispatchDeepLink(url)
+    }
+
+    @MainActor
+    private func dispatchAction(_ action: String) {
+        onAction?(action)
     }
 }

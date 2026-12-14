@@ -34,9 +34,7 @@ struct PlannedScreenView: View {
                 }
             }
         } footer: {
-            if screen?.next != nil {
-                PrimaryButton("Next") { model.advance() }
-            }
+            PrimaryButton("Next") { model.advance() }
         }
     }
 }

@@ -46,12 +46,12 @@ enum DS {
 
         /// Layout changes, card resizing.
         static var springStandard: Animation {
-            .spring(response: 0.45 * slowFactor, dampingFraction: 0.85)
+            .spring(response: 0.4 * slowFactor, dampingFraction: 1)
         }
 
         /// Buttons, knobs, small elements.
         static var springSnappy: Animation {
-            .spring(response: 0.3 * slowFactor, dampingFraction: 0.8)
+            .spring(response: 0.3 * slowFactor, dampingFraction: 1)
         }
 
         /// Text swaps, fades out.

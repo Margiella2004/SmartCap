@@ -34,10 +34,9 @@ struct SearchField: View {
         .padding(.leading, 14)
         .padding(.trailing, text.isEmpty ? 14 : 2)
         .frame(minHeight: BrandSize.search)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.search))
+        .background(palette.card, in: Capsule())
         .overlay {
-            RoundedRectangle(cornerRadius: BrandRadius.search)
-                .strokeBorder(hasFocus ? palette.ink : palette.controlLine, lineWidth: hasFocus ? 2 : 1)
+            Capsule().strokeBorder(hasFocus ? palette.accent : palette.hairline, lineWidth: hasFocus ? 2 : 1)
                 .allowsHitTesting(false)
         }
     }

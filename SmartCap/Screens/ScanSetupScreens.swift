@@ -11,7 +11,7 @@ struct ScanChoiceScreen: View {
             VStack(spacing: Metrics.rowSpacing) {
                 ChoiceCard(
                     title: "Scan your space",
-                    detail: "Walk your routine once. We'll map your rooms and suggest an exact spot.",
+                    detail: "Walk your routine once. We'll map your rooms, you'll pin your routine, and we'll show you the best spot.",
                     isSelected: wantsScan
                 ) {
                     wantsScan = true
@@ -48,11 +48,31 @@ private struct ChoiceCard: View {
             action()
             Haptics.play(.select)
         } label: {
-            Card(isEmphasised: isSelected) {
-                Text(title)
-                    .achooTypography(BrandType.fieldValue)
-                HelperText(detail)
+            HStack(spacing: BrandSpace.small) {
+                VStack(alignment: .leading, spacing: 2) {
+                    Text(title)
+                        .achooTypography(BrandType.fieldValue)
+                        .foregroundStyle(DS.Colour.ink)
+                    Text(detail)
+                        .achooTypography(BrandType.guidance)
+                        .foregroundStyle(DS.Colour.ink)
+                        .multilineTextAlignment(.leading)
+                        .fixedSize(horizontal: false, vertical: true)
+                }
+                Spacer(minLength: BrandSpace.tight)
+                Image(systemName: isSelected ? "checkmark.circle.fill" : "circle")
+                    .font(.system(size: 18))
+                    .foregroundStyle(DS.Colour.ink)
+                    .accessibilityHidden(true)
             }
+            .padding(.leading, 16)
+            .padding(.trailing, 18)
+            .padding(.vertical, 10)
+            .frame(maxWidth: .infinity, minHeight: 100, alignment: .leading)
+            .background(
+                isSelected ? BrandColor.successSurface : DS.Colour.card,
+                in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
+            )
             .contentShape(RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
         }
         .buttonStyle(PressScaleButtonStyle())
@@ -67,10 +87,11 @@ struct RoomSuggestionScreen: View {
 
     var body: some View {
         let suggestion = model.roomRecommendation
+        let copy = model.roomSuggestionCopy
 
         IllustratedScreen(
-            title: suggestion.title(),
-            message: suggestion.message(for: model.doseTime),
+            title: copy?.title ?? suggestion.title(),
+            message: copy?.body ?? suggestion.message(for: model.doseTime),
             illustrationHeight: 0.34
         ) {
             RoomOutlineArt()
@@ -112,16 +133,27 @@ struct ScanHoldScreen: View {
     @State private var isStarting = false
 
     var body: some View {
-        IllustratedScreen(
-            title: "Hold it like this",
-            message: "Hold your phone upright and slowly pan across each room, including the floor and furniture.",
-            illustrationHeight: 0.4
-        ) {
-            PhonePanArt()
-                .padding(.vertical, 12)
-        } content: {
-            EmptyView()
-        } footer: {
+        ScrollView {
+            VStack(alignment: .leading, spacing: BrandSpace.small) {
+                AchooText("Hold it like this", BrandType.hero, color: DS.Colour.ink)
+                    .accessibilityAddTraits(.isHeader)
+                PhonePanArt()
+                    .frame(height: 265)
+                    .frame(maxWidth: .infinity)
+                AchooText(
+                    "Hold your phone upright and slowly pan across each room, including the floor and furniture.",
+                    BrandType.lead, color: DS.Colour.ink
+                )
+                .fixedSize(horizontal: false, vertical: true)
+            }
+            .padding(.horizontal, Metrics.margin)
+            .padding(.top, 8)
+            .padding(.bottom, 24)
+        }
+        .scrollBounceBehavior(.basedOnSize)
+        .background { AchooBackdrop(.workflow) }
+        .safeAreaInset(edge: .bottom, spacing: 0) {
+            FooterBar {
             PrimaryButton("Start scanning") {
                 guard !isStarting else { return }
                 isStarting = true
@@ -129,6 +161,7 @@ struct ScanHoldScreen: View {
                     await model.requestCameraThenStartScan()
                     isStarting = false
                 }
+            }
             }
         }
     }

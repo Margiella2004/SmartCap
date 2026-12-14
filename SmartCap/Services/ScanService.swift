@@ -56,7 +56,9 @@ struct ScanScript: Sendable {
         case .bedroom: "Pan slowly across the room"
         case .bathroom: "Keep counters and doorway in view"
         case .kitchen: "Point at furniture or the edges of the room"
-        case .livingRoom, .other: "Keep the floor in view"
+        case .kitchenette: "Point at furniture or the edges of the room"
+        case .dormRoom: "Slow down"
+        default: "Keep the floor in view"
         }
     }
 }
@@ -64,12 +66,14 @@ struct ScanScript: Sendable {
 /// A timed, scripted scan that always produces the same premade apartment.
 final class FakeScanService: ScanService {
     var script: ScanScript
+    /// The premade model for the person's kind of place, set before a scan.
+    var space: SpaceModel = .premade
 
     init(script: ScanScript = ScanScript()) {
         self.script = script
     }
 
-    var preview: SpaceModel { .premade }
+    var preview: SpaceModel { space }
 
     func captureDuration(for room: RoomKind) -> TimeInterval {
         script.readyAt / script.speed
@@ -134,6 +138,6 @@ final class FakeScanService: ScanService {
     }
 
     func buildSpace() async -> SpaceModel {
-        .premade
+        space
     }
 }

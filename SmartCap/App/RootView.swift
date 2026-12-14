@@ -19,20 +19,22 @@ struct RootView: View {
         .tint(BrandColor.ink)
         .overlay(alignment: .top) {
             if let progress = route.progress {
+                // In the nav bar's row, beside the back button. It stays put
+                // while the steps slide underneath.
                 ProgressLine(value: progress)
-                    // Sits in the gap under the status bar, clear of the back button.
-                    .offset(y: -5)
+                    .padding(.leading, model.path.isEmpty ? BrandSpace.page : 68)
+                    .padding(.trailing, route.hasTopSkip ? 76 : BrandSpace.page)
+                    .padding(.top, 18)
                     .transition(.opacity)
+                    .allowsHitTesting(false)
             }
         }
         .animation(.cap, value: route)
-        .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) {
-            controllerButton
-        }
+        .overlay(alignment: .trailing) { controllerButton }
         .fullScreenCover(isPresented: $model.isScanPresented) {
             ScanScreen()
                 .environment(model)
-                .safeAreaInset(edge: .bottom, alignment: .trailing, spacing: 0) { controllerButton }
+                .overlay(alignment: .trailing) { controllerButton }
                 .sheet(isPresented: debugMenuBinding(overScan: true)) {
                     DebugMenu().environment(model)
                 }
@@ -40,9 +42,34 @@ struct RootView: View {
         .sheet(isPresented: debugMenuBinding(overScan: false)) {
             DebugMenu().environment(model)
         }
+        .sheet(isPresented: Binding(
+            get: { model.isAnchorQuestionPresented && !model.isScanPresented && !model.isRoutineEditorPresented },
+            set: { model.isAnchorQuestionPresented = $0 }
+        )) {
+            AnchorTimeSheet(offersNotNow: true, source: "routine").environment(model)
+        }
+        .sheet(item: $model.checkInRequest) { request in
+            CheckInScreen(source: request.source, date: request.date, startsAtHelp: request.startsAtHelp)
+                .environment(model)
+                .presentationDetents([.large])
+                .presentationCornerRadius(0)
+                .presentationDragIndicator(.visible)
+        }
+        .sheet(isPresented: Binding(
+            get: { model.isRoutineEditorPresented && !model.isScanPresented },
+            set: { model.isRoutineEditorPresented = $0 }
+        )) {
+            RoutineEditorSheet().environment(model)
+        }
         .background {
             if PrototypeControls.isAvailable {
                 DebugGestureInstaller { model.isDebugMenuPresented = true }
+            }
+            if PrototypeControls.isAvailable {
+                // User testing: every touch, for the heatmap export.
+                TapRecorderInstaller(model: model)
+                // User testing: the study runner's window.
+                StudyOverlayInstaller(model: model)
             }
         }
         .onReceive(NotificationCenter.default.publisher(for: .debugShake)) { _ in
@@ -51,25 +78,42 @@ struct RootView: View {
             }
         }
         .onOpenURL { model.handle(url: $0) }
+        .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
+            model.timeZoneChanged()
+        }
         .onChange(of: model.debug, initial: true) {
             model.applyDebugSettings()
         }
-        // Keep light controls on tan even when the navy header needs a light system status bar.
+        // One light theme everywhere.
         .environment(\.colorScheme, .light)
-        .preferredColorScheme(route == .welcome || route == .pairing || route == .home ? .dark : .light)
+        .transaction { transaction in
+            // The debug menu's preview: every move becomes a short fade.
+            if model.debug.previewReduceMotion, transaction.animation != nil {
+                transaction.animation = DS.Motion.crossfade
+            }
+        }
+        .preferredColorScheme(route == .welcome || route == .pairing || route.usesCapFrame ? .dark : .light)
     }
 
     /// The prototype's "Controls" button. It only exists in DEBUG builds, or
     /// behind the prototype flag: see `PrototypeControls`.
     @ViewBuilder
     private var controllerButton: some View {
-        if PrototypeControls.isAvailable {
-            AchooAction("Controls", style: .quiet, compact: true, fullWidth: false) {
-                model.isDebugMenuPresented = true
+        // During a study the task tab takes this place.
+        if PrototypeControls.isAvailable, !StudyRunner.shared.isActive {
+            // A small tab on the right edge, clear of the buttons pinned to the bottom.
+            Button { model.isDebugMenuPresented = true } label: {
+                Image(systemName: "slider.horizontal.3")
+                    .font(.system(size: 14, weight: .medium))
+                    .foregroundStyle(BrandColor.ink)
+                    .frame(width: 36, height: 44)
+                    .background(BrandColor.quiet)
+                    .frame(width: 44, height: 44, alignment: .trailing)
+                    .contentShape(Rectangle())
             }
+            .buttonStyle(.plain)
             .accessibilityLabel("Open state controller")
-            .padding(.trailing, 12)
-            .padding(.bottom, 4)
+            .offset(y: 110)
         }
     }
 
@@ -91,10 +135,25 @@ struct RouteView: View {
 
     var body: some View {
         screen
-            .toolbarVisibility(route == .home ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(route == .home || route == .space || route.usesCapFrame ? .hidden : .automatic, for: .navigationBar)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
-            .navigationBarBackButtonHidden(route == .home || route == .scanComplete)
+            .navigationBarBackButtonHidden(true)
+            .toolbar {
+                if route != .home, route != .scanComplete, route != .welcome, !model.path.isEmpty {
+                    ToolbarItem(placement: .topBarLeading) {
+                        BackCircle {
+                            if !model.path.isEmpty { model.path.removeLast() }
+                        }
+                        .accessibilityIdentifier("nav.back")
+                    }
+                }
+                if let name = model.setup.medication.name, route != .home, route != .welcome, !model.path.isEmpty, route.progress == nil {
+                    ToolbarItem(placement: .principal) {
+                        MedicationContextTitle(name: name, strength: model.setup.medication.strengthText)
+                    }
+                }
+            }
             .onAppear {
                 appeared = Date()
                 model.log.record("screen_view", ["screen": route.rawValue])
@@ -123,7 +182,54 @@ struct RouteView: View {
         case .spot: RecommendedSpotScreen()
         case .space: SpaceScreen()
         case .placeBottle: PlaceBottleScreen()
-        case .home: HomeScreen()
+        case .home: MainTabScreen()
+        case .scanIntro: ScanIntroScreen()
+        case .refillMethod:
+            RefillMethodScreen(onSkip: { model.skipRefillSetup() }) { area in
+                model.pharmacySearchArea = area
+                model.push(.pharmacyResults)
+            }
+        case .pharmacyResults:
+            PharmacyResultsScreen(area: model.pharmacySearchArea) { model.finishRefillSetupInOnboarding() }
+        case .addMedication: AddMedicationScreen()
+        case .labelScan: LabelScanScreen()
+        case .medicationType: MedicationTypeScreen()
+        case .medicationStrength: MedicationStrengthScreen()
+        case .medicationSchedule: MedicationScheduleScreen()
+        case .medicationStart: MedicationStartScreen()
+        case .medicationPills: MedicationPillsScreen()
+        case .medicationReview: MedicationReviewScreen()
+        case .medicationWatch: MedicationWatchScreen()
+        case .reason: ReasonScreen()
+        case .spaceType: SpaceTypeScreen()
+        case .routineList: RoutineListScreen()
+        case .placeDose: PlaceDoseScreen()
+        case .anchorTime: AnchorTimeScreen()
+        case .addCap: AddCapScreen()
+        case .screwOn: ScrewOnScreen()
+        case .capTutorial: CapTutorialScreen()
+        case .trustedContact: TrustedContactScreen()
+        case .processing: ProcessingScreen()
+        case .putItThere: PlaceBottleScreen()
+        case .fixModel: SheetHost { FixModelSheet() }
+        case .reminder: StandaloneSettingsPage { ReminderSettingsView() }
+        case .support:
+            StandaloneSettingsPage {
+                VStack(alignment: .leading, spacing: DS.Space.sectionGap) {
+                    SupportSettingsPage(kind: .trustedContact)
+                    SupportSettingsPage(kind: .prescriber)
+                    SupportSettingsPage(kind: .checkInReminders)
+                    SupportSettingsPage(kind: .reason)
+                    SupportSettingsPage(kind: .ageRange)
+                }
+            }
+        case .moodCheckIn, .moodFactors, .moodConfirm: CheckInScreen(source: "debug")
+        case .weekSoFar: WeekSoFarScreen()
+        case .dayDetail: DayDetailScreen(start: Date())
+        case .phaseSheet: SheetHost { PhaseSheet() }
+        case .thisWeek: WeekCardsList()
+        case .feelingNothing: SheetHost { FeelingNothingSheet() }
+        case .prescriberSummary: PrescriberSummaryScreen()
         default: PlannedScreenView(route: route)
         }
     }

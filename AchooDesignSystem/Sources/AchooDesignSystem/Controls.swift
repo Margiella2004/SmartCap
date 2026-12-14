@@ -1,4 +1,5 @@
 import SwiftUI
+import UIKit
 
 typealias C = AchooTokens.Palette
 typealias S = AchooTokens.Space
@@ -34,11 +35,9 @@ public struct AchooCard<Content: View>: View {
 
     public var body: some View {
         let outline = RoundedRectangle(cornerRadius: radius)
-        let depth = AchooTokens.Depth.card
         content.padding(inset).frame(maxWidth: .infinity, alignment: .leading)
             .background(C.card, in: outline)
             .overlay { outline.strokeBorder(C.cardBorder, lineWidth: 1).allowsHitTesting(false) }
-            .shadow(color: shadow ? depth.color : .clear, radius: depth.radius, y: depth.y)
     }
 }
 
@@ -69,38 +68,90 @@ public struct AchooAction: View {
         guard enabled else { return C.disabled }
         return switch style {
         case .primary: C.accent
-        case .dark: C.ink
+        case .dark: C.accentDeep
         case .outline: C.card
         case .quiet: C.quiet
         }
     }
 
+    private var label: Color {
+        guard enabled else { return C.disabledInk }
+        return style == .primary || style == .dark ? C.onBrand : C.ink
+    }
+
+    /// The main button: purple, with a deep-purple edge under it that the
+    /// button presses down into. The label and arrow sit in the middle.
     public var body: some View {
-        let depth = AchooTokens.Depth.action
         Button(action: action) {
-            HStack(spacing: S.small) {
-                AchooText(title, compact ? T.medium : T.action,
-                          color: !enabled ? C.disabledInk : style == .dark ? C.card : C.ink)
-                if let icon { icon.view(size: compact ? 16 : 20) }
+            HStack(spacing: S.tight) {
+                AchooText(title, compact ? T.medium : T.action, color: label)
+                if icon != nil {
+                    Group {
+                        if UIImage(named: "hl.arrow-right") != nil {
+                            Image("hl.arrow-right", bundle: .main).renderingMode(.template).resizable().scaledToFit()
+                        } else {
+                            Image(systemName: "arrow.right").resizable().scaledToFit()
+                        }
+                    }
+                    .frame(width: compact ? 16 : 20, height: compact ? 16 : 20)
+                    .foregroundStyle(label)
+                    .accessibilityHidden(true)
+                }
             }
             .padding(.horizontal, S.medium)
             .frame(maxWidth: fullWidth ? .infinity : nil)
             .frame(minHeight: compact ? D.compactAction : D.action)
-            .background(fill, in: Capsule())
-            .overlay {
-                if style == .outline && enabled { Capsule().strokeBorder(C.controlBorder) }
-            }
-            .shadow(color: enabled && style == .primary ? depth.color : .clear, radius: depth.radius, y: depth.y)
-            .frame(minHeight: D.touch)
-            .contentShape(Rectangle())
         }
-        .buttonStyle(AchooPressStyle())
+        .buttonStyle(AchooEdgeButtonStyle(
+            fill: fill,
+            edge: style == .primary && enabled ? C.accentDeep : nil,
+            border: style == .outline && enabled ? C.cardBorder : nil,
+            radius: compact ? R.option - 4 : R.button,
+            edgeHeight: compact ? 3 : AchooTokens.Depth.buttonEdge
+        ))
+        .frame(minHeight: D.touch)
+    }
+}
+
+/// A filled shape that sits on a darker edge and presses down into it.
+public struct AchooEdgeButtonStyle: ButtonStyle {
+    let fill: Color
+    let edge: Color?
+    let border: Color?
+    let radius: CGFloat
+    let edgeHeight: CGFloat
+
+    public init(fill: Color, edge: Color?, border: Color? = nil, radius: CGFloat, edgeHeight: CGFloat = AchooTokens.Depth.buttonEdge) {
+        self.fill = fill
+        self.edge = edge
+        self.border = border
+        self.radius = radius
+        self.edgeHeight = edgeHeight
+    }
+
+    public func makeBody(configuration: Configuration) -> some View {
+        let shape = RoundedRectangle(cornerRadius: radius, style: .continuous)
+        let drop = edge == nil ? 0 : edgeHeight
+        let pressed = configuration.isPressed
+        configuration.label
+            .background(fill, in: shape)
+            .overlay { if let border { shape.strokeBorder(border, lineWidth: 1) } }
+            .contentShape(shape)
+            .offset(y: pressed ? drop : 0)
+            .background { if let edge { shape.fill(edge).offset(y: drop) } }
+            .padding(.bottom, drop)
+            .opacity(edge == nil && pressed ? 0.8 : 1)
+            .scaleEffect(edge == nil && pressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.1), value: pressed)
     }
 }
 
 struct AchooPressStyle: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.opacity(configuration.isPressed ? 0.73 : 1)
+        configuration.label
+            .opacity(configuration.isPressed ? 0.85 : 1)
+            .scaleEffect(configuration.isPressed ? 0.98 : 1)
+            .animation(.easeOut(duration: 0.12), value: configuration.isPressed)
     }
 }
 
@@ -124,6 +175,7 @@ public struct AchooIconButton: View {
             .foregroundStyle(C.ink)
             .frame(width: D.compactAction, height: D.compactAction)
             .background(C.closeSurface, in: Circle())
+            .overlay { Circle().strokeBorder(C.cardBorder) }
             .frame(width: D.touch, height: D.touch)
             .contentShape(Rectangle())
         }
@@ -194,8 +246,8 @@ public struct AchooSearchField: View {
         }
         .padding(.horizontal, S.financeInset)
         .frame(minHeight: height)
-        .background(C.card, in: RoundedRectangle(cornerRadius: R.search))
-        .overlay { RoundedRectangle(cornerRadius: R.search).strokeBorder(focused ? C.ink : C.controlBorder, lineWidth: focused ? 2 : 1).allowsHitTesting(false) }
+        .background(C.card, in: Capsule())
+        .overlay { Capsule().strokeBorder(focused ? C.accent : C.cardBorder, lineWidth: focused ? 2 : 1).allowsHitTesting(false) }
     }
 }
 
@@ -222,10 +274,10 @@ public struct AchooField: View {
                 .foregroundStyle(C.ink)
                 .padding(.horizontal, S.controlInset)
                 .frame(minHeight: D.action)
-                .background(C.card, in: RoundedRectangle(cornerRadius: R.field))
+                .background(C.card, in: RoundedRectangle(cornerRadius: R.field, style: .continuous))
                 .overlay {
-                    RoundedRectangle(cornerRadius: R.field)
-                        .strokeBorder(error != nil ? C.danger : focused ? C.ink : C.controlBorder, lineWidth: focused ? 2 : 1)
+                    RoundedRectangle(cornerRadius: R.field, style: .continuous)
+                        .strokeBorder(error != nil ? C.danger : focused ? C.accent : C.cardBorder, lineWidth: focused ? 2 : 1)
                         .allowsHitTesting(false)
                 }
                 .focused($focused)
@@ -254,7 +306,7 @@ public struct AchooSegmentedControl<Option: Hashable>: View {
                               color: selection == option ? C.ink : C.supporting)
                         .padding(.horizontal, S.tight)
                         .frame(minHeight: 26)
-                        .background(selection == option ? C.card : .clear, in: Capsule())
+                        .background(selection == option ? C.card : .clear, in: RoundedRectangle(cornerRadius: R.selector - 3, style: .continuous))
                         .frame(minHeight: D.touch)
                         .contentShape(Rectangle())
                 }
@@ -263,7 +315,7 @@ public struct AchooSegmentedControl<Option: Hashable>: View {
             }
         }
         .padding(.horizontal, 3)
-        .background { Capsule().fill(C.selector).frame(height: 32) }
+        .background { RoundedRectangle(cornerRadius: R.selector, style: .continuous).fill(C.selector).frame(height: 32) }
     }
 }
 

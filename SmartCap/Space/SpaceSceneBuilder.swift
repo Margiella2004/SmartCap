@@ -1,14 +1,16 @@
 import SceneKit
 import UIKit
 
-/// The greys the apartment is drawn in.
+/// The white maquette (Part 7, section 1): one matte white material, with
+/// faces told apart by light. Edges are barely darker than the faces they
+/// border, so they read as a change of shade, not as drawn lines.
 enum SpaceColours {
     static let floor = UIColor.white
-    static let floorLine = UIColor(white: 0.74, alpha: 1)
-    static let wall = UIColor(white: 0.9, alpha: 1)
-    static let wallLine = UIColor(white: 0.76, alpha: 1)
+    static let floorLine = UIColor(white: 0.9, alpha: 1)
+    static let wall = UIColor(white: 0.96, alpha: 1)
+    static let wallLine = UIColor(white: 0.86, alpha: 1)
     static let furniture = UIColor.white
-    static let furnitureLine = UIColor(white: 0.2, alpha: 1)
+    static let furnitureLine = UIColor(white: 0.82, alpha: 1)
 }
 
 /// A material that draws a crisp outline around every face it covers. The outline

@@ -36,7 +36,7 @@ struct BottleIcon: View {
             .stroke(DS.Colour.ink, style: StrokeStyle(lineWidth: 1.5, lineCap: .round, lineJoin: .round))
             .padding(size * 0.2)
             .frame(width: size, height: size)
-            .background(BrandColor.successSurface, in: RoundedRectangle(cornerRadius: size * 0.27, style: .continuous))
+            .background(BrandColor.successSurface, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
             .accessibilityHidden(true)
     }
 }
@@ -127,6 +127,10 @@ struct CapRow: View {
 struct DaySummaryCard: View {
     let day: Date
     let record: DoseState.DayRecord?
+    /// That day's check-in, for what was part of it. Read-only here.
+    var entry: MoodEntry?
+    /// Tapping the face opens the month of moods.
+    var onFace: (() -> Void)?
 
     var body: some View {
         AchooCard {
@@ -135,16 +139,28 @@ struct DaySummaryCard: View {
                     .secondaryStyle()
                 AchooText(DoseFormat.summary(record), BrandType.welcome)
                 if let value = record?.mood, let mood = Mood(rawValue: value) {
-                    HStack(spacing: BrandSpace.compact) {
-                        MoodFace(mood: mood)
-                            .stroke(DS.Colour.ink, style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
-                            .frame(width: 36, height: 36)
-                            .background(BrandColor.quiet, in: Circle())
-                            .accessibilityHidden(true)
-                        AchooText(mood.title, BrandType.fieldValue)
+                    Button { onFace?() } label: {
+                        HStack(spacing: BrandSpace.compact) {
+                            MoodFace(mood: mood)
+                                .stroke(DS.Colour.ink, style: StrokeStyle(lineWidth: 1.35, lineCap: .round))
+                                .frame(width: 36, height: 36)
+                                .background(BrandColor.quiet, in: Circle())
+                                .accessibilityHidden(true)
+                            AchooText(mood.title, BrandType.fieldValue)
+                        }
+                        .frame(minHeight: BrandSize.touch)
+                        .contentShape(Rectangle())
                     }
+                    .buttonStyle(.plain)
+                    .disabled(onFace == nil)
                     .accessibilityElement(children: .combine)
                     .accessibilityLabel("Mood: \(mood.title)")
+                    .accessibilityHint(onFace == nil ? "" : "Opens your mood calendar")
+                }
+                if let entry, !entry.contributors.isEmpty {
+                    FlowLayout(spacing: 6) {
+                        ForEach(entry.contributors, id: \.self) { TagChip(title: $0) }
+                    }
                 }
             }
         }

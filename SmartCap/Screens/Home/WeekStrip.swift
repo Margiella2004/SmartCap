@@ -29,6 +29,25 @@ enum DoseFormat {
         return formatter.string(from: date)
     }
 
+    /// "Sat, Dec 12th"
+    static func shortDay(_ date: Date) -> String {
+        let formatter = DateFormatter()
+        formatter.dateFormat = "EEE"
+        return formatter.string(from: date) + ", " + monthDay(date)
+    }
+
+    /// "Dec 12th"
+    static func monthDay(_ date: Date) -> String {
+        let day = Calendar.current.component(.day, from: date)
+        let suffix = switch day {
+        case 11, 12, 13: "th"
+        default: switch day % 10 { case 1: "st"; case 2: "nd"; case 3: "rd"; default: "th" }
+        }
+        let formatter = DateFormatter()
+        formatter.dateFormat = "MMM"
+        return formatter.string(from: date) + " \(day)\(suffix)"
+    }
+
     /// "Taken at 8:12", "Taken late at 10:41", "Missed" or "Nothing recorded".
     static func summary(_ record: DoseState.DayRecord?) -> String {
         guard let record else { return "Nothing recorded" }
@@ -39,36 +58,62 @@ enum DoseFormat {
     }
 }
 
-/// Seven days across the screen, paged back through earlier weeks. Tapping a
-/// past day selects it; tapping today clears the selection.
+/// Seven days across the screen with today in the middle, paged back through
+/// earlier weeks. Tapping a past day selects it; tapping today clears the
+/// selection. The highlight stays in the middle: once today's dose is taken
+/// the days slide along under it so tomorrow moves into the middle.
 struct WeekStrip: View {
     let history: [DoseState.DayRecord]
     let today: Date
+    /// Today's dose is done, so the highlight moves on to tomorrow.
+    var isTodayTaken = false
     /// The past day being looked at, or `nil` for today.
     @Binding var selectedDay: Date?
     var weeksBack = 12
+    /// Days before this have no circle at all: the app wasn't set up yet.
+    var blankBefore: Date?
     let onSeeAll: () -> Void
+    /// Home has the Journal tab instead.
+    var showsSeeAll = true
 
     private let calendar = Calendar.current
+    /// One page's width, so the current page can lay out a day either side.
+    @State private var pageWidth: CGFloat = 0
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+
+    /// The middle column: today, or tomorrow once today is taken.
+    private var focusDay: Date {
+        let start = calendar.startOfDay(for: today)
+        return isTodayTaken ? (calendar.date(byAdding: .day, value: 1, to: start) ?? start) : start
+    }
 
     var body: some View {
         VStack(alignment: .trailing, spacing: BrandSpace.tight) {
-            Button(action: onSeeAll) {
-                Text("See all")
-                    .achooTypography(BrandType.lead)
-                    .foregroundStyle(BrandColor.onBrandSecondary)
-                    .frame(minHeight: BrandSize.touch)
-                    .contentShape(Rectangle())
+            if showsSeeAll {
+                Button(action: onSeeAll) {
+                    Text("See all")
+                        .achooTypography(BrandType.lead)
+                        .foregroundStyle(BrandColor.muted)
+                        .frame(minHeight: BrandSize.touch)
+                        .contentShape(Rectangle())
+                }
+                .buttonStyle(.plain)
+                .padding(.trailing, BrandSpace.page)
             }
-            .buttonStyle(.plain)
-            .padding(.trailing, BrandSpace.page)
 
             ScrollView(.horizontal) {
                 LazyHStack(spacing: 0) {
-                    ForEach(weeks, id: \.self) { start in
-                        week(startingAt: start)
-                            .padding(.horizontal, BrandSpace.page)
-                            .containerRelativeFrame(.horizontal)
+                    // By position, so the pages keep their place when the days move on.
+                    ForEach(Array(weeks.enumerated()), id: \.offset) { index, start in
+                        Group {
+                            if index == weeks.count - 1, pageWidth > 0 {
+                                currentPage
+                            } else {
+                                week(startingAt: start)
+                            }
+                        }
+                        .padding(.horizontal, BrandSpace.page)
+                        .containerRelativeFrame(.horizontal)
                     }
                 }
                 .scrollTargetLayout()
@@ -79,11 +124,12 @@ struct WeekStrip: View {
         }
     }
 
-    /// The first day of each week shown, oldest first, ending with this week.
+    /// The first day of each page, oldest first. The last page runs three days
+    /// either side of the middle day.
     private var weeks: [Date] {
-        let thisWeek = calendar.dateInterval(of: .weekOfYear, for: today)?.start ?? calendar.startOfDay(for: today)
+        let thisPage = calendar.date(byAdding: .day, value: -3, to: focusDay) ?? focusDay
         return (0...weeksBack).reversed().compactMap {
-            calendar.date(byAdding: .weekOfYear, value: -$0, to: thisWeek)
+            calendar.date(byAdding: .day, value: -7 * $0, to: thisPage)
         }
     }
 
@@ -95,6 +141,32 @@ struct WeekStrip: View {
                 }
             }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { pageWidth = $0 }
+    }
+
+    /// This week's page: the highlight is fixed in the middle and nine days sit
+    /// under it, one hidden past each edge, so a day can slide in or out.
+    private var currentPage: some View {
+        let column = pageWidth / 7
+        return HStack(spacing: 0) {
+            // Keyed by date, so each day keeps its circle and slides along.
+            ForEach((-4...4).compactMap { calendar.date(byAdding: .day, value: $0, to: focusDay) }, id: \.self) { day in
+                dayColumn(day).frame(width: column)
+            }
+        }
+        .frame(width: pageWidth)
+        .background {
+            RoundedRectangle(cornerRadius: 10, style: .continuous)
+                .fill(BrandColor.unvisited)
+                .padding(.horizontal, 2)
+                .frame(width: column)
+        }
+        .clipped()
+        // The dose lands first, then the days move along by one.
+        .animation(
+            reduceMotion ? DS.Motion.crossfade : .spring(response: 0.55, dampingFraction: 0.8).delay(0.35),
+            value: focusDay
+        )
     }
 
     private func dayColumn(_ day: Date) -> some View {
@@ -102,21 +174,26 @@ struct WeekStrip: View {
         let record = history.first { calendar.isDate($0.date, inSameDayAs: day) }
         let status = DayStatus(day: day, today: today, record: record, calendar: calendar)
         let isSelected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
+        let isBlank = status == .empty && blankBefore.map { day < calendar.startOfDay(for: $0) } == true
+        let isFocus = calendar.isDate(day, inSameDayAs: focusDay)
 
         return Button {
             Haptics.play(.buttonPress)
             selectedDay = isToday ? nil : day
         } label: {
-            VStack(spacing: BrandSpace.tight) {
-                DayLetter(letter: letter(for: day), isToday: isToday)
-                DayCircle(status: status, isSelected: isSelected,
-                          foreground: BrandColor.onBrand, secondary: BrandColor.onBrandSecondary)
+            VStack(spacing: 4) {
+                DayLetter(letter: letter(for: day), isToday: isFocus)
+                    .opacity(isBlank ? 0.4 : 1)
+                MoodDayCircle(mood: record?.mood, isFuture: status == .future, isSelected: isSelected, isFocused: isFocus)
+                    .opacity(isBlank ? 0 : 1)
+                    .modifier(DosePop(isLanded: isToday && isTodayTaken && !reduceMotion))
             }
+            .padding(.vertical, 6)
             .frame(maxWidth: .infinity)
             .contentShape(Rectangle())
         }
         .buttonStyle(.plain)
-        .disabled(status == .future)
+        .disabled(status == .future || isBlank)
         .accessibilityLabel(day.formatted(.dateTime.weekday(.wide).month(.wide).day()))
         .accessibilityValue(accessibilityValue(status, record: record, isToday: isToday))
         .accessibilityAddTraits(isSelected ? .isSelected : [])
@@ -136,23 +213,65 @@ struct WeekStrip: View {
     }
 }
 
+/// A day on Home: purple with its face once the mood is logged, light purple
+/// while it isn't, grey for days still to come.
+struct MoodDayCircle: View {
+    let mood: Int?
+    let isFuture: Bool
+    var isSelected = false
+    /// In the grey highlight, a day still to come turns white so it shows.
+    var isFocused = false
+
+    var size: CGFloat = 31
+
+    var body: some View {
+        Circle()
+            .fill(isFuture ? (isFocused ? BrandColor.card : BrandColor.unvisited) : mood == nil ? BrandColor.accentWash : BrandColor.accent)
+            .overlay {
+                if let mood, !isFuture {
+                    MoodFaceShape(value: Double(mood), drawsOutline: false)
+                        .stroke(BrandColor.onBrand, style: StrokeStyle(lineWidth: size * 0.052, lineCap: .round, lineJoin: .round))
+                        .padding(size * 0.22)
+                }
+            }
+            .overlay {
+                Circle()
+                    .strokeBorder(BrandColor.accentDeep, lineWidth: 2)
+                    .padding(-4)
+                    .opacity(isSelected ? 1 : 0)
+            }
+            .frame(width: size, height: size)
+            .padding(4)
+            .accessibilityHidden(true)
+    }
+}
+
+/// A small pop on today's circle as the dose lands.
+private struct DosePop: ViewModifier {
+    let isLanded: Bool
+
+    func body(content: Content) -> some View {
+        content.keyframeAnimator(initialValue: CGFloat(1), trigger: isLanded) { view, scale in
+            view.scaleEffect(scale)
+        } keyframes: { _ in
+            KeyframeTrack(\.self) {
+                SpringKeyframe(isLanded ? 1.18 : 1, duration: 0.18)
+                SpringKeyframe(1, duration: 0.3, spring: .bouncy)
+            }
+        }
+    }
+}
+
 /// The weekday letter. Today's sits in a filled circle under a small pointer.
 private struct DayLetter: View {
     let letter: String
     let isToday: Bool
 
     var body: some View {
-        VStack(spacing: 2) {
-            Triangle()
-                .fill(BrandColor.accent)
-                .frame(width: 8, height: 5)
-                .opacity(isToday ? 1 : 0)
-            Text(letter)
-                .achooTypography(BrandType.metadata)
-                .foregroundStyle(isToday ? BrandColor.ink : BrandColor.onBrandSecondary)
-                .frame(width: 24, height: 24)
-                .background(isToday ? BrandColor.accent : .clear, in: Circle())
-        }
+        Text(letter)
+            .achooTypography(BrandType.metadata)
+            .foregroundStyle(isToday ? BrandColor.ink : BrandColor.muted)
+            .frame(width: 20, height: 20)
     }
 }
 
@@ -171,7 +290,7 @@ struct DayCircle: View {
             switch status {
             case .taken, .takenLate, .todayPending:
                 // Today fills from the centre outward when the dose is taken.
-                Circle().strokeBorder(foreground, lineWidth: 2.5)
+                Circle().strokeBorder(foreground, lineWidth: status == .todayPending ? 2.5 : 0)
                 NotchedCircle(isCut: status == .takenLate).fill(foreground)
                     .scaleEffect(status.isTaken || reduceMotion ? 1 : 0.01)
                     .opacity(status.isTaken ? 1 : 0)
@@ -181,7 +300,8 @@ struct DayCircle: View {
                     .stroke(secondary, style: StrokeStyle(lineWidth: 1.5, lineCap: .round))
                     .padding(size * 0.3)
             case .future, .empty:
-                Circle().fill(DS.Colour.line)
+                Circle().fill(BrandColor.card)
+                Circle().strokeBorder(BrandColor.cardBorder, lineWidth: 1)
             }
         }
         .frame(width: size, height: size)

@@ -131,7 +131,7 @@ struct SpotEngineTests {
         #expect(surface("Get dressed", in: "bedroom") == "dresser")
         #expect(surface("Wind down", in: "livingRoom") == "sideTable")
         #expect(surface("Brush teeth", in: "bathroom") == "vanity")
-        #expect(surface("Leave for class/work", in: "livingRoom") == "dresser")
+        #expect(surface("Leave for class/work", in: "entryway") == "entryTable")
         #expect(surface("Stretch", in: "livingRoom") == "sideTable")
     }
 

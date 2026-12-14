@@ -49,6 +49,12 @@ struct CapSettings: Codable, Equatable, Sendable {
     var showNameOnLockScreen = false
     /// The person's own name for the cap, if they set one.
     var capName: String?
+    /// Opt-in: the bottle chimes when you pass it before your dose.
+    var smartNudge = false
+    /// "Quiet for today": no light or sound until this moment.
+    var quietUntil: Date?
+
+    func isQuiet(at now: Date = Date()) -> Bool { quietUntil.map { now < $0 } ?? false }
 
     init() {}
 
@@ -67,6 +73,8 @@ struct CapSettings: Codable, Equatable, Sendable {
         quietEnd = try c.decodeIfPresent(Int.self, forKey: .quietEnd) ?? d.quietEnd
         showNameOnLockScreen = try c.decodeIfPresent(Bool.self, forKey: .showNameOnLockScreen) ?? d.showNameOnLockScreen
         capName = try c.decodeIfPresent(String.self, forKey: .capName)
+        smartNudge = try c.decodeIfPresent(Bool.self, forKey: .smartNudge) ?? d.smartNudge
+        quietUntil = try c.decodeIfPresent(Date.self, forKey: .quietUntil)
     }
 
     /// "10 pm–7 am"
@@ -210,6 +218,9 @@ struct DoseState: Codable, Equatable, Sendable {
     /// The time anchor's name, for copy like "right after coffee".
     var anchorName: String?
 
+    /// The window's last 15 minutes, set by the ladder's last call.
+    var windowClosingSoon = false
+
     /// False while the debug menu's "Disconnect cap" is on.
     var isCapConnected = true
     /// True once today's pill has been taken off the count, so stepping back and
@@ -240,6 +251,7 @@ struct DoseState: Codable, Equatable, Sendable {
         settings = try c.decodeIfPresent(CapSettings.self, forKey: .settings) ?? d.settings
         schedule = try c.decodeIfPresent(DoseSchedule.self, forKey: .schedule)
         anchorName = try c.decodeIfPresent(String.self, forKey: .anchorName)
+        windowClosingSoon = try c.decodeIfPresent(Bool.self, forKey: .windowClosingSoon) ?? false
         isCapConnected = try c.decodeIfPresent(Bool.self, forKey: .isCapConnected) ?? d.isCapConnected
         pillCountedToday = try c.decodeIfPresent(Bool.self, forKey: .pillCountedToday) ?? d.pillCountedToday
         adoptedOnboarding = try c.decodeIfPresent(Bool.self, forKey: .adoptedOnboarding) ?? d.adoptedOnboarding

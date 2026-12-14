@@ -7,21 +7,14 @@ final class MoodCheckInUITests: XCTestCase {
         continueAfterFailure = false
     }
 
-    /// Opens the check-in from the prototype controls.
+    /// Home with the sample person set up, and the check-in open over it.
     @MainActor
-    private func openFromControls(_ app: XCUIApplication) {
+    private func launchCheckIn(_ extra: [String] = []) -> XCUIApplication {
+        let app = XCUIApplication()
+        app.launchArguments = ["-clearMood", "YES", "-homeState", "usedUpcoming", "-tier", "0", "-checkIn", "YES"] + extra
         app.launch()
-        let controls = app.buttons["Open state controller"]
-        XCTAssertTrue(controls.waitForExistence(timeout: 10))
-        controls.tap()
-        let open = app.buttons["Open check-in"]
-        // The check-in sits below the General section, so it may need a scroll.
-        for _ in 0..<4 where !(open.waitForExistence(timeout: 2) && open.isHittable) {
-            app.swipeUp()
-        }
-        XCTAssertTrue(open.waitForExistence(timeout: 5))
-        open.tap()
-        XCTAssertTrue(app.buttons["checkin.save"].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.buttons["checkin.save"].waitForExistence(timeout: 15))
+        return app
     }
 
     @MainActor
@@ -33,69 +26,99 @@ final class MoodCheckInUITests: XCTestCase {
     }
 
     @MainActor
-    func testValidationSelectionsAndSaveOnCompactPhone() {
-        let app = XCUIApplication()
-        openFromControls(app)
+    func testMoodIsRequiredThenTheCheckInSaves() {
+        let app = launchCheckIn()
         let save = app.buttons["checkin.save"]
-        XCTAssertTrue(save.isEnabled)
-        XCTAssertTrue(save.isHittable)
-        XCTAssertTrue(app.buttons["checkin.lowEnergy.none"].isSelected)
-        XCTAssertTrue(app.buttons["checkin.lossOfInterest.none"].isSelected)
-        XCTAssertTrue(app.buttons["checkin.difficultyConcentrating.none"].isSelected)
         capture("01-check-in-initial")
 
+        // Save with no mood: the mood card shakes and nothing is saved.
         save.tap()
-        XCTAssertTrue(app.staticTexts["Pick how you're feeling first"].waitForExistence(timeout: 3))
+        XCTAssertFalse(app.staticTexts["Saved."].waitForExistence(timeout: 2))
+        XCTAssertTrue(app.staticTexts["Mood"].exists)
         capture("02-mood-required")
-        app.buttons["checkin.mood.3"].tap()
-        XCTAssertFalse(app.staticTexts["Pick how you're feeling first"].exists)
-        XCTAssertTrue(app.buttons["checkin.mood.3"].isSelected)
-        app.buttons["checkin.lowEnergy.mild"].tap()
-        app.buttons["checkin.lowEnergy.strong"].tap()
-        XCTAssertTrue(app.buttons["checkin.lowEnergy.strong"].isSelected)
-        XCTAssertFalse(app.buttons["checkin.lowEnergy.mild"].isSelected)
-        capture("03-selected-answers")
 
-        // Saving stores the mood and closes the check-in.
+        // The middle of the five mood tiles is "Okay".
+        let okay = app.buttons["Okay"]
+        XCTAssertTrue(okay.waitForExistence(timeout: 3))
+        okay.tap()
+        XCTAssertTrue(okay.isSelected)
+
+        // Tapping a symptom picks it at mild and shows its slider; tapping
+        // again takes it off.
+        let nausea = app.buttons["Nausea"]
+        XCTAssertTrue(nausea.waitForExistence(timeout: 3))
+        nausea.tap()
+        XCTAssertEqual(nausea.value as? String, "Mild")
+        let level = app.descendants(matching: .any)["Nausea, how strong"]
+        XCTAssertTrue(level.waitForExistence(timeout: 3))
+        nausea.tap()
+        XCTAssertEqual(nausea.value as? String, "Not noticed")
+        capture("03-one-screen")
+
+        // Saving an okay day ends on "Saved." and goes back to Home.
         save.tap()
-        XCTAssertTrue(app.buttons["Open check-in"].waitForExistence(timeout: 5))
-        XCTAssertFalse(save.exists)
+        XCTAssertTrue(app.staticTexts["Saved."].waitForExistence(timeout: 5))
+        capture("04-saved")
+        app.buttons["support.done"].tap()
+        XCTAssertTrue(app.buttons["home.checkin"].waitForExistence(timeout: 8))
+    }
+
+    /// Test mode is on by default: a crisis line is never really called.
+    @MainActor
+    func testCrisisLinesOnlySayWhatTheyWouldDo() {
+        let app = XCUIApplication()
+        app.launchArguments = ["-homeState", "usedUpcoming", "-helpNow", "YES"]
+        app.launch()
+
+        let call = app.buttons["Call 988 Suicide & Crisis Lifeline"]
+        XCTAssertTrue(call.waitForExistence(timeout: 15))
+        call.tap()
+        XCTAssertTrue(app.staticTexts["Test mode: this would call 988"].waitForExistence(timeout: 5))
+        capture("05-test-mode")
+        // Still inside the app: nothing was dialled.
+        XCTAssertEqual(app.state, .runningForeground)
+        app.buttons["OK"].tap()
+
+        let text = app.buttons["Text Crisis Text Line"]
+        XCTAssertTrue(text.waitForExistence(timeout: 5))
+        text.tap()
+        XCTAssertTrue(
+            app.staticTexts["Test mode: this would text 741741 with \u{201C}HOME\u{201D}"].waitForExistence(timeout: 5)
+        )
+        XCTAssertEqual(app.state, .runningForeground)
     }
 
     @MainActor
     func testTakingTheDoseOnHomeOffersTheCheckIn() {
         let app = XCUIApplication()
-        app.launchArguments = ["-jumpTo", "home", "-dosePhase", "aboutToTake", "-doseProximity", "near"]
+        app.launchArguments = ["-clearMood", "YES", "-homeState", "usedTakenMood"]
         app.launch()
 
-        let tookIt = app.buttons["I took it"]
-        XCTAssertTrue(tookIt.waitForExistence(timeout: 10))
-        tookIt.tap()
+        // Taken: the bottle's picture opens the confirmation.
+        let bottle = app.buttons["dose.card"]
+        XCTAssertTrue(bottle.waitForExistence(timeout: 15))
+        bottle.tap()
 
-        let feeling = app.buttons["How are you feeling?"]
-        XCTAssertTrue(feeling.waitForExistence(timeout: 10))
-        feeling.tap()
-        XCTAssertTrue(app.buttons["checkin.save"].waitForExistence(timeout: 5))
+        // Confirmation offers the check-in; it never opens by itself.
+        XCTAssertTrue(app.buttons["confirmation.checkin"].waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["checkin.save"].waitForExistence(timeout: 3))
+        app.buttons["pushed.back"].tap()
+
+        // Home's tile offers it too.
+        let tile = app.buttons["home.checkin"]
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
+        XCTAssertFalse(app.buttons["checkin.save"].waitForExistence(timeout: 4))
+        tile.tap()
+        XCTAssertTrue(app.buttons["checkin.save"].waitForExistence(timeout: 8))
         app.buttons["checkin.close"].tap()
-
-        // Home still offers it after closing without saving.
-        XCTAssertTrue(feeling.waitForExistence(timeout: 5))
-
-        // Undo lives in the full dose sheet, which opens from the Home card.
-        app.buttons["dose.card"].tap()
-        let undo = app.buttons["Undo"]
-        XCTAssertTrue(undo.waitForExistence(timeout: 5))
-        undo.tap()
-        XCTAssertTrue(tookIt.waitForExistence(timeout: 5))
+        XCTAssertTrue(tile.waitForExistence(timeout: 8))
     }
 
     @MainActor
-    func testAccessibilityTextKeepsSaveReachable() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"]
-        openFromControls(app)
+    func testAccessibilityTextKeepsContinueReachable() {
+        let app = launchCheckIn(["-UIPreferredContentSizeCategoryName", "UICTContentSizeCategoryAccessibilityXXXL"])
         XCTAssertTrue(app.buttons["checkin.save"].isHittable)
-        capture("04-accessibility-text")
+        capture("06-accessibility-text")
         app.buttons["checkin.close"].tap()
     }
 }

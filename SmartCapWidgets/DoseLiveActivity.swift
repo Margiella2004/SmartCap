@@ -90,7 +90,10 @@ struct DoseLockScreenView: View {
                     .contentTransition(.numericText())
             }
 
-            Text(state.showName ? attributes.medicationName : "\(attributes.windowLabel) dose")
+            // In the last 15 minutes the line says when the window closes.
+            Text(state.closingSoon == true && state.phase != .taken
+                ? "Window closes at \(DoseActivityAttributes.ContentState.clock(state.closesAt))"
+                : (state.showName ? attributes.medicationName : "\(attributes.windowLabel) dose"))
                 .font(.system(size: 15))
                 .foregroundStyle(WidgetBrand.onBrandSecondary)
 
@@ -185,7 +188,7 @@ struct DoseActivityButtons: View {
             .frame(maxWidth: .infinity)
             .frame(height: 36)
             .overlay { Capsule().strokeBorder(.white, lineWidth: 1) }
-            .contentShape(Capsule())
+            .contentShape(Rectangle())
     }
 }
 

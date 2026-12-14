@@ -19,8 +19,6 @@ struct MedicationDetailsScreen: View {
                     divider
                     row("Dose", doseText)
                     divider
-                    row("Time of day", "\(state.window.label) · \(state.window.rangeText)")
-                    divider
                     Button { showsPillCount = true } label: {
                         row("Pills left", "\(state.pillsLeft)", showsChevron: true)
                     }
@@ -129,6 +127,7 @@ struct RefillPillCountSheet: View {
         .foregroundStyle(palette.ink)
         .background(palette.paper.ignoresSafeArea())
         .presentationDetents([.height(340), .medium])
+        .presentationCornerRadius(0)
         .presentationBackground(BrandColor.paper)
         .presentationDragIndicator(.visible)
     }

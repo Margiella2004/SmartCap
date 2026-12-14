@@ -63,12 +63,50 @@ extension SpaceModel {
             id: RoomKind.livingRoom.rawValue, name: "Living room", kind: .livingRoom,
             floor: rectangle(2.6, 3.2, 9, 6),
             walls: [
-                wall(9, 3.2, 9, 6),
+                // Doorway to the entryway between z 4.1 and 5.0.
+                wall(9, 3.2, 9, 4.1), wall(9, 5.0, 9, 6),
                 wall(2.6, 6, 9, 6),
                 wall(2.6, 3.2, 2.6, 4.2), wall(2.6, 5.1, 2.6, 6),
             ]
         ),
+        Room(
+            id: RoomKind.entryway.rawValue, name: "Entryway", kind: .entryway,
+            floor: rectangle(9, 3.2, 10.6, 6),
+            walls: [
+                wall(9, 3.2, 10.6, 3.2),
+                wall(10.6, 3.2, 10.6, 6),
+                wall(9, 6, 10.6, 6),
+                wall(9, 3.2, 9, 4.1), wall(9, 5.0, 9, 6),
+            ]
+        ),
     ]
+
+    /// A house: the apartment, plus an office off the kitchen.
+    static let premadeHouse: SpaceModel = {
+        var house = premade
+        house.rooms.append(Room(
+            id: RoomKind.office.rawValue, name: "Office", kind: .office,
+            floor: rectangle(9, 0, 12, 3.2),
+            walls: [
+                wall(9, 0, 12, 0),
+                wall(12, 0, 12, 3.2),
+                wall(10.6, 3.2, 12, 3.2),
+                // Doorway from the kitchen between z 1.2 and 2.1.
+                wall(9, 0, 9, 1.2), wall(9, 2.1, 9, 3.2),
+            ]
+        ))
+        // The kitchen's east wall gains the same doorway.
+        if let kitchen = house.rooms.firstIndex(where: { $0.id == RoomKind.kitchen.rawValue }) {
+            house.rooms[kitchen].walls.removeAll { $0 == wall(9, 0, 9, 3.2) }
+            house.rooms[kitchen].walls += [wall(9, 0, 9, 1.2), wall(9, 2.1, 9, 3.2)]
+        }
+        house.objects += [
+            object("officeDesk", in: .office, .table, "desk", at: 11.4, 1.0, size: 0.7, 1.4, 0.75, bottleSafe: true),
+            object("officeChair", in: .office, .chair, "chair", at: 10.6, 1.0, size: 0.5, 0.5, 0.45),
+            object("bookshelf", in: .office, .storage, "bookshelf", at: 10.5, 2.95, size: 1.2, 0.35, 1.8),
+        ]
+        return house
+    }()
 
     private static func object(
         _ id: String, in room: RoomKind, _ kind: ObjectKind, _ name: String,
@@ -106,5 +144,7 @@ extension SpaceModel {
         object("sofa", in: .livingRoom, .sofa, "sofa", at: 5.6, 5.4, size: 2.0, 0.9, 0.45),
         object("sideTable", in: .livingRoom, .table, "side table", at: 7.05, 5.5, size: 0.5, 0.5, 0.5, bottleSafe: true),
         object("tvUnit", in: .livingRoom, .storage, "TV unit", at: 5.6, 3.62, size: 1.6, 0.42, 0.5, bottleSafe: true),
+        // Entryway
+        object("entryTable", in: .entryway, .table, "entry table", at: 10.3, 4.55, size: 0.4, 0.9, 0.8, bottleSafe: true),
     ]
 }

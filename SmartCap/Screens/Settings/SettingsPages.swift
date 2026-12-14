@@ -22,11 +22,14 @@ extension SettingsScreen {
                         .replacingOccurrences(of: (model.medication?.name ?? "") + " ", with: "") ?? "Not set"),
                 ], note: "Chosen when you set up your cap.")
             case .timeOfDay:
-                infoPage("Time of day", rows: [
-                    ("Window", dose.state.window.label),
-                    ("Opens", "\(dose.state.window.startHour):" + String(format: "%02d", dose.state.window.startMinute)),
-                    ("Closes", dose.state.window.closesText),
-                ], note: "Your cap reminds you when the window opens, and counts the dose as missed when it closes.")
+                if model.setup.dosePosition != nil {
+                    timeOfDayPage
+                } else {
+                    infoPage("Time of day", rows: [
+                        ("Window", dose.state.window.label),
+                        ("Closes", dose.state.window.closesText),
+                    ], note: "Your cap reminds you when the window opens, and counts the dose as missed when it closes.")
+                }
             case .refillWarning:
                 infoPage("Refill warning", rows: [
                     ("Warn me", "At \(MedicationDetailsScreen.refillWarningAt) left"),
@@ -36,6 +39,10 @@ extension SettingsScreen {
                     ("Surface", dose.state.spotName),
                     ("Room", dose.state.roomName),
                 ], note: "To move your bottle somewhere else, redo the scan from Settings.")
+            case .reminder:
+                ReminderSettingsView(onQuietHours: { open(.quietHours) })
+            case .support(let kind):
+                SupportSettingsPage(kind: kind)
             case .firmware:
                 infoPage("Firmware", rows: [("Version", Self.firmware)], note: "Your cap is up to date.")
             case .serial:
@@ -197,6 +204,35 @@ extension SettingsScreen {
                 .frame(minHeight: DS.Space.rowHeight)
             }
             note("Your cap counts each pill as you take it. Change this if the count is off.")
+        }
+    }
+
+    /// Morning or night. Changing it restarts the routine and the reminder.
+    private var timeOfDayPage: some View {
+        Group {
+            pageTitle("Time of day")
+            SettingsGroup {
+                ForEach(DoseTimeOfDay.allCases, id: \.self) { time in
+                    CheckmarkRow(
+                        title: time == .morning ? "Morning" : "Night",
+                        isSelected: (model.setup.timeOfDay ?? .morning) == time
+                    ) {
+                        if model.setup.timeOfDay != time { pendingTimeOfDay = time }
+                    }
+                }
+            }
+            note("Your reminder follows your routine, not a clock time.")
+        }
+        .alert("Change to \(pendingTimeOfDay == .night ? "night" : "morning")?", isPresented: Binding(
+            get: { pendingTimeOfDay != nil }, set: { if !$0 { pendingTimeOfDay = nil } }
+        )) {
+            Button("Change") {
+                if let time = pendingTimeOfDay { model.changeTimeOfDay(to: time) }
+                pendingTimeOfDay = nil
+            }
+            Button("Cancel", role: .cancel) { pendingTimeOfDay = nil }
+        } message: {
+            Text("This changes your routine and reminder. Your bottle's spot stays.")
         }
     }
 

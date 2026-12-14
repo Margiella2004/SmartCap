@@ -2,6 +2,8 @@ import Foundation
 
 enum RoomKind: String, Codable, CaseIterable, Sendable, Identifiable {
     case bedroom, bathroom, kitchen, livingRoom, other
+    // A house's extra rooms, and a dorm's.
+    case office, entryway, dormRoom, commonArea, kitchenette
 
     var id: String { rawValue }
 
@@ -13,6 +15,11 @@ enum RoomKind: String, Codable, CaseIterable, Sendable, Identifiable {
         case .kitchen: "Kitchen"
         case .livingRoom: "Living room"
         case .other: "Other"
+        case .office: "Office"
+        case .entryway: "Entryway"
+        case .dormRoom: "Dorm room"
+        case .commonArea: "Common area"
+        case .kitchenette: "Kitchenette"
         }
     }
 

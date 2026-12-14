@@ -230,6 +230,7 @@ struct InfoSheet: View {
         .foregroundStyle(Palette.light.ink)
         .inverted(false)
         .presentationDetents([.height(280), .medium])
+        .presentationCornerRadius(0)
         .presentationDragIndicator(.visible)
         .presentationBackground(Palette.light.paper)
         .preferredColorScheme(.light)

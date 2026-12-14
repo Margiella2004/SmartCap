@@ -1,7 +1,7 @@
 import AchooDesignSystem
 import SwiftUI
 
-/// The standard screen: an optional illustration, a Forum title, body copy,
+/// The standard screen: an optional illustration, a large title, body copy,
 /// scrolling content, and the primary action pinned to the bottom safe area.
 /// Left-aligned, 24pt margins.
 struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View {
@@ -28,23 +28,14 @@ struct IllustratedScreen<Illustration: View, Content: View, Footer: View>: View 
                         .padding(.bottom, 20)
                 }
 
-                AchooText(title, BrandType.hero, color: palette.ink)
-                    .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                if let message {
-                    AchooText(message, BrandType.lead, color: palette.secondary)
-                        .padding(.top, BrandSpace.medium)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
+                OnboardingTitle(title: title, message: message)
 
                 content
-                    .padding(.top, 28)
+                    .padding(.top, 32)
             }
             .frame(maxWidth: .infinity, alignment: .leading)
             .padding(.horizontal, Metrics.margin)
-            .padding(.top, 8)
+            .padding(.top, 24)
             .padding(.bottom, 24)
         }
         .scrollBounceBehavior(.basedOnSize)
@@ -99,5 +90,27 @@ extension Screen where Content == EmptyView {
         self.message = message
         self.content = EmptyView()
         self.footer = footer()
+    }
+}
+
+/// An onboarding step's title, centred, with a short grey line under it.
+struct OnboardingTitle: View {
+    let title: String
+    var message: String?
+    var color = DS.Colour.ink
+
+    var body: some View {
+        VStack(spacing: BrandSpace.tight) {
+            AchooText(title, BrandType.onboardingTitle, color: color)
+                .accessibilityAddTraits(.isHeader)
+                .contentTransition(.opacity)
+            if let message {
+                AchooText(message, BrandType.onboardingMessage, color: DS.Colour.inkSecondary)
+            }
+        }
+        .multilineTextAlignment(.center)
+        .fixedSize(horizontal: false, vertical: true)
+        .frame(maxWidth: .infinity)
+        .padding(.horizontal, BrandSpace.tight)
     }
 }

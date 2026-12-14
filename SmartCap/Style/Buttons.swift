@@ -9,7 +9,6 @@ struct LinkButtonStyle: ButtonStyle {
         configuration.label
             .achooTypography(BrandType.action)
             .foregroundStyle(palette.ink)
-            .padding(.horizontal, 16)
             .frame(minHeight: 44)
             .contentShape(Rectangle())
             .opacity(configuration.isPressed ? 0.5 : 1)
@@ -25,12 +24,48 @@ struct RoundIconButtonStyle: ButtonStyle {
             .achooTypography(BrandType.action)
             .foregroundStyle(palette.ink)
             .frame(width: BrandSize.compactAction, height: BrandSize.compactAction)
-            .background(palette.fill, in: Circle())
+            .background(palette.card, in: Circle())
             .overlay(Circle().strokeBorder(palette.hairline, lineWidth: 1))
             .frame(width: BrandSize.touch, height: BrandSize.touch)
             .contentShape(Rectangle())
             .scaleEffect(configuration.isPressed ? 0.92 : 1)
             .animation(.cap, value: configuration.isPressed)
+    }
+}
+
+/// The back button on every pushed screen: a white circle with a chevron.
+struct BackCircle: View {
+    var label = "Back"
+    let action: () -> Void
+
+    var body: some View {
+        Button(action: action) {
+            HL.chevronLeft.view(size: 18)
+                .foregroundStyle(DS.Colour.ink)
+                .frame(width: 36, height: 36)
+                .background(BrandColor.quiet, in: Circle())
+                .frame(width: BrandSize.touch, height: BrandSize.touch)
+                .contentShape(Rectangle())
+        }
+        .buttonStyle(PressScaleButtonStyle())
+        .accessibilityLabel(label)
+    }
+}
+
+/// The setup steps' title: the medication's name over its strength.
+struct MedicationContextTitle: View {
+    let name: String
+    let strength: String?
+
+    var body: some View {
+        VStack(spacing: 0) {
+            Text(name).achooTypography(BrandType.metadata).foregroundStyle(DS.Colour.ink)
+            if let strength {
+                Text(strength).achooTypography(BrandType.badge).foregroundStyle(DS.Colour.inkSecondary)
+            }
+        }
+        .lineLimit(1)
+        .accessibilityElement(children: .combine)
     }
 }
 
@@ -58,7 +93,14 @@ struct LinkButton: View {
     }
 
     var body: some View {
-        Button(title, action: action)
-            .buttonStyle(LinkButtonStyle())
+        Button(action: action) {
+            HStack(spacing: 6) {
+                Text(title)
+                HL.arrowRight.view(size: 16)
+                    .foregroundStyle(BrandColor.accent)
+            }
+        }
+        .buttonStyle(LinkButtonStyle())
+        .frame(maxWidth: .infinity, alignment: .leading)
     }
 }

@@ -25,7 +25,7 @@ struct Palette: Sendable, Equatable {
         fill: BrandColor.quiet,
         disabled: BrandColor.disabled,
         accent: BrandColor.accent,
-        onAccent: BrandColor.ink,
+        onAccent: BrandColor.onBrand,
         controlLine: BrandColor.controlBorder,
         selection: BrandColor.successSurface
     )
@@ -69,7 +69,7 @@ enum Metrics {
 }
 
 extension Animation {
-    static let cap = Animation.spring(response: 0.35, dampingFraction: 0.75)
+    static let cap = Animation.spring(response: 0.3, dampingFraction: 1)
 }
 
 extension Font {

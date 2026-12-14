@@ -24,6 +24,11 @@ struct PlannedScreen: Equatable, Sendable {
     let milestone: Int
     /// The states and sub-screens that share this route.
     var states: [String] = []
+    /// True once a milestone has replaced the placeholder with the real screen.
+    var isBuilt: Bool { milestone <= PlannedScreen.builtThrough }
+
+    /// The last build-order milestone that is finished.
+    static let builtThrough = 16
 
     /// The next placeholder in the brief's order, within the same area.
     var next: Route? {
@@ -160,6 +165,11 @@ struct PlannedScreen: Equatable, Sendable {
 extension Route {
     /// The placeholder's details, or `nil` once the screen is built.
     var planned: PlannedScreen? {
+        PlannedScreen.all.first { $0.route == self && !$0.isBuilt }
+    }
+
+    /// The brief's details for a route, built or not.
+    var catalogued: PlannedScreen? {
         PlannedScreen.all.first { $0.route == self }
     }
 }
