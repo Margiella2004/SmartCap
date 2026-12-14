@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="812" viewBox="0 0 375 812">
+  <!-- SmartCap breath gradient. Same stops as BreathGradient in SmartCap/Debug/GradientLab.swift:
+       centre (0.53, 0.49) of the frame, radius 0.78 x width. -->
+  <defs>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="198.8" cy="397.9" r="292.5">
+      <stop offset="0.00" stop-color="#FF550A"/>
+      <stop offset="0.15" stop-color="#FC5818"/>
+      <stop offset="0.26" stop-color="#F2506E"/>
+      <stop offset="0.36" stop-color="#DC45C8"/>
+      <stop offset="0.44" stop-color="#D141E6"/>
+      <stop offset="0.54" stop-color="#D849CC"/>
+      <stop offset="0.62" stop-color="#EC6862"/>
+      <stop offset="0.70" stop-color="#F4782C"/>
+      <stop offset="0.80" stop-color="#F79C5A"/>
+      <stop offset="0.90" stop-color="#FAC7A3"/>
+      <stop offset="1.00" stop-color="#FCE4D3"/>
+    </radialGradient>
+  </defs>
+  <rect width="375" height="812" fill="#FCE7D8"/>
+  <rect width="375" height="812" fill="url(#glow)"/>
+</svg>

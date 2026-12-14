@@ -24,6 +24,8 @@ struct SmartCapApp: App {
                         model.handleNotificationAction(action)
                     }
                     DoseNotifications.shared.registerCategories()
+                    // Shake belongs to the supply card, not to Undo.
+                    UIApplication.shared.applicationSupportsShakeToEdit = false
                     // Testing: `-jumpTo home` opens a screen straight from launch.
                     // Testing: `-prefill apartment` or `-prefill dorm` loads a sample person.
                     if PrototypeControls.isAvailable,
@@ -108,6 +110,8 @@ struct SmartCapApp: App {
                     if PrototypeControls.isAvailable {
                         let defaults = UserDefaults.standard
                         if defaults.bool(forKey: "seedHistory") { model.dose.seedHistory() }
+                        if defaults.bool(forKey: "exportSupplyPeeks") { SupplyPeekExport.run(model: model) }
+                        if defaults.bool(forKey: "showSupplyPeek") { model.showSupplyPeek() }
                         if defaults.bool(forKey: "slowAnimations") { model.debug.slowAnimations = true }
                         if let raw = defaults.string(forKey: "doseProximity"),
                            let proximity = DoseState.Proximity(rawValue: raw) {

@@ -9,7 +9,9 @@ import SwiftUI
 enum AppMapTarget: Equatable {
     case home, journal, help
     case settings(SettingsScreen.Section)
-    case control, findBottle, notTaken, confirmation, medicationDetails
+    case control, findBottle, confirmation, medicationDetails
+    /// From the shake card: the Supply screen, or straight to ordering.
+    case supply, refillReview
 
     var tab: MainTab {
         switch self {
@@ -24,6 +26,9 @@ private struct MapNode: Identifiable {
     let id: String
     let title: String
     let note: String
+    /// Where the screen lives in code, for edit requests: a Route case or an
+    /// AppMapTarget (RootView's RouteView and HomeScreen map these to views).
+    let code: String
     let open: (OnboardingModel) -> Void
 }
 
@@ -39,6 +44,19 @@ private struct MapGroup: Identifiable {
 }
 
 extension OnboardingModel {
+    /// Closes any sheet left open, so the next screen's picture is clean.
+    fileprivate func closeSheetsForMap() {
+        checkInRequest = nil
+        refillSheet = nil
+        contactSheet = nil
+        isContactSetupPresented = false
+        isRefillSetupPresented = false
+        isRoomsListPresented = false
+        isRoutineEditorPresented = false
+        isAnchorQuestionPresented = false
+        supplyPeekToken = nil
+    }
+
     /// Opens a screen from the app map: closes the controller, sets up the
     /// sample person, and lands on the screen with the state it needs.
     fileprivate func openFromMap(_ title: String, _ body: (OnboardingModel) -> Void) {
@@ -63,70 +81,81 @@ extension OnboardingModel {
     }
 }
 
+extension OnboardingModel {
+    /// Opens every box on the app map in turn and photographs it, then comes
+    /// back to the map. About two seconds a screen. Run by the map's camera
+    /// button, or by itself with `-captureMap YES` (see scripts/capture-app-map.sh).
+    func captureAppMap() async {
+        guard !isCapturingScreens else { return }
+        let nodes = AppMapScreen().groups.flatMap(\.nodes)
+        isCapturingScreens = true
+        MapShots.clearDone()
+        for node in nodes {
+            closeSheetsForMap()
+            try? await Task.sleep(for: .milliseconds(400))
+            node.open(self)
+            try? await Task.sleep(for: MapShots.settle)
+            MapShots.capture(node.id)
+        }
+        closeSheetsForMap()
+        isCapturingScreens = false
+        appMapLastOpened = nil
+        MapShots.markDone(count: nodes.count)
+        showsAppMapOnOpen = true
+        isDebugMenuPresented = true
+    }
+}
+
 struct AppMapScreen: View {
     @Environment(OnboardingModel.self) private var model
 
-    private var groups: [MapGroup] {
+    fileprivate var groups: [MapGroup] {
         [
             MapGroup(
-                id: "start", title: "First launch", icon: .box,
-                summary: "Welcome, then add your medication step by step.",
+                id: "start", title: "Your medication", icon: .pill,
+                summary: "Welcome, then scan or type the medication and check it.",
                 isFlow: true,
                 nodes: [
-                    node("Welcome", "Begin setup") { $0.jump(to: .welcome) },
-                ] + Route.setupFlow.prefix(8).map(setupNode)
+                    node("Welcome", "Begin setup", code: "Route.welcome") { $0.jump(to: .welcome) },
+                ] + [Route.scanIntro, .medicationType, .medicationStrength, .medicationReview].map(setupNode)
             ),
             MapGroup(
-                id: "routine", title: "Your reason and routine", icon: .list,
-                summary: "Why you take it, where you live, your day, and where the dose fits.",
+                id: "refills", title: "Refills and routine", icon: .list,
+                summary: "How refills arrive, the pharmacy, and the routine the dose fits into.",
                 isFlow: true,
-                nodes: Route.setupFlow.dropFirst(8).prefix(5).map(setupNode)
+                nodes: [Route.refillMethod, .pharmacyResults, .routineList].map(setupNode)
             ),
             MapGroup(
                 id: "cap", title: "Your cap", icon: .bottle,
-                summary: "Pair the cap, screw it on, learn how it opens, add a trusted contact.",
+                summary: "Add the cap, screw it on, and learn how it opens. \"Go to Home\" ends setup.",
                 isFlow: true,
-                nodes: Route.setupFlow.dropFirst(13).map(setupNode)
-            ),
-            MapGroup(
-                id: "space", title: "Scan your space", icon: .scan,
-                summary: "Scan your rooms, see them in 3D, and pick the bottle's spot.",
-                isFlow: true,
-                nodes: [
-                    node("Get ready to scan", "H1") { $0.jump(to: .scanReady) },
-                    node("Hold it like this", "H2") { $0.jump(to: .scanHold) },
-                    node("Scan complete", "H5") { $0.jump(to: .scanComplete) },
-                    node("Your 3D space", "J") { $0.jump(to: .space) },
-                    node("Recommended spot", "L1") { $0.jump(to: .spotReveal) },
-                    node("Put it there now", "L3") { $0.jump(to: .placeBottle) },
-                ]
+                nodes: [Route.addCap, .screwOn, .capTutorial].map(setupNode)
             ),
             MapGroup(
                 id: "today", title: "Today tab", icon: .today,
                 summary: "Home: the dose in big figures and four tiles. Each tile leads somewhere.",
                 isFlow: false,
                 nodes: [
-                    node("Home", "Status, week strip, four tiles") { $0.openInTabs(.home, title: "Home") },
-                    node("Bottle tile → Control", "Find, Light, Sound and the device") {
+                    node("Home", "Status, week strip, four tiles", code: "AppMapTarget.home (HomeScreen)") {
+                        $0.openInTabs(.home, title: "Home")
+                    },
+                    node("Bottle tile → Control", "Find, Light, Sound and the device", code: "AppMapTarget.control") {
                         $0.openInTabs(.control, title: "Control")
                     },
-                    node("Bottle tile → Not taken yet", "Backup when the bottle missed it") {
-                        $0.openInTabs(.notTaken, title: "Not taken yet") { $0.dose.setPhase(.missed, at: $0.ladderNow()) }
-                    },
-                    node("Bottle tile → Confirmation", "After the dose") {
+                    node("Bottle tile → Confirmation", "After the dose", code: "AppMapTarget.confirmation") {
                         $0.openInTabs(.confirmation, title: "Confirmation") { $0.dose.markTaken(at: $0.ladderNow()) }
                     },
-                    node("Check-in tile → Check-in", "Mood, symptoms, notes") {
+                    node("Check-in tile → Check-in", "Mood, symptoms, notes", code: "Check-in sheet (CheckInScreen)") {
                         $0.openFromMap("Check-in") { model in
                             model.ensureSampleSetup()
                             model.path = [.home]
                             model.openCheckIn(source: "app_map")
                         }
                     },
-                    node("Location tile → Find my bottle", "Where it is in your home") {
+                    node("Location tile → Find my bottle", "Where it is in your home", code: "AppMapTarget.findBottle") {
                         $0.openInTabs(.findBottle, title: "Find my bottle")
                     },
-                    node("Your medication", "Name, pills left, refill") {
+                    node("Your medication", "Name, pills left, refill", code: "AppMapTarget.medicationDetails") {
                         $0.openInTabs(.medicationDetails, title: "Your medication")
                     },
                 ]
@@ -136,11 +165,13 @@ struct AppMapScreen: View {
                 summary: "Your week: mood bars, then each day's log. Opens the check-in first if today has none.",
                 isFlow: false,
                 nodes: [
-                    node("Journal", "Week bars and logs") {
+                    node("Journal", "Week bars and logs", code: "AppMapTarget.journal (JournalScreen)") {
                         $0.openInTabs(.journal, title: "Journal") { $0.debugSeedMood(.twoWeeks) }
                     },
-                    node("Day detail", "One day, swipe between days") { $0.jump(toPlanned: .dayDetail) },
-                    node("Your first 6 weeks", "Summary for your prescriber") { $0.jump(toPlanned: .prescriberSummary) },
+                    node("Day detail", "One day, swipe between days", code: "Route.dayDetail") { $0.jump(toPlanned: .dayDetail) },
+                    node("Your first 6 weeks", "Summary for your prescriber", code: "Route.prescriberSummary") {
+                        $0.jump(toPlanned: .prescriberSummary)
+                    },
                 ]
             ),
             MapGroup(
@@ -148,7 +179,9 @@ struct AppMapScreen: View {
                 summary: "Crisis lines and the people you trust. Test mode never really calls.",
                 isFlow: false,
                 nodes: [
-                    node("Need help now?", "988, 741741, 911 (test mode)") { $0.openInTabs(.help, title: "Help") },
+                    node("Need help now?", "988, 741741, 911 (test mode)", code: "AppMapTarget.help") {
+                        $0.openInTabs(.help, title: "Help")
+                    },
                 ]
             ),
             MapGroup(
@@ -156,17 +189,36 @@ struct AppMapScreen: View {
                 summary: "Four rows: Profile, Alarm, Light, Your space.",
                 isFlow: false,
                 nodes: [
-                    node("Settings", "The four rows") { $0.openInTabs(.settings(.profile), title: "Settings") { _ in } },
-                    node("Profile", "Medication, about you, privacy, device") {
+                    node("Settings", "The four rows", code: "AppMapTarget.settings (SettingsScreen)") {
+                        $0.openInTabs(.settings(.profile), title: "Settings") { _ in }
+                    },
+                    node("Profile", "Medication, about you, privacy, device", code: "AppMapTarget.settings(.profile)") {
                         $0.openInTabs(.settings(.profile), title: "Profile")
                     },
-                    node("Alarm", "Sound, reminders, check-ins") { $0.openInTabs(.settings(.alarm), title: "Alarm") },
-                    node("Light", "Pattern and brightness") { $0.openInTabs(.settings(.light), title: "Light") },
-                    node("Your space", "Spot, routine, rooms, rescan") { $0.openInTabs(.settings(.space), title: "Your space") },
+                    node("Alarm", "Sound, reminders, check-ins", code: "AppMapTarget.settings(.alarm)") {
+                        $0.openInTabs(.settings(.alarm), title: "Alarm")
+                    },
+                    node("Light", "Pattern and brightness", code: "AppMapTarget.settings(.light)") {
+                        $0.openInTabs(.settings(.light), title: "Light")
+                    },
+                    node("Your space", "Spot, routine, rooms, rescan", code: "AppMapTarget.settings(.space)") {
+                        $0.openInTabs(.settings(.space), title: "Your space")
+                    },
                 ]
             ),
         ]
     }
+
+    /// Each screen's picture, by box.
+    @State private var shots: [String: UIImage] = [:]
+    @State private var showsShots = true
+
+    // Edit mode: pick screens and say what should change.
+    @State private var isEditing = false
+    @State private var picked: [String] = []
+    @State private var request = ""
+    @State private var sentNote: String?
+    @FocusState private var requestFocused: Bool
 
     @State private var scale: CGFloat = 0.6
     @State private var lastScale: CGFloat = 0.6
@@ -177,8 +229,9 @@ struct AppMapScreen: View {
 
     var body: some View {
         let all = groups
-        let setup = Array(all.prefix(4))
-        let tabs = Array(all.dropFirst(4))
+        // Setup's stretches are the flows; the tabs are the rest.
+        let setup = all.filter(\.isFlow)
+        let tabs = all.filter { !$0.isFlow }
 
         GeometryReader { proxy in
             canvas(setup: setup, tabs: tabs)
@@ -204,9 +257,31 @@ struct AppMapScreen: View {
         }
         .background(dotGrid)
         .overlay(alignment: .top) { hint }
-        .overlay(alignment: .bottomTrailing) { zoomControls }
+        .overlay(alignment: .bottomTrailing) {
+            // Out of the way while typing a request.
+            if !requestFocused {
+                zoomControls.padding(.bottom, isEditing ? 210 : 0)
+            }
+        }
+        .overlay(alignment: .bottom) {
+            if isEditing { editPanel.transition(.move(edge: .bottom).combined(with: .opacity)) }
+        }
+        .overlay(alignment: .bottom) {
+            if let sentNote {
+                Text(sentNote)
+                    .achooTypography(BrandType.medium)
+                    .foregroundStyle(BrandColor.onBrand)
+                    .multilineTextAlignment(.center)
+                    .padding(.horizontal, BrandSpace.medium)
+                    .padding(.vertical, BrandSpace.small)
+                    .background(DS.Colour.ink, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+                    .padding(BrandSpace.page)
+                    .transition(.opacity)
+            }
+        }
         .navigationTitle("App map")
         .navigationBarTitleDisplayMode(.inline)
+        .onAppear { loadShots() }
         // Dragging the canvas shouldn't pull the controller closed.
         .interactiveDismissDisabled()
     }
@@ -240,8 +315,29 @@ struct AppMapScreen: View {
                             RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(BrandColor.cardBorder)
                         }
                 }
+                // Setup's last step hands over to Home, in the row below.
+                if arrows {
+                    flowArrow
+                    endOfSetup
+                }
             }
         }
+    }
+
+    /// Where setup comes out: Home.
+    private var endOfSetup: some View {
+        HStack(spacing: 8) {
+            HL.today.view(size: 18).foregroundStyle(BrandColor.accent)
+            Text("Then Home")
+                .achooTypography(BrandType.section)
+                .foregroundStyle(DS.Colour.ink)
+        }
+        .padding(.horizontal, BrandSpace.medium)
+        .frame(height: 56)
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 18, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 18, style: .continuous).strokeBorder(BrandColor.cardBorder) }
+        .padding(.top, 14)
+        .accessibilityLabel("Setup ends on Home")
     }
 
     /// The arrow from one stretch of setup to the next.
@@ -276,7 +372,11 @@ struct AppMapScreen: View {
 
     private var hint: some View {
         HStack(spacing: 6) {
-            if let last = model.appMapLastOpened {
+            if isEditing {
+                Circle().fill(BrandColor.accent).frame(width: 8, height: 8)
+                Text(picked.isEmpty ? "Edit: tap the screens to change" : "Edit: \(picked.count) picked")
+                    .achooTypography(BrandType.medium)
+            } else if let last = model.appMapLastOpened {
                 Circle().fill(BrandColor.accent).frame(width: 8, height: 8)
                 Text("You're on: \(last)").achooTypography(BrandType.medium)
             } else {
@@ -292,9 +392,30 @@ struct AppMapScreen: View {
 
     private var zoomControls: some View {
         VStack(spacing: 0) {
+            Button {
+                withAnimation(DS.Motion.springStandard) {
+                    isEditing.toggle()
+                    if !isEditing { picked = []; requestFocused = false }
+                }
+            } label: {
+                Image(systemName: isEditing ? "pencil.circle.fill" : "pencil")
+                    .font(.system(size: isEditing ? 22 : 16, weight: .medium))
+                    .foregroundStyle(isEditing ? BrandColor.accent : DS.Colour.ink)
+                    .frame(width: 44, height: 44)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityLabel(isEditing ? "Stop editing" : "Edit screens")
+            Rectangle().fill(BrandColor.cardBorder).frame(width: 28, height: 1)
             zoomButton("plus", label: "Zoom in") { zoom(by: 1.3) }
             Rectangle().fill(BrandColor.cardBorder).frame(width: 28, height: 1)
             zoomButton("minus", label: "Zoom out") { zoom(by: 1 / 1.3) }
+            Rectangle().fill(BrandColor.cardBorder).frame(width: 28, height: 1)
+            zoomButton(showsShots ? "photo.fill" : "photo", label: showsShots ? "Hide screens" : "Show screens") {
+                withAnimation(DS.Motion.springStandard) { showsShots.toggle() }
+            }
+            Rectangle().fill(BrandColor.cardBorder).frame(width: 28, height: 1)
+            zoomButton("camera", label: "Capture every screen") { captureAll() }
             Rectangle().fill(BrandColor.cardBorder).frame(width: 28, height: 1)
             zoomButton("arrow.up.left.and.arrow.down.right", label: "Show all") {
                 withAnimation(DS.Motion.springStandard) {
@@ -318,6 +439,98 @@ struct AppMapScreen: View {
         }
         .buttonStyle(.plain)
         .accessibilityLabel(label)
+    }
+
+    // MARK: Edit requests
+
+    private var allNodes: [(group: MapGroup, node: MapNode)] {
+        groups.flatMap { group in group.nodes.map { (group, $0) } }
+    }
+
+    private var editPanel: some View {
+        let titles = picked.compactMap { id in allNodes.first { $0.node.id == id }?.node.title }
+        let canSend = !picked.isEmpty && !request.trimmingCharacters(in: .whitespacesAndNewlines).isEmpty
+        return VStack(alignment: .leading, spacing: BrandSpace.small) {
+            Text(titles.isEmpty ? "Pick one or more screens on the map." : titles.joined(separator: ", "))
+                .achooTypography(BrandType.medium)
+                .foregroundStyle(titles.isEmpty ? DS.Colour.inkSecondary : DS.Colour.ink)
+                .lineLimit(2)
+            TextField("What should change?", text: $request, axis: .vertical)
+                .achooTypography(BrandType.body)
+                .lineLimit(2...5)
+                .focused($requestFocused)
+                .padding(BrandSpace.small)
+                .background(BrandColor.paper, in: RoundedRectangle(cornerRadius: 14, style: .continuous))
+            HStack {
+                Button("Cancel") {
+                    withAnimation(DS.Motion.springStandard) {
+                        isEditing = false; picked = []; requestFocused = false
+                    }
+                }
+                .achooTypography(BrandType.action)
+                .foregroundStyle(DS.Colour.inkSecondary)
+                Spacer()
+                Button { send() } label: {
+                    Text("Send to Claude")
+                        .achooTypography(BrandType.action)
+                        .foregroundStyle(BrandColor.onBrand)
+                        .padding(.horizontal, BrandSpace.medium)
+                        .frame(height: 40)
+                        .background(BrandColor.accent, in: Capsule())
+                }
+                .buttonStyle(.plain)
+                .disabled(!canSend)
+                .opacity(canSend ? 1 : 0.4)
+            }
+        }
+        .padding(BrandSpace.medium)
+        .background(BrandColor.card, in: RoundedRectangle(cornerRadius: 24, style: .continuous))
+        .overlay { RoundedRectangle(cornerRadius: 24, style: .continuous).strokeBorder(BrandColor.cardBorder) }
+        .shadow(color: .black.opacity(0.08), radius: 16, y: 4)
+        .padding(.horizontal, BrandSpace.page)
+        .padding(.bottom, BrandSpace.tight)
+    }
+
+    private func togglePick(_ id: String) {
+        Haptics.play(.select)
+        if let index = picked.firstIndex(of: id) { picked.remove(at: index) } else { picked.append(id) }
+    }
+
+    /// Saves the request for Claude and copies it to the clipboard.
+    private func send() {
+        let screens = picked.compactMap { id -> MapRequestScreen? in
+            guard let entry = allNodes.first(where: { $0.node.id == id }) else { return nil }
+            let picture = MapShots.load(id) == nil ? nil : MapShots.url(for: id).path()
+            return MapRequestScreen(title: entry.node.title, note: entry.node.note,
+                                    group: entry.group.title, code: entry.node.code, picture: picture)
+        }
+        MapRequests.send(request, screens: screens)
+        withAnimation(DS.Motion.springStandard) {
+            isEditing = false
+            picked = []
+            request = ""
+            requestFocused = false
+            sentNote = "Sent. Tell Claude \"check the map request\", or paste it in the chat."
+        }
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(4))
+            withAnimation { sentNote = nil }
+        }
+    }
+
+    // MARK: Screen pictures
+
+    private func loadShots() {
+        var loaded: [String: UIImage] = [:]
+        for node in groups.flatMap(\.nodes) {
+            loaded[node.id] = MapShots.load(node.id)
+        }
+        shots = loaded
+    }
+
+    private func captureAll() {
+        let model = model
+        Task { @MainActor in await model.captureAppMap() }
     }
 
     private func zoom(by factor: CGFloat) {
@@ -363,46 +576,86 @@ struct AppMapScreen: View {
     private func nodeCard(_ node: MapNode, isRoot: Bool) -> some View {
         let isHere = model.appMapLastOpened == node.title
             || model.appMapLastOpened.map { node.title.hasSuffix("→ \($0)") } == true
-        return Button { node.open(model) } label: {
-            HStack(spacing: BrandSpace.small) {
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(node.title)
-                        .achooTypography(isRoot ? BrandType.fieldValue : BrandType.medium)
-                        .foregroundStyle(isRoot ? BrandColor.onBrand : DS.Colour.ink)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Text(node.note)
-                        .achooTypography(BrandType.footnote)
-                        .foregroundStyle(isRoot ? BrandColor.onBrandSecondary : DS.Colour.inkSecondary)
-                        .multilineTextAlignment(.leading)
-                        .fixedSize(horizontal: false, vertical: true)
-                }
-                Spacer(minLength: 0)
-                if isHere {
-                    Text("Here")
-                        .achooTypography(BrandType.badge)
-                        .foregroundStyle(BrandColor.accentDeep)
-                        .padding(.horizontal, 8)
-                        .frame(height: 22)
-                        .background(BrandColor.accentWash, in: Capsule())
-                }
-                HL.arrowRight.view(size: 16)
-                    .foregroundStyle(isRoot ? BrandColor.onBrand : BrandColor.accent)
+        let isPicked = picked.contains(node.id)
+        return Button {
+            if isEditing { togglePick(node.id); return }
+            node.open(model)
+            // Refresh this box's picture once the screen has settled.
+            let model = model
+            model.isCapturingScreens = true
+            Task { @MainActor in
+                try? await Task.sleep(for: MapShots.settle)
+                MapShots.capture(node.id)
+                model.isCapturingScreens = false
             }
-            .padding(.horizontal, BrandSpace.medium)
-            .padding(.vertical, BrandSpace.small)
-            .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
-            .background(isRoot ? BrandColor.accent : BrandColor.card,
-                        in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
-            .overlay {
-                RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous)
-                    .strokeBorder(isHere ? BrandColor.accent : isRoot ? Color.clear : BrandColor.cardBorder,
-                                  lineWidth: isHere ? 2 : 1)
+        } label: {
+            VStack(spacing: BrandSpace.small) {
+                if showsShots {
+                    MapShotFrame(image: shots[node.id], width: 160)
+                        .overlay {
+                            RoundedRectangle(cornerRadius: 160 * 0.09, style: .continuous)
+                                .strokeBorder(BrandColor.accent, lineWidth: isPicked ? 4 : 2)
+                                .opacity(isHere || isPicked ? 1 : 0)
+                        }
+                        .overlay(alignment: .topTrailing) {
+                            if isEditing { pickMark(isPicked).padding(8) }
+                        }
+                }
+                HStack(spacing: BrandSpace.small) {
+                    VStack(alignment: .leading, spacing: 2) {
+                        Text(node.title)
+                            .achooTypography(isRoot ? BrandType.fieldValue : BrandType.medium)
+                            .foregroundStyle(isRoot ? BrandColor.onBrand : DS.Colour.ink)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                        Text(node.note)
+                            .achooTypography(BrandType.footnote)
+                            .foregroundStyle(isRoot ? BrandColor.onBrandSecondary : DS.Colour.inkSecondary)
+                            .multilineTextAlignment(.leading)
+                            .fixedSize(horizontal: false, vertical: true)
+                    }
+                    Spacer(minLength: 0)
+                    if isHere {
+                        Text("Here")
+                            .achooTypography(BrandType.badge)
+                            .foregroundStyle(BrandColor.accentDeep)
+                            .padding(.horizontal, 8)
+                            .frame(height: 22)
+                            .background(BrandColor.accentWash, in: Capsule())
+                    }
+                    HL.arrowRight.view(size: 16)
+                        .foregroundStyle(isRoot ? BrandColor.onBrand : BrandColor.accent)
+                }
+                .padding(.horizontal, BrandSpace.medium)
+                .padding(.vertical, BrandSpace.small)
+                .frame(maxWidth: .infinity, minHeight: 56, alignment: .leading)
+                .background(isRoot ? BrandColor.accent : BrandColor.card,
+                            in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+                .overlay {
+                    RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous)
+                        .strokeBorder(isHere ? BrandColor.accent : isRoot ? Color.clear : BrandColor.cardBorder,
+                                      lineWidth: isHere ? 2 : 1)
+                }
             }
             .contentShape(Rectangle())
         }
         .buttonStyle(PressScaleButtonStyle())
-        .accessibilityHint("Opens this screen")
+        .accessibilityHint(isEditing ? (isPicked ? "Picked. Tap to unpick" : "Tap to pick for editing") : "Opens this screen")
+    }
+
+    /// The tick in the corner of a screen while editing.
+    private func pickMark(_ isPicked: Bool) -> some View {
+        Circle()
+            .fill(isPicked ? BrandColor.accent : BrandColor.card)
+            .frame(width: 28, height: 28)
+            .overlay {
+                if isPicked {
+                    HL.check.view(size: 16).foregroundStyle(BrandColor.onBrand)
+                } else {
+                    Circle().strokeBorder(BrandColor.cardBorder, lineWidth: 1.5)
+                }
+            }
+            .shadow(color: .black.opacity(0.12), radius: 4, y: 1)
     }
 
     /// The down arrow between two steps of a flow.
@@ -437,14 +690,21 @@ struct AppMapScreen: View {
 
     // MARK: Building nodes
 
-    private func node(_ title: String, _ note: String, open: @escaping (OnboardingModel) -> Void) -> MapNode {
-        MapNode(id: title, title: title, note: note) { model in
+    private func node(_ title: String, _ note: String, code: String, open: @escaping (OnboardingModel) -> Void) -> MapNode {
+        MapNode(id: title, title: title, note: note, code: code) { model in
             model.openFromMap(title) { open($0) }
         }
     }
 
     private func setupNode(_ route: Route) -> MapNode {
-        let title = route.catalogued?.title ?? route.rawValue
-        return node(title, route.catalogued?.code ?? "") { $0.jump(toPlanned: route) }
+        let title = route.catalogued?.title ?? Self.uncatalogued[route] ?? route.rawValue
+        return node(title, route.catalogued?.code ?? "", code: "Route.\(route.rawValue)") { $0.jump(toPlanned: route) }
     }
+
+    /// Titles for setup screens that aren't in the planned-screen catalogue.
+    private static let uncatalogued: [Route: String] = [
+        .scanIntro: "Scan your pill bottle",
+        .refillMethod: "How do you get refills?",
+        .pharmacyResults: "Pharmacies near you",
+    ]
 }

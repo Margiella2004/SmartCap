@@ -154,6 +154,8 @@ struct ConfirmationScreen: View {
 
 /// The backup for when the bottle didn't see the dose: say so plainly, and let
 /// the person record it with one tap. Never red, never "you forgot".
+/// Retired for now (December 14, 2026): nothing opens it. Too many choices;
+/// to come back as one button and one line of advice.
 struct NotTakenScreen: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.dismiss) private var dismiss

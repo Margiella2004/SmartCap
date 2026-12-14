@@ -172,7 +172,10 @@ struct WeekStrip: View {
     private func dayColumn(_ day: Date) -> some View {
         let isToday = calendar.isDate(day, inSameDayAs: today)
         let record = history.first { calendar.isDate($0.date, inSameDayAs: day) }
-        let status = DayStatus(day: day, today: today, record: record, calendar: calendar)
+        var status = DayStatus(day: day, today: today, record: record, calendar: calendar)
+        // The heading reads today's dose from the phase; the strip follows it,
+        // so the two can never disagree.
+        if isToday, isTodayTaken, !status.isTaken { status = .taken }
         let isSelected = selectedDay.map { calendar.isDate($0, inSameDayAs: day) } ?? false
         let isBlank = status == .empty && blankBefore.map { day < calendar.startOfDay(for: $0) } == true
         let isFocus = calendar.isDate(day, inSameDayAs: focusDay)
@@ -184,7 +187,11 @@ struct WeekStrip: View {
             VStack(spacing: 4) {
                 DayLetter(letter: letter(for: day), isToday: isFocus)
                     .opacity(isBlank ? 0.4 : 1)
-                MoodDayCircle(mood: record?.mood, isFuture: status == .future, isSelected: isSelected, isFocused: isFocus)
+                MoodDayCircle(
+                    mood: record?.mood, isFuture: status == .future,
+                    doseTaken: status == .taken || status == .takenLate,
+                    isSelected: isSelected, isFocused: isFocus
+                )
                     .opacity(isBlank ? 0 : 1)
                     .modifier(DosePop(isLanded: isToday && isTodayTaken && !reduceMotion))
             }
@@ -215,9 +222,32 @@ struct WeekStrip: View {
 
 /// A day on Home: purple with its face once the mood is logged, light purple
 /// while it isn't, grey for days still to come.
+/// One colour per mood. Purple is kept for a day with only the dose taken.
+/// Checked, with that purple, for colour-blind separation and 3:1 against
+/// white; the face is drawn on top too, so the colour is never the only cue.
+enum MoodPalette {
+    static func color(_ mood: Int) -> Color {
+        switch mood {
+        case ...1: Color(red: 0x3E / 255, green: 0x5B / 255, blue: 0xB8 / 255) // Very low, indigo
+        case 2: Color(red: 0x2C / 255, green: 0x9F / 255, blue: 0xB4 / 255)    // Low, teal
+        case 3: Color(red: 0xE3 / 255, green: 0x6A / 255, blue: 0x3A / 255)    // Okay, coral
+        case 4: Color(red: 0xC2 / 255, green: 0x48 / 255, blue: 0x9E / 255)    // Good, pink
+        default: Color(red: 0x2E / 255, green: 0x86 / 255, blue: 0xDE / 255)   // Great, sky blue
+        }
+    }
+
+    /// The same colour, faded towards white: a mood logged with no dose yet.
+    static func faded(_ mood: Int) -> Color {
+        color(mood).mix(with: .white, by: 0.8)
+    }
+}
+
 struct MoodDayCircle: View {
     let mood: Int?
     let isFuture: Bool
+    /// The dose was taken that day too. A mood on its own shows faded; mood
+    /// and dose together show the full colour.
+    var doseTaken = true
     var isSelected = false
     /// In the grey highlight, a day still to come turns white so it shows.
     var isFocused = false
@@ -226,11 +256,19 @@ struct MoodDayCircle: View {
 
     var body: some View {
         Circle()
-            .fill(isFuture ? (isFocused ? BrandColor.card : BrandColor.unvisited) : mood == nil ? BrandColor.accentWash : BrandColor.accent)
+            .fill(fill)
             .overlay {
+                if mood == nil, doseTaken, !isFuture {
+                    // Dose only: a check on the purple.
+                    HL.check.view(size: size * 0.55)
+                        .foregroundStyle(BrandColor.onBrand)
+                }
                 if let mood, !isFuture {
                     MoodFaceShape(value: Double(mood), drawsOutline: false)
-                        .stroke(BrandColor.onBrand, style: StrokeStyle(lineWidth: size * 0.052, lineCap: .round, lineJoin: .round))
+                        .stroke(
+                            doseTaken ? BrandColor.onBrand : MoodPalette.color(mood),
+                            style: StrokeStyle(lineWidth: size * 0.052, lineCap: .round, lineJoin: .round)
+                        )
                         .padding(size * 0.22)
                 }
             }
@@ -243,6 +281,13 @@ struct MoodDayCircle: View {
             .frame(width: size, height: size)
             .padding(4)
             .accessibilityHidden(true)
+    }
+
+    private var fill: Color {
+        if isFuture { return isFocused ? BrandColor.card : BrandColor.unvisited }
+        // No mood: purple if the dose was taken, the pale wash if not.
+        guard let mood else { return doseTaken ? BrandColor.accent : BrandColor.accentWash }
+        return doseTaken ? MoodPalette.color(mood) : MoodPalette.faded(mood)
     }
 }
 

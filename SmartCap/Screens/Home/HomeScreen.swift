@@ -9,7 +9,7 @@ struct HomeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Destination: Hashable {
-        case settings, history, medication, locate, control, confirmation, notTaken, help, alarm, calendar, day
+        case settings, history, medication, locate, control, confirmation, help, alarm, calendar, day
         case supply, refillReview, refillSettings
     }
 
@@ -117,9 +117,10 @@ struct HomeScreen: View {
             switch target {
             case .control: destination = .control
             case .findBottle: destination = .locate
-            case .notTaken: destination = .notTaken
             case .confirmation: destination = .confirmation
             case .medicationDetails: destination = .medication
+            case .supply: destination = .supply
+            case .refillReview: destination = .refillReview
             case .help: destination = .help
             case .settings(let section): appMapSettings = section; destination = .settings
             // Home itself: back to the top, closing any page opened from it.
@@ -156,7 +157,6 @@ struct HomeScreen: View {
             case .calendar: MoodCalendarScreen(start: calendarDay)
             case .day: DayDetailScreen(start: calendarDay)
             case .confirmation: ConfirmationScreen()
-            case .notTaken: NotTakenScreen()
             case .supply: SupplyScreen()
             case .refillReview: RefillReviewScreen()
             case .refillSettings: RefillSettingsScreen()
@@ -209,8 +209,6 @@ struct HomeScreen: View {
             detail: model.doseHeadline(now: now).detail,
             battery: model.cap?.batteryPercent,
             isConnected: state.isCapConnected,
-            isQuiet: state.phase == .missed,
-            isTaken: state.phase == .taken,
             onBattery: { destination = .control },
             onBottle: { openDose(state) },
             today: now
@@ -228,15 +226,15 @@ struct HomeScreen: View {
         date.formatted(date: .omitted, time: .shortened)
     }
 
-    /// "Taken 8:12 AM", "Due until 11:00 AM", "Missed".
-    private func statusHeadline(_ state: DoseState) -> String {
-        switch state.phase {
-        case .taken: "Taken today at \(clock(state.takenAt ?? now))"
-        case .missed: "Missed"
-        case .upcoming: state.schedule.map { "Next \(ScheduleEngine.displayText($0.expected))" } ?? "Due \(state.window.label.lowercased())"
-        case .capOpen, .pillOut: "Opened"
-        case .aboutToTake, .ringing, .paused, .away: "Due until \(clock(state.window.end(on: now)))"
-        }
+    /// "Next at 8:00 AM", "Time to take your pill", "Taken at 8:12 AM"…
+    private func statusHeadline(_ state: DoseState) -> HomeHeadline {
+        HomeHeadline.make(
+            phase: state.phase,
+            takenAt: clock(state.takenAt ?? now),
+            next: state.schedule.map { ScheduleEngine.displayText($0.expected) },
+            windowLabel: state.window.label,
+            canSeeCap: model.cap == nil || state.isCapConnected
+        )
     }
 
     // MARK: Tiles
@@ -259,8 +257,9 @@ struct HomeScreen: View {
         }
     }
 
-    /// The bottle's picture opens what's left to see once the dose is settled:
-    /// the confirmation when taken, the missed screen when missed.
+    /// The bottle's picture opens the confirmation once today's dose is taken.
+    /// The missed-dose screen (`NotTakenScreen`) is retired for now, so a
+    /// missed dose opens nothing.
     private func openDose(_ state: DoseState) {
         guard model.cap != nil else {
             model.pairingPhase = .ready
@@ -269,7 +268,6 @@ struct HomeScreen: View {
         }
         switch state.phase {
         case .taken: destination = .confirmation
-        case .missed: destination = .notTaken
         default: break
         }
     }
@@ -279,36 +277,12 @@ struct HomeScreen: View {
     private func supplyTile(_ state: DoseState) -> some View {
         let status = model.supplyStatus(now: now)
         let plan = model.refillPlan
-        let days = model.supplyDaysLeft
-        let daysText = days == 1 ? "1 day left" : "\(days) days left"
-        let value: String = switch status {
-        case .good, .notSetUp: daysText
-        case .orderNow: "Order soon"
-        case .orderToday: "Order today"
-        case .ordered: "Ordered"
-        case .shouldBeReady: "Should be ready"
-        case .pickUpBy: "Pick up by \(RefillCopy.weekday(plan.order.map(RefillCopy.pickUpBy) ?? now))"
-        case .delayed: "Delayed"
-        case .out: "Out of pills"
-        }
-        let detail: String? = switch status {
-        case .notSetUp: "Refills not set up"
-        case .good: model.needsRenewal ? "Needs renewal" : nil
-        case .orderNow, .orderToday: daysText
-        case .ordered: "Ready around \(RefillCopy.weekday(plan.order?.readyAround ?? now))"
-        case .shouldBeReady, .delayed: "Check your texts"
-        case .pickUpBy, .out: nil
-        }
-        let glyph: TileGlyph
-        let roundLabel: String
-        switch status {
-        case .notSetUp:
-            glyph = .line(.plus); roundLabel = "Set up refills"
-        case .ordered, .shouldBeReady, .pickUpBy, .delayed:
-            glyph = .line(.check); roundLabel = "I picked it up"
-        default:
-            glyph = .symbol("arrow.clockwise"); roundLabel = plan.pharmacy?.connects == true ? "Order a refill" : "Call your pharmacy"
-        }
+        let content = SupplyTileContent.make(
+            status: status, daysLeft: model.supplyDaysLeft, needsRenewal: model.needsRenewal,
+            pharmacyConnects: plan.pharmacy?.connects == true, order: plan.order, now: now
+        )
+        let value = content.value, detail = content.detail
+        let glyph = content.glyph, roundLabel = content.roundLabel
         return ControlTile(
             label: "Supply", value: value, detail: detail,
             glyph: glyph, roundLabel: roundLabel,
@@ -344,11 +318,12 @@ struct HomeScreen: View {
     /// Mood without the pill: always there, taken or not, cap or no cap.
     private func checkInTile(_ state: DoseState) -> some View {
         let entry = model.moodEntry(on: model.ladderNow(now))
+        let content = HomeTileCopy.checkIn(mood: entry?.mood)
         return ControlTile(
             label: "Check-in",
-            value: entry.map { MoodWords.mood[$0.mood - 1] } ?? "Not yet today",
-            glyph: .line(entry == nil ? .smile : .pencil),
-            roundLabel: entry == nil ? "Check in" : "Edit today's check-in",
+            value: content.value,
+            glyph: content.glyph,
+            roundLabel: content.roundLabel,
             needsYou: entry == nil && state.phase == .taken && model.autoCheckIn,
             isQuiet: entry == nil,
             identifier: "home.checkin",
@@ -365,8 +340,8 @@ struct HomeScreen: View {
         let settings = state.settings
         return ControlTile(
             label: "Nudge",
-            value: state.isCapConnected ? settings.tone.title : "Unavailable",
-            detail: state.isCapConnected ? "Volume: \(CapSettings.volumeLabels[min(max(settings.volume, 0), 2)])" : nil,
+            value: HomeTileCopy.nudge(isConnected: state.isCapConnected, tone: settings.tone.title, volume: settings.volume).value,
+            detail: HomeTileCopy.nudge(isConnected: state.isCapConnected, tone: settings.tone.title, volume: settings.volume).detail,
             glyph: .symbol("play.fill"),
             roundLabel: "Play the nudge on your bottle",
             isQuiet: !state.isCapConnected,
@@ -391,7 +366,7 @@ struct HomeScreen: View {
         let spot = model.chosenSpot?.displayName
         return ControlTile(
             label: "Location",
-            value: state.isCapConnected ? (spot.map { "On the \($0)" } ?? "At home") : "Last seen at home",
+            value: HomeTileCopy.location(isConnected: state.isCapConnected, spot: spot),
             glyph: .line(.navigation),
             roundLabel: "Find your bottle",
             isQuiet: !state.isCapConnected,
@@ -447,5 +422,99 @@ struct HomeScreen: View {
         .tint(BrandColor.ink)
         .preferredColorScheme(.light)
         .environment(model)
+    }
+}
+
+/// Home's big headline for each dose phase. The state gallery uses it too.
+/// The state line on Home. Purple only when it's the person's move (taking
+/// the pill); every other state is soft black. "Today" is already on the grey
+/// line above, so it isn't repeated here.
+struct HomeHeadline: Equatable {
+    let text: String
+    /// The person's move: the line turns purple.
+    let needsYou: Bool
+
+    /// - Parameters:
+    ///   - canSeeCap: `false` when there is a cap but the phone can't reach it.
+    ///     Then nothing but a taken dose can be trusted, so it says so.
+    static func make(phase: DoseState.Phase, takenAt: String, next: String?,
+                     windowLabel: String, canSeeCap: Bool = true) -> HomeHeadline {
+        if !canSeeCap, phase != .taken {
+            return HomeHeadline(text: "Can't see your cap", needsYou: false)
+        }
+        return switch phase {
+        case .upcoming:
+            HomeHeadline(text: next.map { "Next at \($0)" } ?? "Due \(windowLabel.lowercased())", needsYou: false)
+        // Paused or with the cap open, it's still the person's move: the line
+        // stays "take your pill" until the cap closes, then changes once.
+        case .aboutToTake, .ringing, .paused, .away, .capOpen, .pillOut:
+            HomeHeadline(text: "Time to take your pill", needsYou: true)
+        case .taken:
+            HomeHeadline(text: "Taken at \(takenAt)", needsYou: false)
+        case .missed:
+            HomeHeadline(text: "Missed today", needsYou: false)
+        }
+    }
+}
+
+/// The Supply tile's words, icon and round-button label for each supply
+/// state. The state gallery uses it too.
+struct SupplyTileContent {
+    let value: String
+    let detail: String?
+    let glyph: TileGlyph
+    let roundLabel: String
+
+    static func make(status: SupplyStatus, daysLeft days: Int, needsRenewal: Bool,
+                     pharmacyConnects: Bool, order: RefillOrder?, now: Date) -> SupplyTileContent {
+        let daysText = days == 1 ? "1 day left" : "\(days) days left"
+        let value: String = switch status {
+        case .good, .notSetUp: daysText
+        case .orderNow: "Order soon"
+        case .orderToday: "Order today"
+        case .ordered: "Ordered"
+        case .shouldBeReady: "Should be ready"
+        case .pickUpBy: "Pick up by \(RefillCopy.weekday(order.map(RefillCopy.pickUpBy) ?? now))"
+        case .delayed: "Delayed"
+        case .out: "Out of pills"
+        }
+        let detail: String? = switch status {
+        case .notSetUp: "Refills not set up"
+        case .good: needsRenewal ? "Needs renewal" : nil
+        case .orderNow, .orderToday: daysText
+        case .ordered: "Ready around \(RefillCopy.weekday(order?.readyAround ?? now))"
+        case .shouldBeReady, .delayed: "Check your texts"
+        case .pickUpBy, .out: nil
+        }
+        let glyph: TileGlyph
+        let roundLabel: String
+        switch status {
+        case .notSetUp:
+            glyph = .line(.plus); roundLabel = "Set up refills"
+        case .ordered, .shouldBeReady, .pickUpBy, .delayed:
+            glyph = .line(.check); roundLabel = "I picked it up"
+        default:
+            glyph = .symbol("arrow.clockwise"); roundLabel = pharmacyConnects ? "Order a refill" : "Call your pharmacy"
+        }
+        return SupplyTileContent(value: value, detail: detail, glyph: glyph, roundLabel: roundLabel)
+    }
+}
+
+/// The words on Home's other tiles. The state gallery uses them too.
+enum HomeTileCopy {
+    static func checkIn(mood: Int?) -> (value: String, glyph: TileGlyph, roundLabel: String) {
+        (mood.map { MoodWords.mood[$0 - 1] } ?? "Not yet today",
+         // Before: a pencil, to write one. After: the face for the mood picked.
+         mood.map { .mood($0) } ?? .line(.pencil),
+         mood == nil ? "Check in" : "Edit today's check-in")
+    }
+
+    static func nudge(isConnected: Bool, tone: String, volume: Int) -> (value: String, detail: String?) {
+        (isConnected ? tone : "Unavailable",
+         isConnected ? "Volume: \(CapSettings.volumeLabels[min(max(volume, 0), 2)])" : nil)
+    }
+
+    static func location(isConnected: Bool, spot: String?) -> String {
+        isConnected ? (spot.map { "On the \($0)" } ?? "At home") : "Last seen at home"
     }
 }

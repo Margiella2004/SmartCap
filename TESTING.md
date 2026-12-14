@@ -228,3 +228,39 @@ Open the test controls with the small tab on the right edge, or a three-finger d
 ### More image slots
 Add an image set with these names to `Assets.xcassets`; each shows a dashed box with its name until then.
 `art.cap.entry`, `art.cap.card`, `art.cap.hold`, `art.cap.press`, `art.cap.bluetooth`, `art.cap.failed`, `art.cap.screw`, `art.cap.notTight`, `art.cap.noFit`, `art.cap.empty`, `art.cap.lostConnection`, `art.cap.open`, `art.cap.waiting`, `art.milestone.firstDose`, `art.milestone.firstWeek`, `art.milestone.weekThree`, `art.milestone.weekSix`, `art.milestone.firstBottle`.
+
+## State gallery
+
+Every component that changes with state, on one scrolling page: pick a state
+on each card, or "All states" to stack them. Open it from the debug menu
+(Design → State gallery) or launch with `-stateGallery YES`.
+
+It is live: each card draws the app's own component, and its words come from
+the same functions the app uses (`HomeHeadline`, `SupplyTileContent`,
+`HomeTileCopy`, `SupplyPeek.make`, `SupplyHeading`, `FindReading`), so a change
+to a component shows up in the gallery too. Add new components as a
+`StateCard` in `SmartCap/Debug/StateGallery.swift`.
+
+## App map screen pictures
+
+The app map (state controller → App map) shows a picture of each screen above
+its box, like frames on a Figma canvas. To refresh them all by themselves:
+
+    scripts/capture-app-map.sh
+
+It builds the app, launches it with `-captureMap YES` so it opens and
+photographs every box in turn (about two seconds a screen, hands off the
+simulator), and copies the pictures to `design/app-map/`. The camera button on
+the map does the same from inside the app, and opening a single box from the
+map refreshes that box's picture. Capturing taps through the app like a person
+would, so it leaves sample data behind (today's dose marked taken, and so on).
+
+### Edit requests from the map
+
+The pencil button on the app map turns on edit mode: tap screens to tick
+them, write what should change, then "Send to Claude". The request is saved
+as Markdown with each screen's code reference and picture path, in
+`Documents/app-map/latest-request.md` (every one is also kept in
+`Documents/app-map/requests/`). Tell Claude "check the map request"; it reads
+the newest one with `scripts/map-request.sh`. The app also copies the text to
+the clipboard, but the simulator doesn't always pass that on to the Mac.

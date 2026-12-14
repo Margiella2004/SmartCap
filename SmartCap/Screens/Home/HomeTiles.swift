@@ -184,6 +184,8 @@ struct SupplyBar: View {
     let pillsLeft: Int
     let capacity: Int
     var gap: CGFloat = 2
+    /// The empty segments; lighter on a dark card.
+    var track: Color = BrandColor.unvisited
 
     private var isLow: Bool { pillsLeft <= RefillCopy.orderNowDays }
     private var segments: Int { min(max(capacity, 1), 30) }
@@ -196,7 +198,7 @@ struct SupplyBar: View {
         HStack(spacing: gap) {
             ForEach(0..<segments, id: \.self) { index in
                 RoundedRectangle(cornerRadius: 2, style: .continuous)
-                    .fill(index < filled ? (isLow ? BrandColor.accentDeep : BrandColor.accent) : BrandColor.unvisited)
+                    .fill(index < filled ? (isLow ? BrandColor.accentDeep : BrandColor.accent) : track)
             }
         }
         .animation(DS.Motion.springSnappy, value: filled)
@@ -206,8 +208,11 @@ struct SupplyBar: View {
     }
 }
 
+/// The top of Home: grey "Today, Dec 14th", the state in a soft black (the
+/// only line that changes; purple when it's the person's move), a small grey
+/// "17 left" beside the bar, then the bottle.
 struct HomeStatusBlock: View {
-    let headline: String
+    let headline: HomeHeadline
     let pillsLeft: Int
     /// A full bottle, for the bar.
     var capacity = 30
@@ -216,9 +221,6 @@ struct HomeStatusBlock: View {
     /// `nil` when there is no cap.
     let battery: Int?
     let isConnected: Bool
-    var isQuiet = false
-    /// Taken today: the headline turns purple with a check.
-    var isTaken = false
     /// The battery tag opens the bottle's control screen.
     var onBattery: (() -> Void)?
     /// The bottle's picture opens today's dose.
@@ -226,43 +228,43 @@ struct HomeStatusBlock: View {
     /// Today, shown above the headline: "Today, Dec 12th".
     var today = Date()
 
-    private var isLow: Bool { pillsLeft <= 7 }
+    /// The state line: a touch softer than ink, 10.6:1 on the page.
+    static let stateInk = Color(red: 0x3A / 255, green: 0x3A / 255, blue: 0x3C / 255)
 
     var body: some View {
         VStack(spacing: 0) {
-            Text("Today, " + DoseFormat.monthDay(today))
-                .achooTypography(BrandType.homeHeadline)
-                .foregroundStyle(BrandColor.accent.opacity(0.55))
-                .lineLimit(1)
-                .minimumScaleFactor(0.7)
-
-            HStack(alignment: .center, spacing: 8) {
-                if isTaken {
-                    HL.check.view(size: 15)
-                        .foregroundStyle(BrandColor.onBrand)
-                        .frame(width: 25, height: 25)
-                        .background(BrandColor.accent, in: RoundedRectangle(cornerRadius: 7, style: .continuous))
-                        .transition(.scale(scale: 0.9).combined(with: .opacity))
-                }
-                Text(headline)
+            VStack(spacing: 2) {
+                Text("Today, " + DoseFormat.monthDay(today))
                     .achooTypography(BrandType.homeHeadline)
-                    .foregroundStyle(isTaken ? BrandColor.accent : isQuiet ? BrandColor.muted : BrandColor.ink)
+                    .foregroundStyle(BrandColor.muted)
+                    .lineLimit(1)
+                    .minimumScaleFactor(0.7)
+                // Purple at heading size is 3.5:1: large text, so it passes.
+                Text(headline.text)
+                    .achooTypography(BrandType.homeHeadline)
+                    .foregroundStyle(headline.needsYou ? BrandColor.accent : Self.stateInk)
                     .multilineTextAlignment(.center)
                     .lineLimit(2)
                     .minimumScaleFactor(0.7)
                     .contentTransition(.opacity)
-                    .accessibilityAddTraits(.isHeader)
             }
             .frame(maxWidth: .infinity)
+            // One sentence for VoiceOver: "Today, Dec 14th. Taken at 4:29 PM."
+            .accessibilityElement(children: .combine)
+            .accessibilityAddTraits(.isHeader)
 
-            Text("\(pillsLeft) left")
-                .achooTypography(BrandType.homeCount)
-                .foregroundStyle(BrandColor.muted)
-                .contentTransition(.numericText(countsDown: true))
-                .padding(.top, 4)
-
-            tabletBar
-                .padding(.top, 10)
+            // At the largest text sizes the count drops back under the bar.
+            ViewThatFits(in: .horizontal) {
+                HStack(spacing: 10) {
+                    countText(BrandType.fieldValue)
+                    tabletBar
+                }
+                VStack(spacing: 6) {
+                    countText(BrandType.fieldValue)
+                    tabletBar
+                }
+            }
+            .padding(.top, 12)
 
             Button {
                 Haptics.play(.buttonPress)
@@ -283,8 +285,16 @@ struct HomeStatusBlock: View {
             .padding(.top, 14)
         }
         .frame(maxWidth: .infinity)
-        .animation(DS.Motion.springStandard, value: isTaken)
+        .animation(DS.Motion.springStandard, value: headline)
         .accessibilityElement(children: .contain)
+    }
+
+    private func countText(_ type: AchooTypeToken) -> some View {
+        Text("\(pillsLeft) left")
+            .achooTypography(type)
+            .foregroundStyle(BrandColor.muted)
+            .monospacedDigit()
+            .contentTransition(.numericText(countsDown: true))
     }
 
     private var tabletBar: some View {
@@ -292,8 +302,19 @@ struct HomeStatusBlock: View {
             .frame(width: 150, height: 22)
     }
 
-    @ViewBuilder
     private var batteryTag: some View {
+        BatteryTag(battery: battery, isConnected: isConnected, onTap: onBattery)
+    }
+}
+
+/// The small tag on the bottle's picture: battery, "Charge soon" or "Not
+/// connected". Nothing when there is no cap.
+struct BatteryTag: View {
+    let battery: Int?
+    let isConnected: Bool
+    var onTap: (() -> Void)?
+
+    var body: some View {
         if let battery {
             let low = isConnected && battery < 20
             HStack(spacing: 4) {
@@ -308,7 +329,7 @@ struct HomeStatusBlock: View {
             .overlay { Capsule().strokeBorder(low ? Color.clear : BrandColor.cardBorder) }
             .frame(minHeight: BrandSize.touch, alignment: .top)
             .contentShape(Rectangle())
-            .onTapGesture { onBattery?() }
+            .onTapGesture { onTap?() }
             .accessibilityElement(children: .ignore)
             .accessibilityAddTraits(.isButton)
             .accessibilityHint("Opens your bottle's controls")

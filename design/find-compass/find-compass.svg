@@ -1,0 +1,83 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="375" height="812" viewBox="0 0 375 812" font-family="Inter, -apple-system, sans-serif">
+  <!-- SmartCap · Find my bottle, compass finder (iPhone 13 mini frame, 375 x 812 pt).
+       Matches LocateBottleScreen in SmartCap/Screens/Bottle/FindBottleScreens.swift.
+       Glass: the app uses clear Liquid Glass on iOS 26. Here it is drawn as the
+       iOS 18 fallback (a white tint, white 50% to 20%, and a 1.2 pt edge, white 85% to 15%).
+       In Figma, a background blur on the glass layers gives the iOS 26 look. -->
+  <defs>
+    <radialGradient id="glow" gradientUnits="userSpaceOnUse" cx="187.5" cy="356" r="292.5">
+      <stop offset="0.00" stop-color="#FF550A"/>
+      <stop offset="0.15" stop-color="#FC5818"/>
+      <stop offset="0.26" stop-color="#F2506E"/>
+      <stop offset="0.36" stop-color="#DC45C8"/>
+      <stop offset="0.44" stop-color="#D141E6"/>
+      <stop offset="0.54" stop-color="#D849CC"/>
+      <stop offset="0.62" stop-color="#EC6862"/>
+      <stop offset="0.70" stop-color="#F4782C"/>
+      <stop offset="0.80" stop-color="#F79C5A"/>
+      <stop offset="0.90" stop-color="#FAC7A3"/>
+      <stop offset="1.00" stop-color="#FCE4D3"/>
+    </radialGradient>
+    <!-- Glass tint and edge, top to bottom of the unrotated arrow. -->
+    <linearGradient id="arrowTint" gradientUnits="userSpaceOnUse" x1="0" y1="-63" x2="0" y2="69">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="arrowEdge" gradientUnits="userSpaceOnUse" x1="0" y1="-63" x2="0" y2="69">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.15"/>
+    </linearGradient>
+    <linearGradient id="buttonTint" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.5"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.2"/>
+    </linearGradient>
+    <linearGradient id="buttonEdge" x1="0" y1="0" x2="0" y2="1">
+      <stop offset="0" stop-color="#fff" stop-opacity="0.85"/>
+      <stop offset="1" stop-color="#fff" stop-opacity="0.15"/>
+    </linearGradient>
+    <!-- The arrow's 1.2 pt edge: the 26 pt stroke minus a 23.6 pt one. -->
+    <mask id="arrowEdgeMask" maskUnits="userSpaceOnUse" x="-80" y="-80" width="160" height="160">
+      <path d="M0 56 L0 -50 M-44 -6 L0 -50 L44 -6" fill="none" stroke="#fff" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <path d="M0 56 L0 -50 M-44 -6 L0 -50 L44 -6" fill="none" stroke="#000" stroke-width="23.6" stroke-linecap="round" stroke-linejoin="round"/>
+    </mask>
+    <filter id="glassShadow" x="-50%" y="-50%" width="200%" height="200%">
+      <feDropShadow dx="0" dy="6" stdDeviation="8" flood-color="#000" flood-opacity="0.10"/>
+    </filter>
+  </defs>
+
+  <!-- Background: cream page and the breath gradient, centred on the dial. -->
+  <rect width="375" height="812" fill="#FCE7D8"/>
+  <rect width="375" height="812" fill="url(#glow)"/>
+
+  <!-- Header: badge 12/16 Medium, +0.8 tracking; hero 28/33 Medium, -1 tracking. -->
+  <text x="24" y="74" font-size="12" font-weight="500" letter-spacing="0.8" fill="#5C5C5C">FINDING</text>
+  <text x="24" y="108" font-size="28" font-weight="500" letter-spacing="-1" fill="#19191A">Your bottle</text>
+
+  <!-- Dial: arc from straight ahead round to the bottle (70 degrees). Radius 130. -->
+  <g id="dial">
+    <path d="M187.5 226 A130 130 0 0 1 309.7 311.5" fill="none" stroke="#fff" stroke-opacity="0.7" stroke-width="10" stroke-linecap="round"/>
+    <circle cx="187.5" cy="226" r="8" fill="#fff" fill-opacity="0.45"/>
+    <circle cx="309.7" cy="311.5" r="9" fill="#fff"/>
+    <!-- Arrow: 140 x 140 grid, 26 pt round strokes. Tip (0,-50), tail (0,56), wings (+-44,-6). -->
+    <g id="arrow" transform="translate(187.5 356) rotate(70)" filter="url(#glassShadow)">
+      <path d="M0 56 L0 -50 M-44 -6 L0 -50 L44 -6" fill="none" stroke="url(#arrowTint)" stroke-width="26" stroke-linecap="round" stroke-linejoin="round"/>
+      <rect x="-80" y="-80" width="160" height="160" fill="url(#arrowEdge)" mask="url(#arrowEdgeMask)"/>
+    </g>
+  </g>
+
+  <!-- Reading: money 40/44 Medium, -1.4 tracking. Figure in ink, words at 45%. -->
+  <text x="24" y="616" font-size="40" font-weight="500" letter-spacing="-1.4" fill="#19191A">20<tspan fill-opacity="0.45"> ft</tspan></text>
+  <text x="24" y="660" font-size="40" font-weight="500" letter-spacing="-1.4" fill="#19191A"><tspan fill-opacity="0.45">to your </tspan>right</text>
+
+  <!-- Buttons: 64 pt glass circles. -->
+  <g id="stop" filter="url(#glassShadow)">
+    <circle cx="56" cy="734" r="32" fill="url(#buttonTint)" stroke="url(#buttonEdge)" stroke-width="1.2"/>
+    <path d="M48 726 L64 742 M64 726 L48 742" stroke="#19191A" stroke-width="2.6" stroke-linecap="round"/>
+  </g>
+  <g id="ring" filter="url(#glassShadow)">
+    <circle cx="319" cy="734" r="32" fill="url(#buttonTint)" stroke="url(#buttonEdge)" stroke-width="1.2"/>
+    <path d="M306.5 729.5 h4.5 l6.5 -6 a1 1 0 0 1 1.7 0.7 v19.6 a1 1 0 0 1 -1.7 0.7 l-6.5 -6 h-4.5 a1.5 1.5 0 0 1 -1.5 -1.5 v-6 a1.5 1.5 0 0 1 1.5 -1.5 z" fill="#19191A"/>
+    <path d="M323.5 730 a5 5 0 0 1 0 8" fill="none" stroke="#19191A" stroke-width="2.2" stroke-linecap="round"/>
+    <path d="M327.5 726 a10.5 10.5 0 0 1 0 16" fill="none" stroke="#19191A" stroke-width="2.2" stroke-linecap="round"/>
+  </g>
+</svg>

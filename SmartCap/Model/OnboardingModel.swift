@@ -106,8 +106,16 @@ final class OnboardingModel {
     var isDebugMenuPresented = false
     /// Prototype only: a screen inside the tabs that the app map asked for.
     var appMapTarget: AppMapTarget?
+    /// The shake card is up while this is set; each shake bumps it, which
+    /// keeps the card up a little longer. See SupplyPeek.swift.
+    var supplyPeekToken: Int?
     /// Prototype only: the last screen opened from the app map, shown as "You are here".
     var appMapLastOpened: String?
+    /// Prototype only: the app map is photographing every screen; the
+    /// controller button hides so it isn't in the pictures.
+    var isCapturingScreens = false
+    /// Prototype only: open the debug menu straight onto the app map.
+    var showsAppMapOnOpen = false
     /// Set by `smartcap://dose`; Home scrolls to the dose module and clears it.
     var isDoseFocusRequested = false
     /// Set by `smartcap://checkin`; Home opens the mood check-in and clears it.

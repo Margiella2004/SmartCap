@@ -72,12 +72,38 @@ struct RootView: View {
                 StudyOverlayInstaller(model: model)
             }
         }
-        .onReceive(NotificationCenter.default.publisher(for: .debugShake)) { _ in
-            if PrototypeControls.isAvailable {
+        .overlay {
+            // Prototype: `-gradientLab YES` shows the breathing gradient alone;
+            // `-findDemo YES` plays the light finder on a loop.
+            if PrototypeControls.isAvailable, UserDefaults.standard.bool(forKey: "gradientLab") {
+                BreathGradient()
+            }
+            if PrototypeControls.isAvailable, UserDefaults.standard.bool(forKey: "findDemo") {
+                FindDemoScreen()
+            }
+            // `-stateGallery YES`: every component's states, on one page.
+            if PrototypeControls.isAvailable, UserDefaults.standard.bool(forKey: "stateGallery") {
+                StateGalleryScreen()
+            }
+        }
+        .overlay {
+            // Shake anywhere after onboarding: what's left in the bottle.
+            SupplyPeekOverlay()
+        }
+        .onReceive(NotificationCenter.default.publisher(for: .deviceShake)) { _ in
+            if model.isOnboardingComplete {
+                model.showSupplyPeek()
+            } else if PrototypeControls.isAvailable, ProcessInfo.processInfo.environment["SIMULATOR_DEVICE_NAME"] != nil {
                 model.isDebugMenuPresented = true
             }
         }
         .onOpenURL { model.handle(url: $0) }
+        .task {
+            // `-captureMap YES`: photograph every screen for the app map by itself.
+            guard PrototypeControls.isAvailable, UserDefaults.standard.bool(forKey: "captureMap") else { return }
+            try? await Task.sleep(for: .seconds(2))
+            await model.captureAppMap()
+        }
         .onReceive(NotificationCenter.default.publisher(for: .NSSystemTimeZoneDidChange)) { _ in
             model.timeZoneChanged()
         }
@@ -100,7 +126,7 @@ struct RootView: View {
     @ViewBuilder
     private var controllerButton: some View {
         // During a study the task tab takes this place.
-        if PrototypeControls.isAvailable, !StudyRunner.shared.isActive {
+        if PrototypeControls.isAvailable, !StudyRunner.shared.isActive, !model.isCapturingScreens {
             // A small tab on the right edge, clear of the buttons pinned to the bottom.
             Button { model.isDebugMenuPresented = true } label: {
                 Image(systemName: "slider.horizontal.3")

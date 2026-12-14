@@ -7,6 +7,7 @@ struct DebugMenu: View {
     @State private var eventCount = 0
     @State private var notificationStatus: String?
     @State private var showsCheckIn = false
+    @State private var showsGallery = false
     @State private var participant = ""
     @State private var testMode = true
     @State private var confirmsResetEverything = false
@@ -44,6 +45,18 @@ struct DebugMenu: View {
                             .font(.body.weight(.semibold))
                     }
                     .accessibilityIdentifier("debug.appMap")
+                    Button {
+                        showsGallery = true
+                    } label: {
+                        Label("State gallery", systemImage: "square.grid.2x2")
+                            .font(.body.weight(.semibold))
+                    }
+                    .accessibilityIdentifier("debug.stateGallery")
+                    .fullScreenCover(isPresented: $showsGallery) {
+                        StateGalleryScreen { showsGallery = false }
+                            .environment(model)
+                            .preferredColorScheme(.light)
+                    }
                     NavigationLink("Jump to a screen") { ScreenJumpList() }
                     LabeledContent("Participant") {
                         TextField("P01", text: $participant)
@@ -248,6 +261,8 @@ struct DebugMenu: View {
                 Text("With test mode off, support buttons place real calls and texts, including to 988 and 911.")
             }
             .navigationTitle("State controller")
+            // After "Capture every screen", the menu reopens on the map.
+            .navigationDestination(isPresented: $model.showsAppMapOnOpen) { AppMapScreen() }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .confirmationAction) {

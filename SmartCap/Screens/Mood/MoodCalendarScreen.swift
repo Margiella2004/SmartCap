@@ -220,7 +220,11 @@ struct MoodCalendarScreen: View {
                     if isQuiet {
                         Color.clear
                     } else if let mood {
-                        MoodDayCircle(mood: mood, isFuture: false, isSelected: isSelected, size: Self.circle)
+                        MoodDayCircle(
+                            mood: mood, isFuture: false,
+                            doseTaken: model.dose.state.record(on: day)?.takenAt != nil,
+                            isSelected: isSelected, size: Self.circle
+                        )
                             .padding(-4)
                     } else {
                         Circle()

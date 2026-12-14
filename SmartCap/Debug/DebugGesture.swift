@@ -52,17 +52,17 @@ struct DebugGestureInstaller: UIViewRepresentable {
 }
 
 extension Notification.Name {
-    /// Posted on shake in the Simulator only, where three fingers aren't available.
-    static let debugShake = Notification.Name("debugShake")
+    /// Posted on every shake. After onboarding it brings up the supply card;
+    /// before it, in the Simulator, it still opens the debug menu (three
+    /// fingers aren't available there).
+    static let deviceShake = Notification.Name("deviceShake")
 }
 
-#if targetEnvironment(simulator)
 extension UIWindow {
     open override func motionEnded(_ motion: UIEvent.EventSubtype, with event: UIEvent?) {
         super.motionEnded(motion, with: event)
         if motion == .motionShake {
-            NotificationCenter.default.post(name: .debugShake, object: nil)
+            NotificationCenter.default.post(name: .deviceShake, object: nil)
         }
     }
 }
-#endif

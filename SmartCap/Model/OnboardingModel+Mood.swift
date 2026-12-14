@@ -273,7 +273,7 @@ extension OnboardingModel {
                 item.note = notes[$0 % notes.count]
                 return item
             }
-            var records = dose.state.history.filter { $0.date < day(14) }
+            var records = dose.state.history.filter { $0.date < day(14) || calendar.isDate($0.date, inSameDayAs: today) }
             for back in 1...14 {
                 var record = DoseState.DayRecord(date: day(back))
                 record.takenAt = calendar.date(bySettingHour: 8, minute: [0, 5, 10, 15, 20][back % 5], second: 0, of: day(back))
@@ -287,7 +287,7 @@ extension OnboardingModel {
                 entry(1, 4), entry(2, 2, effects: ["Headache": .moderate]),
                 entry(4, 3, later: true), entry(5, 1), entry(6, 3),
             ]
-            var records = dose.state.history.filter { $0.date < day(7) }
+            var records = dose.state.history.filter { $0.date < day(7) || calendar.isDate($0.date, inSameDayAs: today) }
             for back in 1...6 {
                 var record = DoseState.DayRecord(date: day(back))
                 if back == 3 || back == 5 {
@@ -303,7 +303,8 @@ extension OnboardingModel {
             dose.replaceHistory(records)
         case .emptyWeek:
             moodEntries = []
-            dose.replaceHistory([])
+            // Today's dose stays: the heading reads it from the same state.
+            dose.replaceHistory(dose.state.history.filter { calendar.isDate($0.date, inSameDayAs: today) })
         case .flatFive:
             moodEntries = (1...5).map { entry($0, $0 % 2 == 0 ? 2 : 3) }
         }

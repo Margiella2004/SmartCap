@@ -14,6 +14,18 @@ struct MasterDebugSections: View {
                     Button(status.debugLabel) { model.debugSupply(status) }
                 }
             }
+            Menu("Shake card") {
+                ForEach(SupplyStatus.allCases) { status in
+                    Button(status.debugLabel) {
+                        model.debugSupply(status)
+                        // After the menu has slid away.
+                        Task { @MainActor in
+                            try? await Task.sleep(for: .milliseconds(600))
+                            model.showSupplyPeek()
+                        }
+                    }
+                }
+            }
             Menu("Refill sheet") {
                 ForEach(RefillSheet.allCases) { sheet in
                     Button(sheet.debugLabel) { model.debugRefillSheet(sheet) }

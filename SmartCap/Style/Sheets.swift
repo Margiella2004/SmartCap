@@ -211,6 +211,8 @@ struct InfoTip: View {
 enum TileGlyph: Equatable {
     case line(HL)
     case symbol(String)
+    /// The check-in face for a mood, 1 very low … 5 great.
+    case mood(Int)
 
     @ViewBuilder
     func view(size: CGFloat) -> some View {
@@ -219,6 +221,12 @@ enum TileGlyph: Equatable {
         case .symbol(let name):
             Image(systemName: name)
                 .font(.system(size: size * 0.82, weight: .regular))
+                .frame(width: size, height: size)
+                .accessibilityHidden(true)
+        case .mood(let mood):
+            MoodFaceShape(value: Double(mood))
+                .stroke(style: StrokeStyle(lineWidth: max(size / 17, 1.3), lineCap: .round, lineJoin: .round))
+                .padding(size * 0.08)
                 .frame(width: size, height: size)
                 .accessibilityHidden(true)
         }
