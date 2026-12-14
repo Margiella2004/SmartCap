@@ -6,12 +6,8 @@ extension OnboardingModel {
     enum HomeCard: Equatable {
         case putBottle(surface: String)
         case finishCapSetup
-        case exactSpot
         case pairCap
         case learning(LearnedSuggestion)
-        case bottleMoved(surface: String)
-        case routineChanged
-        case removedAnchor(activity: String, surface: String)
         case refill(daysLeft: Int)
         case trustedContact
 
@@ -19,12 +15,8 @@ extension OnboardingModel {
             switch self {
             case .putBottle: "putBottle"
             case .finishCapSetup: "finishCapSetup"
-            case .exactSpot: "exactSpot"
             case .pairCap: "pairCap"
             case .learning: "learning"
-            case .bottleMoved: "bottleMoved"
-            case .routineChanged: "routineChanged"
-            case .removedAnchor: "removedAnchor"
             case .refill: "refill"
             case .trustedContact: "trustedContact"
             }
@@ -93,11 +85,6 @@ extension OnboardingModel {
         let state = dose.state
         let inWindow = state.schedule.map { $0.contains(ladderNow(now)) && state.phase != .taken } ?? false
         if !inWindow, let suggestion = learnedSuggestion(now: now) { return .learning(suggestion) }
-        if bottleMovedDetected, let spot = chosenSpot { return .bottleMoved(surface: spot.displayName) }
-        if let activity = setup.removedSpotAnchor, let spot = chosenSpot {
-            return .removedAnchor(activity: activity, surface: spot.displayName)
-        }
-        if setup.spotNeedsCheck == true, chosenSpot != nil { return .routineChanged }
         // Running low shows on the Supply tile, not as a card.
         return setupCard
     }
@@ -141,13 +128,6 @@ extension OnboardingModel {
         saveProgress()
     }
 
-    /// Home's cards that open the 3D editor.
-    func openEditorFromHome() {
-        dismissSpotCheck()
-        ensureSpace()
-        focusedRoomID = nil
-        path = [.home, .space]
-    }
 
     /// "Finish cap setup" and "Pair your cap", after onboarding.
     func openCapSetupFromHome(pairing: Bool) {

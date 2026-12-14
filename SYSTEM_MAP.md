@@ -10,12 +10,15 @@ master brief; `TESTING.md` lists launch arguments and debug controls.
 An iPhone prototype (iOS 18, Swift 6, SwiftUI, XcodeGen, no third-party
 dependencies) for fitting a daily medication into an existing routine:
 set up the medication, describe the routine room by room, pair a smart cap,
-optionally scan the home and place routine pins and the dose in AR, then use
-Home, the reminder ladder, the Live Activity, Settings and a mood journal.
+then use Home, the reminder ladder, the Live Activity, Settings and a mood
+journal. The bottle's spot comes from the routine (a premade home model).
 
-Everything is faked except AR placement and the label scan. Cap, Bluetooth,
-scan geometry (always a premade model), location and notifications delivery
-are simulated.
+**December 14, 2026: the home scan, AR placement and 3D space editor were
+removed** (screens, routes, Home cards, debug shortcuts and their tests). The
+last commit that has them is `a65a81f` on `smartcap-v3-user-testing`.
+
+Everything is faked except the label scan. Cap, Bluetooth, the home model
+(always premade), location and notifications delivery are simulated.
 
 ## Targets
 
@@ -23,7 +26,7 @@ are simulated.
 |---|---|---|
 | SmartCap (app) | `SmartCap/`, `Shared/` | The app |
 | SmartCapWidgets | `SmartCapWidgets/`, `Shared/` | Live Activity and Dynamic Island |
-| SmartCapTests | `SmartCapTests/` | Swift Testing unit tests (216) |
+| SmartCapTests | `SmartCapTests/` | Swift Testing unit tests (210) |
 | SmartCapUITests | `SmartCapUITests/` | Mood check-in UI tests (4) |
 | AchooDesignSystem | local package | Brand tokens, type, controls |
 
@@ -33,27 +36,24 @@ App Group `group.smartcap.prototype` joins the app and the widget (`dose.json`).
 
 ```text
 SmartCapApp ── OnboardingModel (one @Observable, injected via environment)
-   │              ├─ extensions: +Setup +Cap +AR +Dose +Plan +Ladder +Home
+   │              ├─ extensions: +Setup +Cap +Dose +Plan +Ladder +Home
    │              │              +Mood +Education +Editor +Changes +Stubs
    │              ├─ services: CapService, ScanService, SpaceStore, EventLog
    │              ├─ RoutineCoordinator (recomputes plan → schedule → DoseStore)
    │              └─ DoseStore (Shared, App Group) ── DoseActivityCenter → Live Activity
 RootView ── NavigationStack(path: [Route]) ── RouteView (route → screen)
-        ├─ fullScreenCover: ScanScreen (scan + AR stages)
         └─ sheets: DebugMenu, AnchorTimeSheet, CheckInScreen, RoutineEditorSheet
 ```
 
 ### Model (`SmartCap/Model/`)
-- `OnboardingModel.swift` (1.3k lines): navigation (`path`, `advance()`), legacy
-  answers, scan state machine (`ScanState`, `startScan`, `finishCurrentRoom`,
-  `finishScan`), 3D space and spot choice, persistence snapshot/restore.
+- `OnboardingModel.swift`: navigation (`path`, `advance()`), legacy answers,
+  the premade space and spot data (`ensureSpace`, `spotOptions`, pins),
+  persistence snapshot/restore.
 - `SetupState.swift`: everything the new onboarding collects (medication draft,
   space type, routine entries, dose position, anchor, trusted contact…).
 - `PlanModel.swift`: brief data model, `RoutineEntry`, `ActivityPin`,
   `BottleSpot`, `SpaceType`, `Plan`.
 - `CapSetup.swift`: `CapStep` (P1–P7, E1–E4), `FitStep`, `CapSetupState`.
-- `ScanStages.swift`: `ScanStage` (`scanning`, `confirm`, `arRoutine`, `arDose`),
-  `ARPlacementState`, furniture strip.
 - `Domain.swift`, `SpaceModel.swift`, `Premade*.swift`, `Recommendation.swift`:
   rooms, objects, premade homes, legacy room/spot recommendation.
 - `Route.swift`: every screen; `Route.setupFlow` is the new onboarding order.
@@ -73,17 +73,17 @@ RootView ── NavigationStack(path: [Route]) ── RouteView (route → scree
 - `ScheduleModel`: `DoseTimeOfDay`, `ClockTime`, `ScheduleAnchor`, `DoseSchedule`.
 
 ### Services (`SmartCap/Services/`)
-`CapService` (mock), `ScanService` (fake, scripted), `ScanSensorMonitor`
-(CoreMotion), `CameraFeed`, `SpaceStore` (JSON in Application Support),
+`CapService` (mock), `ScanService` (now only supplies the premade home model),
+`SpaceStore` (JSON in Application Support),
 `EventLog` (plus the touch heatmap: `Debug/TapRecorder`, `HeatmapExport`, `HeatmapViewer.html`, and the study runner: `Debug/StudyRunner`, `StudyOverlay`; see `TESTING.md`), `Haptics`, `TonePlayer`, `DoseNotifications`,
 `BottleNotificationService`, `LocationService` (faked), `LabelParser`,
 **`TestMode`** (on by default; blocks real calls/texts to 988, 741741, 911,
 contacts and prescriber).
 
-### 3D (`SmartCap/Space/`, `SmartCap/Cap3D/`, `Screens/AR/`)
-SceneKit: `SpaceSceneBuilder/Controller` (editor), `ScanMiniSpaceView` (miniature
-during scan), `BottleSession`, `OrthoCamera`; `CapScene` (Settings cap);
-`ARPlacementView` + `ARSceneController` (real ARKit, still backdrop in Simulator).
+### 3D (`SmartCap/Space/`, `SmartCap/Cap3D/`)
+SceneKit: `SpaceSceneBuilder` and `ScanMiniSpaceView` (the space-type setup
+screen's miniature), `OrthoCamera` (also `SurfacePoint`, used by the spot
+engine); `CapScene` (Settings cap). The editor and AR are gone.
 
 ### Style (`SmartCap/Style/`)
 **Design system v3 (December 12, 2026, see `DESIGN_SYSTEM_V3_PLAN.md`):** the
@@ -113,18 +113,13 @@ Welcome
  → start date → pills → review → watch → reason
  → space type → routine list (+ add-routine sheet, 2 steps) → place dose
  → anchor time → add cap (press / connect / connected) → screw-on → cap tutorial
- → trusted contact
- → scan choice ─ skip → room suggestion → Home
-              └ scan → ready → hold → ScanScreen cover:
-                   per room: scanning → confirm → AR routine pins → (anchor room) AR dose
-                   paused panel (rooms list, edit)
-                 → scan complete → recommended spot (L1) → [3D space] → put it there → Home
+ → "Go to Home" (the spot is saved from the routine's room suggestion) → Home
 Home: week strip, compact dose card → dose module sheet, check-in, Settings
 Mood: check-in → factors → support ending; week so far, day detail
 ```
 
 Legacy routes still exist and are partly reachable from the debug menu:
-`pairing`, `medication`, `timing`, `routine` (older onboarding, using
+`pairing`, `medication`, `timing`, `routine` (older onboarding, ending on Home, using
 `RoutineItem` and `RoomKind`). The new onboarding uses `RoutineEntry` and
 `SpaceRoom` ids. Both models coexist; `syncDose()`/`commitSetup()` bridge them.
 
@@ -132,7 +127,7 @@ Legacy routes still exist and are partly reachable from the debug menu:
 
 - Build: `xcodegen generate` after adding files; then `xcodebuild` (see `TESTING.md`).
 - Launch args (DEBUG or `-prototypeControls YES`): `-jumpTo <route|destination>`,
-  `-prefill apartment|dorm`, `-scanStage confirm|arRoutine|arDose|roomsList`,
+  `-prefill apartment|dorm`,
   `-capStep P1…P7`, `-homeState …`, `-ladderSpeed 60 -anchorSoon YES`, and more.
 - State controller: right-edge "Controls" tab or three-finger double-tap.
 - Sim note: iPhone 17 Pro (402×874) matches Figma frames; avoid `smartcap://`
@@ -147,10 +142,8 @@ Dev Mode → MCP → Allowed directories; the four cap/welcome photos are 1x sta
 
 ## Open threads (December 10, 2026)
 
-- Scanner and AR interactions: waiting for the user's walkthrough; current
-  confirm card, between-rooms card, paused edit and "Resume scanning" are guesses.
 - Full-resolution images from Figma.
 - Figma note: confirm the pill count was read correctly (not done).
 - Team ID for device signing and the Time Sensitive Notifications capability.
-- `AUDIT.md` gaps: AR ghost details, editor intro orbit, motion loops, maquette look.
+- `AUDIT.md` gaps: motion loops, maquette look (its AR and editor items no longer apply).
 - Nothing from the Figma pass is committed; `AGENT_HANDOFF.md`/`TESTING.md` not updated for it.

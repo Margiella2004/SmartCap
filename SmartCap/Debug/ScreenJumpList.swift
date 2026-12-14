@@ -45,16 +45,6 @@ struct ScreenJumpList: View {
                     Text("Cap setup states").textCase(nil)
                 }
             }
-            if query.isEmpty || matches("scan ar room dose ghost rooms") {
-                Section {
-                    Button("H3b · Room scanned") { model.debugScanStage(.confirm(.kitchen)) }
-                    Button("H3c · Place your routine") { model.debugScanStage(.arRoutine(.kitchen)) }
-                    Button("H3e · Your dose in AR") { model.debugScanStage(.arDose(.kitchen)) }
-                    Button("H3d · Rooms list") { model.debugRoomsList() }
-                } header: {
-                    Text("Scan stages").textCase(nil)
-                }
-            }
             if query.isEmpty || matches("home state") {
                 Section {
                     ForEach(OnboardingModel.HomeState.allCases) { state in
@@ -123,11 +113,10 @@ extension OnboardingModel {
     /// Opens a placeholder, with the placeholders before it on the back stack.
     func jump(toPlanned route: Route) {
         isDebugMenuPresented = false
-        isScanPresented = false
         log.record("debug_jump", ["to": route.rawValue])
         // Screens that live after setup open over Home, with the sample person.
         let area = route.catalogued?.area
-        if area == .home || area == .mood || area == .education || route == .fixModel || route == .putItThere {
+        if area == .home || area == .mood || area == .education {
             ensureSampleSetup()
             path = [.home, route]
             return

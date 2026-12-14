@@ -229,118 +229,15 @@ struct OnboardingPartTwoTests {
         #expect(!model.path.contains(.addCap))
     }
 
-    // MARK: After a room's scan
+    // MARK: The editor
 
-    /// A model with the dose placed and the time set, mid-scan.
+    /// A model with the dose placed and the time set.
     private func scanningModel(dorm: Bool = false) -> OnboardingModel {
         let model = makeModel(dorm: dorm)
         model.placeDose(at: 3)
         model.saveAnchor(usual: dorm ? ClockTime(22, 30) : ClockTime(8), weekend: nil, unsure: false)
-        model.debug.fakeAR = true
-        model.debug.askWhichFurniture = .never
         return model
     }
-
-    @Test func theSeedWalkPinsTheRoutineThenShowsTheGhostInTheKitchen() throws {
-        let model = scanningModel()
-        #expect(model.scanRooms == [.bedroom, .bathroom, .kitchen])
-        #expect(model.spotSuggestion?.objectId == "kitchenTable")
-
-        // Bedroom: one activity, no ghost.
-        model.scanStage = .confirm(.bedroom)
-        model.confirmRoom()
-        #expect(model.scanStage == .arRoutine(.bedroom))
-        #expect(model.ar.activityIds.count == 1)
-        model.arConfirmPin()
-        #expect(model.scanStage == .scanning)
-        let wake = try #require(model.setup.activities.first)
-        #expect(model.pins[wake.id] == "nightstand")
-        #expect(model.pinSources[wake.id] == .arAutoAccepted)
-
-        // Kitchen: coffee and breakfast, then the dose.
-        model.scanStage = .confirm(.kitchen)
-        model.confirmRoom()
-        #expect(model.ar.activityIds.count == 2)
-        model.arConfirmPin()
-        model.arConfirmPin()
-        #expect(model.scanStage == .arDose(.kitchen))
-        #expect(model.ar.dose == .intro)
-        #expect(model.doseCardLine == "Right after coffee · around 8:10")
-        model.arShowGhost()
-        #expect(model.ar.dose == .ghost)
-        #expect(model.ghostReason == "Right where you have coffee")
-        model.arKeepDose()
-        #expect(model.chosenSpotID == "kitchenTable")
-        #expect(model.bottleSpotSource == .arGhostAccepted)
-        #expect(model.currentPlan.bottleSpot?.source == .arGhostAccepted)
-        model.arBottleThere(true)
-        #expect(model.bottlePlacedPhysically)
-        #expect(model.scanStage == .scanning)
-        // The ghost only ever appears once.
-        #expect(!model.shouldShowDoseGhost(in: "kitchen"))
-    }
-
-    @Test func theFurnitureStripLetsThePinBeMatchedByHand() throws {
-        let model = scanningModel()
-        model.debug.askWhichFurniture = .always
-        model.scanStage = .confirm(.kitchen)
-        model.confirmRoom()
-        model.arConfirmPin()
-        let strip = try #require(model.ar.strip)
-        #expect(strip.selected == "kitchenTable")
-        #expect(Set(strip.options) == ["kitchenTable", "farCounter", "stoveCounter"])
-        #expect(!strip.autoAccepts)
-        model.arChooseFurniture("farCounter")
-        model.arAcceptFurniture(automatically: false)
-        let coffee = try #require(model.setup.activities.first { $0.name == "Coffee" })
-        #expect(model.pins[coffee.id] == "farCounter")
-        #expect(model.pinSources[coffee.id] == .ar)
-        #expect(model.ar.index == 1)
-    }
-
-    @Test func movingTheGhostToAFlaggedSurfaceIsAllowedAndRecorded() {
-        let model = scanningModel()
-        model.debug.askWhichFurniture = .always
-        model.beginARDose(in: .kitchen)
-        model.arShowGhost()
-        model.arMoveDose()
-        #expect(model.ar.dose == .moving)
-        model.arDropDose()
-        #expect(model.ar.dose == .dropped)
-        model.arChooseFurniture("stoveCounter")
-        model.arAcceptFurniture(automatically: false)
-        #expect(model.ar.dose == .ghost)
-        #expect(model.ghostReason.contains("stove"))
-        model.arKeepDose()
-        #expect(model.chosenSpotID == "stoveCounter")
-        #expect(model.bottleSpotSource == .arMoved)
-        #expect(model.bottleFlaggedOverride)
-    }
-
-    @Test func decidingLaterLeavesTheSpotToTheEditor() {
-        let model = scanningModel()
-        model.beginARDose(in: .kitchen)
-        model.arShowGhost()
-        model.arDecideLater()
-        #expect(model.chosenSpotID == nil)
-        #expect(model.scanStage == .scanning)
-        #expect(model.suggestedSpotName == "kitchen table")
-        model.useSuggestedSpot()
-        #expect(model.bottleSpotSource == .editorGhost)
-    }
-
-    @Test func aBathroomAnchorPutsTheGhostInTheDormRoom() {
-        // Dinner · Kitchenette → Wind down → Brush teeth · Bathroom → [dose] → Go to bed.
-        let model = scanningModel(dorm: true)
-        #expect(model.timeAnchor?.entry.name == "Brush teeth")
-        #expect(model.spotSuggestion?.objectId == "dormNightstand")
-        #expect(model.shouldShowDoseGhost(in: "dormRoom"))
-        #expect(!model.shouldShowDoseGhost(in: "bathroom"))
-        #expect(model.planSpace.rooms.map(\.id) == ["dormRoom", "bathroom", "kitchenette"])
-        #expect(model.roomSuggestionCopy?.body == "On the nightstand, right after you brush your teeth.")
-    }
-
-    // MARK: The editor
 
     @Test func aBottleOnAnotherActivitysSurfaceOffersTheReorder() throws {
         let model = scanningModel()

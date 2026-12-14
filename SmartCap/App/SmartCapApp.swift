@@ -52,13 +52,6 @@ struct SmartCapApp: App {
                            let state = OnboardingModel.HomeState(rawValue: raw) {
                             model.debugHome(state)
                         }
-                        switch defaults.string(forKey: "scanStage") {
-                        case "confirm": model.debugScanStage(.confirm(.kitchen))
-                        case "arRoutine": model.debugScanStage(.arRoutine(.kitchen))
-                        case "arDose": model.debugScanStage(.arDose(.kitchen))
-                        case "roomsList": model.debugRoomsList()
-                        default: break
-                        }
                         // Testing: `-ladderSpeed 60 -anchorSoon YES` plays a whole window in minutes.
                         if defaults.integer(forKey: "ladderSpeed") > 1 {
                             model.setLadderSpeed(defaults.integer(forKey: "ladderSpeed"))

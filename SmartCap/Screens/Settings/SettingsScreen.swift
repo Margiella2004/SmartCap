@@ -384,7 +384,7 @@ struct SettingsScreen: View {
     private var spaceRows: some View {
         section("Where things are") {
             SettingsRow(title: "Your spot", value: dose.state.spotName) {
-                if model.space != nil { model.openEditorFromHome() } else { open(.spot) }
+                open(.spot)
             }
             SettingsRow(
                 title: "Routine",

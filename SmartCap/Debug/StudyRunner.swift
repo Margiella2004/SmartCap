@@ -74,7 +74,6 @@ extension OnboardingModel {
     /// Clears every sheet and cover, so a task starts on a clean screen.
     func studyClearScreens() {
         isDebugMenuPresented = false
-        isScanPresented = false
         checkInRequest = nil
         refillSheet = nil
         contactSheet = nil
@@ -82,7 +81,6 @@ extension OnboardingModel {
         isRefillSetupPresented = false
         isAnchorQuestionPresented = false
         isRoutineEditorPresented = false
-        isRoomsListPresented = false
     }
 
     /// Home, on the Today tab.

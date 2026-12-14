@@ -51,23 +51,6 @@ extension OnboardingModel {
         }
     }
 
-    /// "Scan this room": the scan and the AR placement, for that one room.
-    func scanRoom(_ room: Room) {
-        guard let kind = RoomKind(rawValue: room.id) else { return }
-        isRoomsListPresented = false
-        // The room joins the saved space from the premade model.
-        if var current = space, current.room(room.id) == nil {
-            let template = (setup.spaceType ?? .apartment).model(for: setup.routine)
-            current.rooms.append(room)
-            current.objects += template.objects(in: room.id)
-            space = current
-            (scanService as? FakeScanService)?.space = current
-            spaceRevision += 1
-        }
-        log.record("scan_one_room", ["room": room.id])
-        startScan(redoing: kind)
-    }
-
     // MARK: Time zone
 
     /// The phone moved to another time zone: the next window follows; one that

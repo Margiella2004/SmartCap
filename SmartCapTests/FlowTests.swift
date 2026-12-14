@@ -81,8 +81,6 @@ struct FlowTests {
         let logURL = FileManager.default.temporaryDirectory
             .appendingPathComponent("event-log-\(UUID().uuidString).json")
         let model = OnboardingModel(store: store, log: EventLog(fileURL: logURL))
-        // These cover the scan script itself; the room stages have their own tests.
-        model.usesRoomStages = false
         return model
     }
 
@@ -102,8 +100,8 @@ struct FlowTests {
         #expect(visited.contains(.routineList))
         #expect(visited.contains(.addCap))
         #expect(visited.last == .capTutorial)
-        // Cut for now: time questions, the trusted contact and the room scan.
-        for cut in [Route.medicationSchedule, .placeDose, .anchorTime, .trustedContact, .scanChoice] {
+        // Cut for now: time questions and the trusted contact.
+        for cut in [Route.medicationSchedule, .placeDose, .anchorTime, .trustedContact] {
             #expect(!visited.contains(cut))
         }
         model.finishSetup()
@@ -112,21 +110,11 @@ struct FlowTests {
         #expect(model.scanSkipped)
     }
 
-    @Test func skipPathGoesToRoomSuggestionThenHome() {
-        let model = makeModel()
-        model.path = Route.trail(to: .scanChoice)
-        model.skipScan()
-        #expect(model.currentRoute == .roomSuggestion)
-        #expect(model.scanSkipped)
-        model.advance()
-        #expect(model.currentRoute == .home)
-    }
-
     @Test func finishedOnboardingSurvivesRelaunch() {
         let store = InMemorySpaceStore()
         let first = makeModel(store: store)
-        first.path = Route.trail(to: .placeBottle)
-        first.advance()
+        first.path = Route.trail(to: .capTutorial)
+        first.finishSetup()
 
         let relaunched = makeModel(store: store)
         #expect(relaunched.currentRoute == .home)
@@ -137,8 +125,8 @@ struct FlowTests {
     @Test func resetReturnsToFirstLaunch() {
         let store = InMemorySpaceStore()
         let model = makeModel(store: store)
-        model.path = Route.trail(to: .placeBottle)
-        model.advance()
+        model.path = Route.trail(to: .capTutorial)
+        model.finishSetup()
         model.reset()
         #expect(model.currentRoute == .welcome)
         #expect(model.isOnboardingComplete == false)
@@ -152,13 +140,8 @@ struct FlowTests {
         switch destination {
         case .welcome:
             #expect(model.path.isEmpty)
-        case .scanning:
-            #expect(model.isScanPresented && !model.isScanPaused)
-        case .scanPaused:
-            #expect(model.isScanPresented && model.isScanPaused)
         default:
             #expect(!model.path.isEmpty)
-            #expect(!model.isScanPresented)
         }
     }
 
@@ -221,7 +204,7 @@ struct FlowTests {
     @Test func continuingWithoutACapMovesOn() {
         let model = makePairingModel(.success)
         model.continueWithoutCap()
-        #expect(model.currentRoute == .scanChoice)
+        #expect(model.currentRoute == .home)
         #expect(model.cap == nil)
     }
 
@@ -289,224 +272,6 @@ struct FlowTests {
         #expect(model.routine.first { $0.id == coffee.id }?.room == .livingRoom)
     }
 
-    // MARK: Scan
-
-    private func makeScanModel() -> OnboardingModel {
-        let script = ScanScript(scanningAt: 0.01, coachingAt: 0.02, readyAt: 0.03, autoCompleteAt: 0.06)
-        let logURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        let model = OnboardingModel(
-            scanService: FakeScanService(script: script),
-            store: InMemorySpaceStore(),
-            log: EventLog(fileURL: logURL)
-        )
-        model.roomDoneCardDuration = 0.03
-        model.usesRoomStages = false
-        return model
-    }
-
-    /// Taps "Next" each time a room finishes, until the last room is done.
-    private func walkEveryRoom(_ model: OnboardingModel) async {
-        for _ in 0..<400 where !model.scan.isFinished {
-            if model.scan.isAwaitingNext {
-                model.startNextRoom()
-            }
-            try? await Task.sleep(for: .milliseconds(10))
-        }
-    }
-
-    @Test func scanRoomsFollowTheRoutine() {
-        let model = makeModel()
-        #expect(model.scanRooms == [.bedroom, .bathroom, .kitchen])
-        model.addActivity(name: "Wind down", room: .livingRoom)
-        #expect(model.scanRooms == [.bedroom, .bathroom, .kitchen, .livingRoom])
-    }
-
-    @Test func scanWalksEveryRoomThenShowsTheFinishedModel() async {
-        let model = makeScanModel()
-        model.path = Route.trail(to: .scanHold)
-        model.startScan()
-        #expect(model.isScanPresented)
-        #expect(model.scan.currentRoom == .bedroom)
-
-        await walkEveryRoom(model)
-        #expect(model.scan.completed == [.bedroom, .bathroom, .kitchen])
-
-        // After the last room's "Done" card, the scan closes itself.
-        await wait { !model.isScanPresented }
-        #expect(!model.isScanPresented)
-        #expect(model.currentRoute == .scanComplete)
-        #expect(model.scannedRooms == [.bedroom, .bathroom, .kitchen])
-
-        await model.buildSpace()
-        #expect(model.space == .premade)
-        model.advance()
-        #expect(model.currentRoute == .spot)
-    }
-
-    @Test func theNextRoomWaitsForNext() async {
-        let model = makeScanModel()
-        model.roomDoneCardDuration = 0.2
-        model.startScan()
-
-        // Left alone, the room finishes itself, but the scan stays in it.
-        await wait { model.scan.isAwaitingNext }
-        #expect(model.scan.completed == [.bedroom])
-        #expect(model.scan.currentRoom == .bedroom)
-        #expect(model.scan.nextRoom == .bathroom)
-        #expect(model.scan.celebratedRoom == .bedroom)
-        #expect(model.scan.instruction == "Walk to the bathroom, then tap Next")
-
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(model.scan.currentRoom == .bedroom)
-        #expect(model.scan.completed == [.bedroom])
-
-        model.startNextRoom()
-        #expect(model.scan.currentRoom == .bathroom)
-        #expect(!model.scan.isAwaitingNext)
-        #expect(model.scan.celebratedRoom == nil)
-        #expect(model.scan.roomProgress == 0)
-    }
-
-    @Test func theDoneCardClearsItself() async {
-        let model = makeScanModel()
-        model.startScan()
-        await wait { model.scan.celebratedRoom != nil }
-        #expect(model.scan.celebratedRoom == .bedroom)
-        await wait { model.scan.celebratedRoom == nil }
-        #expect(model.scan.celebratedRoom == nil)
-        #expect(model.scan.isAwaitingNext)
-    }
-
-    @Test func aRoomCannotBeFinishedBeforeItLooksGood() async {
-        let model = makeScanModel()
-        model.startScan()
-        model.finishCurrentRoom()
-        #expect(model.scan.completed.isEmpty)
-
-        await wait { model.scan.canFinishRoom }
-        #expect(model.scan.instruction == "Looks good")
-        model.finishCurrentRoom()
-        #expect(model.scan.completed == [.bedroom])
-        #expect(model.scan.isAwaitingNext)
-        // Finishing twice doesn't count the room twice.
-        model.finishCurrentRoom()
-        #expect(model.scan.completed == [.bedroom])
-
-        model.startNextRoom()
-        #expect(model.scan.currentRoom == .bathroom)
-    }
-
-    @Test func pausingKeepsFinishedRoomsAndRestartsTheCurrentOne() async {
-        let model = makeScanModel()
-        model.startScan()
-        await wait { model.scan.completed.count == 1 }
-        model.startNextRoom()
-        model.pauseScan()
-        #expect(model.isScanPaused)
-        let pausedIn = model.scan.currentRoom
-        #expect(pausedIn == .bathroom)
-
-        try? await Task.sleep(for: .milliseconds(120))
-        #expect(model.scan.completed.count == 1)
-
-        model.resumeScan(restartingRoom: false)
-        #expect(!model.isScanPaused)
-        #expect(model.scan.currentRoom == pausedIn)
-        #expect(!model.scan.canFinishRoom)
-        await walkEveryRoom(model)
-        #expect(model.scan.completed.count == 3)
-    }
-
-    @Test func pausingBetweenRoomsKeepsWaitingForNext() async {
-        let model = makeScanModel()
-        model.startScan()
-        await wait { model.scan.isAwaitingNext }
-        model.pauseScan()
-        // "Next" does nothing while paused.
-        model.startNextRoom()
-        #expect(model.scan.currentRoom == .bedroom)
-
-        model.resumeScan(restartingRoom: false)
-        #expect(model.scan.isAwaitingNext)
-        #expect(model.scan.completed == [.bedroom])
-
-        // "Restart this room" between rooms scans the finished room again.
-        model.pauseScan()
-        model.resumeScan(restartingRoom: true)
-        #expect(!model.scan.isAwaitingNext)
-        #expect(model.scan.completed.isEmpty)
-        #expect(model.scan.currentRoom == .bedroom)
-    }
-
-    @Test func aDeniedCameraHoldsTheScanAndCanSkipToARoomSuggestion() async {
-        let model = makeScanModel()
-        model.path = Route.trail(to: .scanHold)
-        model.debug.simulateCameraDenied = true
-        model.startScan()
-        #expect(model.isScanPresented)
-        #expect(model.scan.isBlockedByCamera)
-
-        try? await Task.sleep(for: .milliseconds(150))
-        #expect(model.scan.roomProgress == 0)
-        #expect(model.scan.completed.isEmpty)
-        #expect(!model.scan.canFinishRoom)
-
-        // Access granted in Settings: the room starts from the beginning.
-        model.debug.simulateCameraDenied = false
-        model.refreshCameraAccess()
-        #expect(!model.scan.isBlockedByCamera)
-        await wait { model.scan.roomProgress > 0 }
-        #expect(model.scan.roomProgress > 0)
-
-        model.debug.simulateCameraDenied = true
-        model.refreshCameraAccess()
-        model.skipScanAfterCameraDenied()
-        #expect(!model.isScanPresented)
-        #expect(model.scanSkipped)
-        #expect(model.currentRoute == .roomSuggestion)
-    }
-
-    @Test func redoingOneRoomReturnsWithoutProcessing() async {
-        let model = makeScanModel()
-        model.path = Route.trail(to: .space)
-        model.startScan(redoing: .kitchen)
-        #expect(model.scan.rooms == [.kitchen])
-        // The other rooms stay built while this one starts again from nothing.
-        #expect(model.scan.builtRooms == [.bedroom, .bathroom])
-        #expect(model.scan.roomProgress == 0)
-        await wait { model.scan.isFinished }
-        #expect(model.scan.builtRooms.contains(.kitchen))
-        model.finishScan()
-        #expect(model.currentRoute == .space)
-        // The 3D space replays this room's build once.
-        #expect(model.rescannedRoomID == "kitchen")
-    }
-
-    @Test func resumingPreservesProgressWhileRestartingResetsIt() async {
-        let script = ScanScript(scanningAt: 0.05, coachingAt: 0.15, readyAt: 0.25, autoCompleteAt: 0.6)
-        let logURL = FileManager.default.temporaryDirectory
-            .appendingPathComponent("event-log-\(UUID().uuidString).json")
-        let model = OnboardingModel(
-            scanService: FakeScanService(script: script),
-            store: InMemorySpaceStore(),
-            log: EventLog(fileURL: logURL)
-        )
-        model.usesRoomStages = false
-        model.startScan()
-        await wait { model.scan.roomProgress >= 0.5 }
-        let progressBeforePause = model.scan.roomProgress
-        model.pauseScan()
-
-        model.resumeScan(restartingRoom: false)
-        #expect(model.scan.roomProgress >= progressBeforePause)
-
-        model.pauseScan()
-        model.resumeScan(restartingRoom: true)
-        #expect(model.scan.roomProgress == 0)
-        #expect(!model.scan.canFinishRoom)
-    }
-
     // MARK: Rooms for activities
 
     @Test(arguments: [
@@ -548,8 +313,6 @@ struct FlowTests {
         ])
         // The dose is never in a room group.
         #expect(!groups.flatMap(\.items).contains { $0.isDose })
-        // The scan still walks the rooms in the same order, leaving out the unassigned.
-        #expect(model.scanRooms == [.bedroom, .bathroom, .kitchen])
 
         let dog = try #require(model.routine.first { $0.name == "Walk the dog" })
         let coffee = try #require(model.routine.first { $0.name == "Coffee" })
@@ -557,17 +320,9 @@ struct FlowTests {
         #expect(model.routineGroups.map(\.summary) == [
             "1 routine · Bedroom", "1 routine · Bathroom", "2 routines · Living room", "1 routine · Kitchen",
         ])
-        #expect(model.scanRooms == [.bedroom, .bathroom, .livingRoom, .kitchen])
 
         model.removeActivities([dog.id])
         #expect(model.routineGroups.first { $0.room == .livingRoom }?.items.map(\.name) == ["Coffee"])
-    }
-
-    @Test func scanRevealsObjectsAsProgressAdvances() async {
-        let model = makeScanModel()
-        model.startScan()
-        await wait { model.scan.detectedObjectName != nil }
-        #expect(model.scan.detectedObjectName != nil)
     }
 
     // MARK: Room suggestion (the skip path)
@@ -603,7 +358,6 @@ struct FlowTests {
     @Test func savingTheSuggestedRoomFinishesOnTheSkipPath() {
         let store = InMemorySpaceStore()
         let model = makeModel(store: store)
-        model.skipScan()
         model.saveSuggestedRoom()
         #expect(model.currentRoute == .home)
         #expect(model.scanSkipped)
@@ -734,13 +488,6 @@ struct SpaceFlowTests {
         #expect(options.map(\.object.id) == ["kitchenTable", "farCounter", "nightstand", "dresser", "sideTable", "tvUnit", "entryTable"])
         #expect(options.allSatisfy { $0.object.flags.isEmpty })
         #expect(options[1].summary == "Kitchen · where you have coffee")
-
-        model.showSpot()
-        model.useSpot("nightstand")
-        #expect(model.chosenSpotID == "nightstand")
-        #expect(model.keptSuggestion == false)
-        #expect(model.currentRoute == .placeBottle)
-        #expect(model.path.suffix(2) == [.spot, .placeBottle])
     }
 
     @Test func aWarnedSurfaceIsNeverRecommended() throws {
@@ -760,43 +507,6 @@ struct SpaceFlowTests {
             let pick = try #require(recommendSpot(routine: routine, space: .premade))
             #expect(pick.object.isBottleSafe && pick.object.flags.isEmpty)
         }
-    }
-
-    @Test func usingTheRecommendedSpotGoesStraightToTheInstruction() {
-        let model = makeModel()
-        model.showSpot()
-        #expect(model.currentRoute == .spot)
-        model.useRecommendedSpot()
-        #expect(model.chosenSpotID == "kitchenTable")
-        #expect(model.keptSuggestion == true)
-        #expect(model.currentRoute == .placeBottle)
-        #expect(model.placementInstruction == "Put your bottle on the kitchen table in your kitchen")
-        // Back goes to the recommendation.
-        #expect(model.path.suffix(2) == [.spot, .placeBottle])
-    }
-
-    @Test func choosingADifferentSpotStartsWithTheBottleOffEverySurface() {
-        let model = makeModel()
-        model.setBottleSpot("kitchenTable")
-        model.showSpot()
-        model.chooseDifferentSpot()
-        #expect(model.currentRoute == .space)
-        #expect(model.chosenSpotID == nil)
-
-        // "Keep it here" does nothing until the bottle is somewhere.
-        model.confirmBottleSpot()
-        #expect(model.currentRoute == .space)
-
-        model.setBottleSpot("nightstand")
-        model.confirmBottleSpot()
-        #expect(model.currentRoute == .placeBottle)
-        #expect(model.keptSuggestion == false)
-        #expect(model.placementInstruction == "Put your bottle on the nightstand in your bedroom")
-        // Back returns to the 3D space, where the bottle still is, not to the recommendation.
-        #expect(model.path.suffix(3) == [.spot, .space, .placeBottle])
-        model.path.removeLast()
-        #expect(model.currentRoute == .space)
-        #expect(model.chosenSpotID == "nightstand")
     }
 
     @Test func warnedSpotsAreFlaggedBeforeTheyAreKept() {
@@ -835,56 +545,6 @@ struct SpaceFlowTests {
         model.pins[coffee.id] = nil
         #expect(!model.isRoomComplete("kitchen"))
         #expect(!model.areAllActivitiesPlaced)
-    }
-}
-
-@Suite("Snapping")
-struct SnapTrackerTests {
-    private let table = SnapTarget(id: "table", point: CGPoint(x: 200, y: 300))
-    private let counter = SnapTarget(id: "counter", point: CGPoint(x: 290, y: 300))
-
-    @Test func snapsInsideSixtyFourPointsAndNotBefore() {
-        var tracker = SnapTracker()
-        var changed = tracker.update(bottle: CGPoint(x: 200, y: 370), targets: [table])
-        #expect(!changed)
-        #expect(tracker.snappedID == nil)
-        changed = tracker.update(bottle: CGPoint(x: 200, y: 360), targets: [table])
-        #expect(changed)
-        #expect(tracker.snappedID == "table")
-    }
-
-    @Test func holdsUntilPastEightyPoints() {
-        var tracker = SnapTracker()
-        _ = tracker.update(bottle: CGPoint(x: 200, y: 310), targets: [table])
-        // Between 64 and 80 points away it stays snapped: no flicker at the edge.
-        var changed = tracker.update(bottle: CGPoint(x: 200, y: 375), targets: [table])
-        #expect(!changed)
-        #expect(tracker.snappedID == "table")
-        changed = tracker.update(bottle: CGPoint(x: 200, y: 385), targets: [table])
-        #expect(changed)
-        #expect(tracker.snappedID == nil)
-    }
-
-    @Test func hopsToANeighbourOnlyWhenClearlyCloser() {
-        var tracker = SnapTracker()
-        _ = tracker.update(bottle: CGPoint(x: 200, y: 300), targets: [table, counter])
-        #expect(tracker.snappedID == "table")
-        // Halfway between the two: stays put.
-        var changed = tracker.update(bottle: CGPoint(x: 248, y: 300), targets: [table, counter])
-        #expect(!changed)
-        #expect(tracker.snappedID == "table")
-        // Clearly nearer the counter: hops across.
-        changed = tracker.update(bottle: CGPoint(x: 262, y: 300), targets: [table, counter])
-        #expect(changed)
-        #expect(tracker.snappedID == "counter")
-    }
-
-    @Test func nothingSnapsWithNoTargets() {
-        var tracker = SnapTracker()
-        _ = tracker.update(bottle: CGPoint(x: 200, y: 300), targets: [table])
-        let changed = tracker.update(bottle: CGPoint(x: 200, y: 300), targets: [])
-        #expect(changed)
-        #expect(tracker.snappedID == nil)
     }
 }
 

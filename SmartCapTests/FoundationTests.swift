@@ -79,7 +79,7 @@ struct FoundationTests {
     }
 
     @Test func builtScreensAreNotPlanned() {
-        for route in [Route.welcome, .home, .space, .scanChoice] {
+        for route in [Route.welcome, .home, .pairing, .routine] {
             #expect(route.planned == nil)
         }
     }

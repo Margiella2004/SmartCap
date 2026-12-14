@@ -132,42 +132,6 @@ struct DebugMenu: View {
                     Text("The alternative routine puts the dose right after brushing teeth, to test the recommendation fallbacks. The cap setting applies to pairing.")
                 }
 
-                Section {
-                    Picker("Scan speed", selection: $model.debug.scanSpeed) {
-                        Text("×1").tag(1.0)
-                        Text("×3").tag(3.0)
-                    }
-                    .pickerStyle(.segmented)
-                    .accessibilityLabel("Scan speed")
-
-                    Toggle("Require phone motion", isOn: $model.debug.requireScanMotion)
-                        .disabled(!ScanSensorMonitor.isAvailable)
-
-                    Toggle("Simulate camera denied", isOn: $model.debug.simulateCameraDenied)
-
-                    Button("Trigger \"Scan paused\"") {
-                        model.isDebugMenuPresented = false
-                        model.pauseScan()
-                    }
-                    .disabled(!model.isScanPresented || model.scan.isFinished)
-
-                    Toggle("Show snap radii", isOn: $model.debug.showSnapRadii)
-                    Button("Load the flagged-surface routine") { model.loadProfile(.flaggedAnchor) }
-                    Button("Show \"Your routine changed\" card") {
-                        model.ensureSampleSetup()
-                        model.setup.spotNeedsCheck = true
-                        model.setup.setupCompletedAt = Calendar.current.date(byAdding: .day, value: -10, to: Date())
-                        model.isDebugMenuPresented = false
-                        model.path = [.home]
-                    }
-                } header: {
-                    header("Scan, AR and editor")
-                } footer: {
-                    Text(ScanSensorMonitor.isAvailable
-                        ? "When motion is required, panning the phone advances the scan. \"Scan paused\" is available while scanning."
-                        : "\"Scan paused\" is available while the scan is on screen.")
-                }
-
                 MasterDebugSections()
 
                 DoseDebugSections()
@@ -366,7 +330,7 @@ struct StyleSamples: View {
                 }
 
                 Card(isEmphasised: true) {
-                    Text("Scan your space").font(.rowTitle)
+                    Text("Your routine").font(.rowTitle)
                     HelperText("An emphasised card has a black outline.")
                 }
                 Card {

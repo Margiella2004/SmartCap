@@ -82,29 +82,9 @@ struct MasterDebugSections: View {
         }
 
         Section {
-            Toggle("Fake AR (still backdrop)", isOn: $model.debug.fakeAR)
-            Picker("AR picker", selection: $model.debug.fixedARPicker) {
-                Text("Carousel").tag(false)
-                Text("Fixed").tag(true)
-            }
-            Picker("Ask which furniture", selection: $model.debug.askWhichFurniture) {
-                ForEach(FurnitureQuestion.allCases) { Text($0.label).tag($0) }
-            }
-            Toggle("Dose ghost in AR", isOn: $model.debug.arDoseGhost)
-            Toggle("No furniture detected", isOn: $model.debug.noFurnitureDetected)
-            Menu("Jump to a scan stage") {
-                Button("H3b · Room scanned") { model.debugScanStage(.confirm(.kitchen)) }
-                Button("H3c · Place your routine") { model.debugScanStage(.arRoutine(.kitchen)) }
-                Button("H3e · Your dose in AR") { model.debugScanStage(.arDose(.kitchen)) }
-                Button("H3d · Rooms list") { model.debugRoomsList() }
-                Button("H5 · Processing") { model.jump(toPlanned: .processing) }
-                Button("Fix your model") { model.jump(toPlanned: .fixModel) }
-            }
             Toggle("Bottle was moved", isOn: $model.bottleMovedDetected)
         } header: {
-            Text("Scan stages and AR").textCase(nil)
-        } footer: {
-            Text("The Simulator has no AR, so it always uses the still backdrop.")
+            Text("Bottle").textCase(nil)
         }
 
         Section {
@@ -229,35 +209,4 @@ extension OnboardingModel {
         path = [.home, route]
     }
 
-    /// Opens the scan on one of the stages that follow a room.
-    func debugScanStage(_ stage: ScanStage) {
-        isDebugMenuPresented = false
-        ensureSampleSetup()
-        isOnboardingComplete = false
-        chosenSpotID = nil
-        pins = [:]
-        path = Route.trail(to: .scanHold)
-        startScan()
-        guard let room = stage.room else { return }
-        if let index = scan.rooms.firstIndex(of: room) {
-            scan.index = index
-            scan.completed = Array(scan.rooms.prefix(index + 1))
-        }
-        pauseScanScript()
-        switch stage {
-        case .confirm: scanStage = stage
-        case .arRoutine: beginARRoutine(in: room)
-        case .arDose:
-            beginARRoutine(in: room)
-            beginARDose(in: room)
-        case .scanning: break
-        }
-    }
-
-    func debugRoomsList() {
-        debugScanStage(.confirm(.kitchen))
-        confirmedRooms = scan.completed
-        scanStage = .scanning
-        isRoomsListPresented = true
-    }
 }

@@ -8,14 +8,6 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     case medication       // C
     case timing           // D
     case routine          // E
-    case scanChoice       // F
-    case roomSuggestion   // G
-    case scanReady        // H1
-    case scanHold         // H2
-    case scanComplete     // H5
-    case spot             // L1: the recommended spot
-    case space            // L2: the 3D space, for choosing a different spot
-    case placeBottle      // L3
     case home             // M
 
     // Screens from the master brief that aren't built yet. Each shows a
@@ -25,8 +17,6 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     case medicationStart, medicationPills, medicationReview, medicationWatch
     case reason, spaceType, routineList, placeDose, anchorTime
     case addCap, screwOn, capTutorial, trustedContact
-    case roomScanned, arRoutine, arDose, roomsList, processing
-    case fixModel, putItThere
     case reminder, support
     case moodCheckIn, moodFactors, moodConfirm, weekSoFar, dayDetail
     case phaseSheet, thisWeek, feelingNothing, prescriberSummary
@@ -48,9 +38,6 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
         case .medication: 0.25
         case .timing: 0.5
         case .routine: 0.75
-        case .scanChoice: 1
-        case .scanReady: 0.5
-        case .scanHold: 1
         default: nil
         }
     }
@@ -72,26 +59,15 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
 
     /// The back stack that leads to a route, so jumping from the debug menu still lets you go back.
     static func trail(to route: Route) -> [Route] {
-        let setup: [Route] = [.pairing, .medication, .timing, .routine, .scanChoice]
+        let setup: [Route] = [.pairing, .medication, .timing, .routine]
         if route == .labelScan || route == .addMedication { return [.scanIntro, route] }
         if let index = setupFlow.firstIndex(of: route) { return Array(setupFlow[...index]) }
-        if route == .processing { return [.processing] }
         if route.planned != nil { return PlannedScreen.trail(to: route) }
         switch route {
         case .welcome: return []
         case .home: return [.home]
-        case .pairing, .medication, .timing, .routine, .scanChoice:
+        case .pairing, .medication, .timing, .routine:
             return Array(setup.prefix { $0 != route }) + [route]
-        case .roomSuggestion: return setup + [.roomSuggestion]
-        case .scanReady: return setup + [.scanReady]
-        case .scanHold: return setup + [.scanReady, .scanHold]
-        case .scanComplete: return setup + [.scanComplete]
-        case .processing: return [.processing]
-        case .spot: return setup + [.scanComplete, .spot]
-        case .space: return setup + [.scanComplete, .spot, .space]
-        // Going back from the instruction lands on whichever screen picked the spot.
-        // This is the recommendation's version; "Keep it here" adds `.space` itself.
-        case .placeBottle: return setup + [.scanComplete, .spot, .placeBottle]
         default: return [route]
         }
     }
@@ -124,9 +100,7 @@ enum PairingStatus: String, Sendable {
 /// Everything the debug menu can jump to, including states that share a route.
 enum DebugDestination: String, CaseIterable, Identifiable, Sendable {
     case welcome, pairConnect, pairConnecting, pairConnected, pairNotFound
-    case medication, timing, routine, scanChoice, roomSuggestion
-    case scanReady, scanHold, scanning, scanPaused, scanComplete
-    case space, pinning, spotReveal, spotChoose, placeBottle
+    case medication, timing, routine
     case home, homeSkipped
 
     var id: String { rawValue }
@@ -141,20 +115,8 @@ enum DebugDestination: String, CaseIterable, Identifiable, Sendable {
         case .medication: "C · Medication"
         case .timing: "D · When you take it"
         case .routine: "E · Your routine"
-        case .scanChoice: "F · Scan your space?"
-        case .roomSuggestion: "G · Room suggestion"
-        case .scanReady: "H1 · Get ready"
-        case .scanHold: "H2 · Hold it like this"
-        case .scanning: "H3 · Scanning"
-        case .scanPaused: "H4 · Scan paused"
-        case .scanComplete: "H5 · Scan complete"
-        case .space: "J · Your 3D space"
-        case .pinning: "K · Inside a room"
-        case .spotReveal: "L1 · Recommended spot"
-        case .spotChoose: "L2 · Choose a different spot"
-        case .placeBottle: "L3 · Put it there now"
         case .home: "M · Home"
-        case .homeSkipped: "M · Home, scan skipped"
+        case .homeSkipped: "M · Home, no exact spot"
         }
     }
 }

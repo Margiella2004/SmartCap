@@ -290,8 +290,9 @@ struct SetupTests {
         let first = OnboardingModel(store: store, log: EventLog(fileURL: logURL))
         first.prefillSetup(dorm: true)
         first.setReason("For my family")
-        first.path = Route.trail(to: .placeBottle)
-        first.advance()
+        // "Go to Home" at the end of the cap tutorial.
+        first.path = Route.trail(to: .capTutorial)
+        first.finishSetup()
 
         let second = OnboardingModel(store: store, log: EventLog(fileURL: logURL))
         #expect(second.setup.reason == "For my family")

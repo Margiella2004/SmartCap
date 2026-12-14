@@ -51,7 +51,6 @@ extension OnboardingModel {
         contactSheet = nil
         isContactSetupPresented = false
         isRefillSetupPresented = false
-        isRoomsListPresented = false
         isRoutineEditorPresented = false
         isAnchorQuestionPresented = false
         supplyPeekToken = nil
@@ -62,7 +61,6 @@ extension OnboardingModel {
     fileprivate func openFromMap(_ title: String, _ body: (OnboardingModel) -> Void) {
         appMapLastOpened = title
         isDebugMenuPresented = false
-        isScanPresented = false
         body(self)
     }
 

@@ -182,7 +182,7 @@ struct DailyUseTests {
         #expect(model.setup.scheduleAnchor?.usualTime == ClockTime(8))
     }
 
-    @Test func aRoutineChangeThatMovesTheSpotAsksToCheckIt() {
+    @Test func aRoutineChangeThatMovesTheSpotFlagsIt() {
         let model = makeModel()
         model.ladderEpoch = (Date(), day(20, 14))
         model.setup.setupCompletedAt = day(1, 9)
@@ -194,10 +194,9 @@ struct DailyUseTests {
         model.placeDose(at: 1)
         model.routineEdited()
         #expect(model.setup.spotNeedsCheck == true)
-        #expect(model.homeCard() == .routineChanged)
         #expect(model.chosenSpotID == "kitchenTable")
         model.dismissSpotCheck()
-        #expect(model.homeCard() == nil)
+        #expect(model.setup.spotNeedsCheck == nil)
     }
 
     // MARK: The mood journal

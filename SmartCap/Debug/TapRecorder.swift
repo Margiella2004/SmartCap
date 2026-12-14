@@ -377,21 +377,9 @@ struct TapRecorderInstaller: UIViewRepresentable {
 
 extension OnboardingModel {
     /// The heatmap's name for what is on screen, e.g. "medicationPills",
-    /// "home.today", "home.refill.pickedUp" or "scan.arDose.kitchen".
+    /// "home.today", "home.refill.pickedUp".
     var tapScreen: TapRecorder.Screen? {
         if isDebugMenuPresented { return nil }
-        if isScanPresented {
-            if isRoomsListPresented { return .init(name: "scan.roomsList", presentedLayers: 2) }
-            if isRoutineEditorPresented { return .init(name: "scan.routineEditor", presentedLayers: 2) }
-            if isAnchorQuestionPresented { return .init(name: "scan.anchorQuestion", presentedLayers: 2) }
-            let stage = switch scanStage {
-            case .scanning: "scanning"
-            case .confirm(let room): "confirm.\(room.rawValue)"
-            case .arRoutine(let room): "arRoutine.\(room.rawValue)"
-            case .arDose(let room): "arDose.\(room.rawValue)"
-            }
-            return .init(name: "scan." + stage, presentedLayers: 1)
-        }
         if checkInRequest != nil { return .init(name: "checkIn", presentedLayers: 1) }
         if isRoutineEditorPresented { return .init(name: "routineEditor", presentedLayers: 1) }
         if isAnchorQuestionPresented { return .init(name: "anchorQuestion", presentedLayers: 1) }

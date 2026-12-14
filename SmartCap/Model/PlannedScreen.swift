@@ -99,27 +99,6 @@ struct PlannedScreen: Equatable, Sendable {
         PlannedScreen(route: .trustedContact, code: "§11", title: "Who could you reach out to on a hard day?",
                       area: .onboarding, brief: "Part 4, section 11", milestone: 5),
 
-        // Scan and AR, Part 6.
-        PlannedScreen(route: .roomScanned, code: "H3b", title: "Does this look right?", area: .scan,
-                      brief: "Part 6, H3b", milestone: 7, states: ["Looks right", "Rescan this room"]),
-        PlannedScreen(route: .arRoutine, code: "H3c", title: "Place your routine", area: .scan,
-                      brief: "Part 6, H3c and H3c-2", milestone: 8,
-                      states: ["Carousel picker", "Fixed picker", "Edit sheet", "H3c-2 · Which furniture is this?"]),
-        PlannedScreen(route: .arDose, code: "H3e", title: "Your dose in AR", area: .scan,
-                      brief: "Part 6, H3e", milestone: 8,
-                      states: ["Ghost bottle", "Keep it here", "Move", "Put your bottle here now?", "Decide later"]),
-        PlannedScreen(route: .roomsList, code: "H3d", title: "Rooms list", area: .scan,
-                      brief: "Part 6, H3d", milestone: 8),
-        PlannedScreen(route: .processing, code: "H5", title: "Mapping your space", area: .scan,
-                      brief: "Part 6, H5", milestone: 7),
-
-        // 3D editor, Part 7.
-        PlannedScreen(route: .fixModel, code: "Mode 5", title: "Fix your model", area: .editor,
-                      brief: "Part 7, section 3", milestone: 9,
-                      states: ["Change category", "Remove", "Rescan this room"]),
-        PlannedScreen(route: .putItThere, code: "§9", title: "Put your bottle on the kitchen table", area: .editor,
-                      brief: "Part 7, section 9", milestone: 9),
-
         // Home and Settings, Parts 5 and 9.
         PlannedScreen(route: .reminder, code: "5.8", title: "Reminder", area: .home,
                       brief: "Part 5, section 5.8", milestone: 13,

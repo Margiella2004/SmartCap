@@ -3,15 +3,6 @@ import Foundation
 /// The 3D editor after the scan (Part 7): the suggested spot, saving,
 /// "Put it there now", and "Fix your model".
 extension OnboardingModel {
-    /// H5 has finished: into the 3D editor.
-    func openEditorAfterScan() {
-        ensureSpace()
-        planChanged(.space)
-        focusedRoomID = nil
-        log.record("editor_mode", ["mode": "overview"])
-        path = Route.trail(to: .space)
-    }
-
     /// Tapping the suggestion: the bottle goes straight onto it.
     func useSuggestedSpot() {
         guard let suggestion = spotSuggestion else { return }
@@ -66,11 +57,7 @@ extension OnboardingModel {
         bottleReminderPending = !isThere
         log.record("bottle_placed_physically", ["there": String(isThere), "from": "editor"])
         planChanged(.bottle)
-        if isOnboardingComplete {
-            if path.last == .placeBottle || path.last == .putItThere { path.removeLast() }
-        } else {
-            finishOnboarding()
-        }
+        if !isOnboardingComplete { finishOnboarding() }
     }
 
     // MARK: Fix your model
@@ -145,7 +132,7 @@ extension OnboardingModel {
         let roomPhrase = setup.spaceType?.choice == .dorm && room.id == "dormRoom"
             ? "your dorm room" : "the \(room.name.lowercased())"
         let title = "Keep it in \(roomPhrase), on the \(object.displayName)"
-        let spotAnchor = arEntry(suggestion.spotAnchorActivityId)
+        let spotAnchor = setup.routine.first { $0.id == suggestion.spotAnchorActivityId }
         guard let anchor = timeAnchor else { return (title, "Somewhere you'll see it every \(time.noun).") }
         let side = anchor.relation == .before ? "right after" : "right before"
         if let spotAnchor, spotAnchor.id != anchor.entry.id {
@@ -154,5 +141,26 @@ extension OnboardingModel {
         }
         let when = anchor.relation == .before ? "right before your dose" : "right after your dose"
         return (title, "Near where you \(AnchorCopy.plain(for: anchor.entry.name)), \(when). Somewhere you'll see it every \(time.noun).")
+    }
+}
+
+extension OnboardingModel {
+    /// The routine changed in the editor: save it, re-plan, and ask about the
+    /// time again if the dose's anchor needs one.
+    func routineEdited() {
+        let needsQuestion = ScheduleEngine.needsTimeQuestion(routine: setup.routine, anchor: setup.scheduleAnchor)
+        commitSetup()
+        planChanged(.routine)
+        // The saved spot stays, but it may no longer be near the dose.
+        if isOnboardingComplete, let spot = chosenSpotID, let suggestion = spotSuggestion {
+            setup.spotNeedsCheck = suggestion.objectId != spot ? true : nil
+            saveProgress()
+        }
+        if needsQuestion, setup.dosePosition != nil {
+            Task { @MainActor in
+                do { try await Task.sleep(for: .seconds(0.3)) } catch { return }
+                self.isAnchorQuestionPresented = true
+            }
+        }
     }
 }

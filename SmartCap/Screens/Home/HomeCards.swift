@@ -21,12 +21,6 @@ struct HomeCardView: View {
                 body: "Check that your cap is on tight, so it can count your pills.",
                 primary: ("Finish", { model.openCapSetupFromHome(pairing: false) })
             )
-        case .exactSpot:
-            simple(
-                title: "Find a better spot for your bottle",
-                body: "Scan your space once and we'll show you where it's easiest to remember.",
-                primary: ("Scan my space", { model.chooseScan() })
-            )
         case .pairCap:
             simple(
                 title: "Pair your cap",
@@ -35,27 +29,6 @@ struct HomeCardView: View {
             )
         case .learning(let suggestion):
             LearningCard(suggestion: suggestion, onToast: onToast)
-        case .bottleMoved(let surface):
-            simple(
-                title: "Did your bottle move?",
-                body: "Your cap noticed it was picked up for a while.",
-                primary: ("Update the spot", { model.openEditorFromHome() }),
-                secondary: ("It's still on the \(surface)", { model.dismissSpotCheck() })
-            )
-        case .routineChanged:
-            simple(
-                title: "Your routine changed",
-                body: "Check your bottle's spot?",
-                primary: ("Check the spot", { model.openEditorFromHome() }),
-                secondary: ("Keep it", { model.dismissSpotCheck() })
-            )
-        case .removedAnchor(let activity, let surface):
-            simple(
-                title: "You removed \(activity)",
-                body: "Your bottle is still on the \(surface). Keep it there?",
-                primary: ("Keep", { model.dismissSpotCheck() }),
-                secondary: ("See a new spot", { model.openEditorFromHome() })
-            )
         case .refill(let daysLeft):
             simple(
                 title: daysLeft <= 3 ? "\(max(daysLeft, 0)) days of pills left" : "About a week of pills left",

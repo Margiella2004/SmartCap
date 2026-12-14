@@ -38,7 +38,7 @@ extension SettingsScreen {
                 infoPage("Your spot", rows: [
                     ("Surface", dose.state.spotName),
                     ("Room", dose.state.roomName),
-                ], note: "To move your bottle somewhere else, redo the scan from Settings.")
+                ], note: "Picked from your routine, near where you take your dose.")
             case .reminder:
                 ReminderSettingsView(onQuietHours: { open(.quietHours) })
             case .support(let kind):

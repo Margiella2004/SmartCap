@@ -31,19 +31,11 @@ struct RootView: View {
         }
         .animation(.cap, value: route)
         .overlay(alignment: .trailing) { controllerButton }
-        .fullScreenCover(isPresented: $model.isScanPresented) {
-            ScanScreen()
-                .environment(model)
-                .overlay(alignment: .trailing) { controllerButton }
-                .sheet(isPresented: debugMenuBinding(overScan: true)) {
-                    DebugMenu().environment(model)
-                }
-        }
-        .sheet(isPresented: debugMenuBinding(overScan: false)) {
+        .sheet(isPresented: $model.isDebugMenuPresented) {
             DebugMenu().environment(model)
         }
         .sheet(isPresented: Binding(
-            get: { model.isAnchorQuestionPresented && !model.isScanPresented && !model.isRoutineEditorPresented },
+            get: { model.isAnchorQuestionPresented && !model.isRoutineEditorPresented },
             set: { model.isAnchorQuestionPresented = $0 }
         )) {
             AnchorTimeSheet(offersNotNow: true, source: "routine").environment(model)
@@ -55,10 +47,7 @@ struct RootView: View {
                 .presentationCornerRadius(0)
                 .presentationDragIndicator(.visible)
         }
-        .sheet(isPresented: Binding(
-            get: { model.isRoutineEditorPresented && !model.isScanPresented },
-            set: { model.isRoutineEditorPresented = $0 }
-        )) {
+        .sheet(isPresented: $model.isRoutineEditorPresented) {
             RoutineEditorSheet().environment(model)
         }
         .background {
@@ -142,15 +131,6 @@ struct RootView: View {
             .offset(y: 110)
         }
     }
-
-    /// A sheet can't be presented from under the scan cover, so the debug menu is
-    /// attached in both places and each one only answers for its own layer.
-    private func debugMenuBinding(overScan: Bool) -> Binding<Bool> {
-        Binding(
-            get: { model.isDebugMenuPresented && model.isScanPresented == overScan },
-            set: { if !$0 { model.isDebugMenuPresented = false } }
-        )
-    }
 }
 
 /// Maps a route to its screen, and records the screen view.
@@ -161,12 +141,12 @@ struct RouteView: View {
 
     var body: some View {
         screen
-            .toolbarVisibility(route == .home || route == .space || route.usesCapFrame ? .hidden : .automatic, for: .navigationBar)
+            .toolbarVisibility(route == .home || route.usesCapFrame ? .hidden : .automatic, for: .navigationBar)
             .navigationTitle("")
             .navigationBarTitleDisplayMode(.inline)
             .navigationBarBackButtonHidden(true)
             .toolbar {
-                if route != .home, route != .scanComplete, route != .welcome, !model.path.isEmpty {
+                if route != .home, route != .welcome, !model.path.isEmpty {
                     ToolbarItem(placement: .topBarLeading) {
                         BackCircle {
                             if !model.path.isEmpty { model.path.removeLast() }
@@ -200,14 +180,6 @@ struct RouteView: View {
         case .medication: MedicationScreen()
         case .timing: TimingScreen()
         case .routine: RoutineScreen()
-        case .scanChoice: ScanChoiceScreen()
-        case .roomSuggestion: RoomSuggestionScreen()
-        case .scanReady: ScanReadyScreen()
-        case .scanHold: ScanHoldScreen()
-        case .scanComplete: ScanCompleteScreen()
-        case .spot: RecommendedSpotScreen()
-        case .space: SpaceScreen()
-        case .placeBottle: PlaceBottleScreen()
         case .home: MainTabScreen()
         case .scanIntro: ScanIntroScreen()
         case .refillMethod:
@@ -235,9 +207,6 @@ struct RouteView: View {
         case .screwOn: ScrewOnScreen()
         case .capTutorial: CapTutorialScreen()
         case .trustedContact: TrustedContactScreen()
-        case .processing: ProcessingScreen()
-        case .putItThere: PlaceBottleScreen()
-        case .fixModel: SheetHost { FixModelSheet() }
         case .reminder: StandaloneSettingsPage { ReminderSettingsView() }
         case .support:
             StandaloneSettingsPage {
