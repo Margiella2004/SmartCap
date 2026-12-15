@@ -41,6 +41,9 @@ To get to Home without going through setup: debug menu â–¸ "Jump to a screen" â–
 
 ## Live Activity
 
+Switched off since December 15, 2026 (see REMOVED_FEATURES.md), so none of this
+shows until `DoseActivityCenter.isRetired` is `false`.
+
 Live Activities need a real iPhone or a recent Simulator, and "Live Activities"
 allowed for the app in iOS Settings.
 

@@ -83,6 +83,11 @@ extension DoseActivityAttributes.ContentState {
 final class DoseActivityCenter {
     static let shared = DoseActivityCenter()
 
+    /// Taken out on December 15, 2026: the lock screen card predates design
+    /// system v3 and doesn't match the black shake card (`SupplyPeekCard`).
+    /// Nothing starts it until it's redrawn in that style.
+    static let isRetired = true
+
     /// True while an activity is on the lock screen.
     private(set) var isRunning = false
     @ObservationIgnored private var lastPhase: DoseState.Phase?
@@ -95,13 +100,15 @@ final class DoseActivityCenter {
     }
 
     func refresh() {
-        isRunning = !live.isEmpty
+        // Clears a card left over from before it was taken out.
+        if Self.isRetired, !live.isEmpty { end() }
+        isRunning = !live.isEmpty && !Self.isRetired
     }
 
     /// Shows the activity now. Does nothing if one is already up.
     @discardableResult
     func start(_ state: DoseState) -> Bool {
-        guard live.isEmpty, ActivityAuthorizationInfo().areActivitiesEnabled else {
+        guard !Self.isRetired, live.isEmpty, ActivityAuthorizationInfo().areActivitiesEnabled else {
             refresh()
             return isRunning
         }

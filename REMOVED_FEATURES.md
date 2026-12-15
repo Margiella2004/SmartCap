@@ -144,3 +144,24 @@ The "Device: Name, firmware, remove bottle" row on the Your bottle screen opened
 ## Your bottle (bottle controls) screen (removed 2026-12-14)
 
 `ControlScreen`: the bottle's state, round Find / Light / Sound buttons, then Where is it, Quiet for today, Battery and Tablets. The user said it was never used. Its doors went with it: the battery chip on Home (now a plain label), "Bottle controls" in the Location tile's menu, and the app-map node. Light and Sound stay in Settings, Find my bottle stays on the Location tile, and the recount/refill page stays on the Supply tile. "Quiet for today" had no other place and is gone. `RoundControl` was only used there and was removed too.
+
+## Dose card on the lock screen (Live Activity)
+
+Taken out December 15, 2026. The user: it doesn't look like the Live Activity
+in the design system. The approved style is the black shake card
+(`SupplyPeekCard`, pictures in `design/supply-peek/`): black card, white
+figure, purple action, white button.
+
+### What it did
+
+A purple card on the lock screen and in the Dynamic Island while a dose was
+due: "Please take your medication", pills left, four dots, "Pause alert" and
+"I took it". Home showed "Showing on your lock screen · Turn off". When the
+cap rang, it also sent a "Your cap is ringing" alert.
+
+### Where the code is
+
+Still in the app, switched off: `DoseActivityCenter.isRetired` in
+`Shared/DoseActivity.swift`. The drawing is in
+`SmartCapWidgets/DoseLiveActivity.swift`. Redraw it, then set the switch to
+`false`. The normal reminder notifications are unchanged.
