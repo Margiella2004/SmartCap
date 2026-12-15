@@ -74,6 +74,11 @@ struct MoodEntry: Codable, Equatable, Sendable, Identifiable {
     var phase: TreatmentPhase
     /// Filled in for an earlier day.
     var addedLater = false
+    /// "Still noticing it?" answered No that day: tracking stopped
+    /// (SymptomTracker). Optional so older check-ins still load.
+    var symptomsClosed: [String]?
+    /// "Still noticing it?" answered Yes that day: the None count restarts.
+    var symptomsKept: [String]?
 
     var id: Date { date }
 }
@@ -83,9 +88,15 @@ enum SupportTier: Int, Codable, Comparable, CaseIterable, Sendable {
     case okay = 0
     case lowDay = 1
     case lowForAWhile = 2
-    case needsHelpNow = 3
 
     static func < (a: SupportTier, b: SupportTier) -> Bool { a.rawValue < b.rawValue }
+
+    /// Entries saved before December 14, 2026 may hold tier 3 ("needs help
+    /// now", removed with the crisis lines): they read as tier 2.
+    init(from decoder: Decoder) throws {
+        let raw = try decoder.singleValueContainer().decode(Int.self)
+        self = SupportTier(rawValue: min(max(raw, 0), 2)) ?? .okay
+    }
 }
 
 /// Every threshold behind the support tiers, in one place.
@@ -94,7 +105,7 @@ enum SupportTier: Int, Codable, Comparable, CaseIterable, Sendable {
 struct SupportRules: Equatable, Sendable {
     /// Mood at or below this is "low": 2 is Low, 1 is Very low.
     var lowMood = 2
-    /// Mood at this level, with tension or restlessness, is tier 3.
+    /// Mood at this level, with tension or restlessness, is tier 2 at once.
     var veryLowMood = 1
     /// Anxiety at or below this counts as tense: 2 is Tense, 1 is Very tense.
     var tenseAnxiety = 2
@@ -115,21 +126,17 @@ struct SupportRules: Equatable, Sendable {
 /// - Parameters:
 ///   - today: the entry being saved.
 ///   - recent: earlier entries, in any order. Today's own date is ignored.
-///   - askedForHelp: the person tapped "Need help now?".
 func supportTier(
     today: MoodEntry,
     recent: [MoodEntry],
     phase: TreatmentPhase,
-    askedForHelp: Bool = false,
     rules: SupportRules = .placeholder,
     calendar: Calendar = .current
 ) -> SupportTier {
-    if askedForHelp { return .needsHelpNow }
-
-    // Tier 3: very low, with tension or restlessness.
+    // Tier 2 at once: very low, with tension or restlessness.
     let tense = today.thirdKind == .anxiety && (today.thirdValue.map { $0 <= rules.tenseAnxiety } ?? false)
     let restless = today.sideEffects[MoodEntry.restless] != nil
-    if today.mood <= rules.veryLowMood, tense || restless { return .needsHelpNow }
+    if today.mood <= rules.veryLowMood, tense || restless { return .lowForAWhile }
 
     let earlier = recent
         .filter { !calendar.isDate($0.date, inSameDayAs: today.date) && $0.date < today.date }

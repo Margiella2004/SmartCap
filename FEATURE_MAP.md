@@ -180,7 +180,7 @@ Lock screen: Live Activity, notifications
 | Share with prescriber | PDF |
 
 - **New:** the weekly pages.
-- **Reuse:** `PrescriberSummaryScreen` (the PDF), `WeekCardsList`, `EducationCopy`.
+- **Reuse:** `WeekCardsList`, `EducationCopy`.
 
 ---
 

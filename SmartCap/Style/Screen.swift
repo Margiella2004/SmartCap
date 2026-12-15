@@ -98,12 +98,22 @@ struct OnboardingTitle: View {
     let title: String
     var message: String?
     var color = DS.Colour.ink
+    /// A two-tone heading: the title in black, then this in purple.
+    var highlight: String?
 
     var body: some View {
         VStack(spacing: BrandSpace.tight) {
-            AchooText(title, BrandType.onboardingTitle, color: color)
-                .accessibilityAddTraits(.isHeader)
-                .contentTransition(.opacity)
+            Group {
+                if let highlight {
+                    (Text(verbatim: title + " ").foregroundStyle(color)
+                        + Text(verbatim: highlight).foregroundStyle(BrandColor.accent))
+                        .achooTypography(BrandType.onboardingTitle)
+                } else {
+                    AchooText(title, BrandType.onboardingTitle, color: color)
+                }
+            }
+            .accessibilityAddTraits(.isHeader)
+            .contentTransition(.opacity)
             if let message {
                 AchooText(message, BrandType.onboardingMessage, color: DS.Colour.inkSecondary)
             }

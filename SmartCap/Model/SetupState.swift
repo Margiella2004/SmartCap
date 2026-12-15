@@ -199,6 +199,12 @@ struct SetupState: Codable, Equatable, Sendable {
     var scheduleAnchor: ScheduleAnchor?
     /// "Who could you reach out to on a hard day?" Name and phone only.
     var trustedContact: TrustedContact?
+    /// "I keep it somewhere else": the person's own words for where the
+    /// bottle lives, used in place of the recommended spot.
+    var bottleSpotNote: String?
+    /// The surface picked on "Where to keep it": "nightstand". `nil` is the
+    /// room's recommended one.
+    var bottleSurface: String?
     /// The cap's weight-based count from the screw-on check, when it was used.
     var capCount: Int?
     /// The cap setup was skipped part-way: Home offers to finish it.
@@ -244,7 +250,6 @@ struct SetupState: Codable, Equatable, Sendable {
     /// The phase Home last opened in, so the chip can pulse on a change.
     var lastSeenPhase: String?
     /// Whether the person's own notes go into the prescriber summary.
-    var summaryIncludesNotes: Bool?
     /// Settings → Dose → Reminder. `nil` means the defaults.
     var reminderSettings: ReminderSettings?
 

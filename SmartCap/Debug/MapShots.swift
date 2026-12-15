@@ -9,7 +9,7 @@ import UIKit
 
 enum MapShots {
     /// How long a screen gets to appear and settle before its picture is taken.
-    static let settle: Duration = .milliseconds(1600)
+    static let settle: Duration = .milliseconds(2000)
 
     private static var folder: URL {
         URL.documentsDirectory.appending(path: "app-map")

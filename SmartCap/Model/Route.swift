@@ -12,14 +12,13 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
 
     // Screens from the master brief that aren't built yet. Each shows a
     // placeholder until its milestone replaces it: see `PlannedScreen`.
-    case scanIntro, refillMethod, pharmacyResults
-    case addMedication, labelScan, medicationType, medicationStrength, medicationSchedule
-    case medicationStart, medicationPills, medicationReview, medicationWatch
-    case reason, spaceType, routineList, placeDose, anchorTime
-    case addCap, screwOn, capTutorial, trustedContact
+    case scanIntro, scanCheck, refillIntro, refillMethod, pharmacyResults, contactIntro
+    case addMedication, labelScan, medicationType, medicationStrength
+    case medicationReview, routineIntro, routineList, roomSpot
+    case addCap, screwOn, capTutorial
     case reminder, support
-    case moodCheckIn, moodFactors, moodConfirm, weekSoFar, dayDetail
-    case phaseSheet, thisWeek, feelingNothing, prescriberSummary
+    case moodCheckIn, moodFactors, moodConfirm
+    case phaseSheet, thisWeek, feelingNothing
 
     /// Black background, white text (the Oura-style pairing screens).
     var isInverted: Bool { self == .pairing }
@@ -28,12 +27,9 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
     var usesCapFrame: Bool { self == .addCap || self == .screwOn || self == .capTutorial }
 
     /// The thin line at the top of the screen. `nil` hides it.
+    /// The cap steps draw it inside their own bar (`CapFrame`).
     var progress: Double? {
-        if usesCapFrame { return nil }
-        if let index = Self.setupFlow.firstIndex(of: self) {
-            return Double(index + 1) / Double(Self.setupFlow.count + 1)
-        }
-        if self == .labelScan || self == .addMedication { return Route.scanIntro.progress }
+        if usesCapFrame || isSetupStep { return nil }
         return switch self {
         case .medication: 0.25
         case .timing: 0.5
@@ -42,25 +38,29 @@ enum Route: String, Hashable, Codable, Sendable, CaseIterable {
         }
     }
 
+    /// A setup step: the progress line shows its pieces (`OnboardingModel.setupBars`).
+    var isSetupStep: Bool { SetupStage.stage(of: self) != nil || SetupStage.optIns.contains(self) }
+
     /// The new onboarding, in order, from Add a medication to Trusted contact.
-    /// The progress line fills by position in this list.
     /// Steps with "Skip" in the top-right corner, so the progress line stops short of it.
-    var hasTopSkip: Bool { self == .trustedContact || self == .refillMethod }
+    var hasTopSkip: Bool { false }
 
     /// The short onboarding: the label fills in the medication, the routine
-    /// places the dose, the cap pairs itself. Start date, pill count, things
-    /// to watch, the anchor time, a trusted contact and the scan all wait
-    /// until later (Settings or a Home card).
+    /// places the dose, the cap pairs itself. The old screens for the start
+    /// date, pill count, things to watch, reason, kind of place, dose
+    /// placement, anchor time and trusted contact were deleted on
+    /// Dec 14, 2026 (REMOVED_FEATURES.md).
     static let setupFlow: [Route] = [
         .scanIntro, .medicationType, .medicationStrength,
-        .medicationReview, .refillMethod, .pharmacyResults, .routineList,
+        .medicationReview, .refillIntro, .refillMethod, .pharmacyResults, .contactIntro,
+        .routineIntro, .routineList, .roomSpot,
         .addCap, .screwOn, .capTutorial,
     ]
 
     /// The back stack that leads to a route, so jumping from the debug menu still lets you go back.
     static func trail(to route: Route) -> [Route] {
         let setup: [Route] = [.pairing, .medication, .timing, .routine]
-        if route == .labelScan || route == .addMedication { return [.scanIntro, route] }
+        if route == .labelScan || route == .addMedication || route == .scanCheck { return [.scanIntro, route] }
         if let index = setupFlow.firstIndex(of: route) { return Array(setupFlow[...index]) }
         if route.planned != nil { return PlannedScreen.trail(to: route) }
         switch route {
@@ -119,4 +119,44 @@ enum DebugDestination: String, CaseIterable, Identifiable, Sendable {
         case .homeSkipped: "M · Home, no exact spot"
         }
     }
+}
+
+/// The pieces of the setup progress line. It starts with two, your
+/// medication and your cap; a piece slides in for each extra you say yes to:
+/// refills, a trusted contact, your routine. The opt-in screens sit between
+/// pieces and fill none of them.
+enum SetupStage: Int, CaseIterable {
+    case medication, refills, contact, routine, finish
+
+    /// The steps that fill the piece. The contact sign-up runs full screen
+    /// over "Someone to check in", so its piece is full once it's there.
+    var routes: [Route] {
+        switch self {
+        case .medication: [.scanIntro, .medicationType, .medicationStrength, .medicationReview]
+        case .refills: [.refillMethod, .pharmacyResults]
+        case .contact: []
+        case .routine: [.routineList, .roomSpot]
+        case .finish: [.addCap, .screwOn, .capTutorial]
+        }
+    }
+
+    /// The opt-in screens between the pieces.
+    static let optIns: [Route] = [.refillIntro, .contactIntro, .routineIntro]
+
+    static func normalized(_ route: Route) -> Route {
+        (route == .labelScan || route == .addMedication || route == .scanCheck) ? .scanIntro : route
+    }
+
+    static func stage(of route: Route) -> SetupStage? {
+        let route = normalized(route)
+        return allCases.first { $0.routes.contains(route) }
+    }
+}
+
+/// One piece of the setup progress line.
+struct SetupBar: Identifiable, Equatable {
+    let stage: SetupStage
+    /// 0 to 1.
+    let fill: Double
+    var id: Int { stage.rawValue }
 }

@@ -21,10 +21,6 @@ enum EducationCopy {
     static let startingLine = "The first weeks can feel off. That's common."
 
     // needs clinician review
-    static let under25SafetyLine =
-        "Some young people have new or worse dark thoughts in the first weeks. If that happens, tell your prescriber, or call or text 988."
-
-    // needs clinician review
     static let doseChangedCard = WeekCard(
         id: "doseChanged", title: "Your dose changed",
         body: "The first weeks can feel different again.",

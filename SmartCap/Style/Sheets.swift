@@ -98,6 +98,7 @@ extension SheetLayout where Content == EmptyView {
 /// The ✕ in a sheet's top-right corner: a grey circle, 44 points to tap.
 struct SheetCloseButton: View {
     var label = "Close"
+    var identifier = "sheet.close"
     let action: () -> Void
 
     var body: some View {
@@ -114,7 +115,32 @@ struct SheetCloseButton: View {
         }
         .buttonStyle(PressScaleButtonStyle())
         .accessibilityLabel(label)
-        .accessibilityIdentifier("sheet.close")
+        .accessibilityIdentifier(identifier)
+    }
+}
+
+/// The top of a pop-up: its ✕ on the right. Every pop-up closes this way,
+/// never with a back arrow or a "Cancel" word.
+struct SheetCloseRow: View {
+    var label = "Close"
+    var identifier = "sheet.close"
+    let action: () -> Void
+
+    var body: some View {
+        HStack {
+            Spacer()
+            SheetCloseButton(label: label, identifier: identifier, action: action)
+        }
+        .frame(height: BrandSize.touch)
+    }
+}
+
+extension View {
+    /// The same ✕ for a pop-up built on a NavigationStack: the right of its bar.
+    func sheetCloseToolbar(_ action: @escaping () -> Void) -> some View {
+        toolbar {
+            ToolbarItem(placement: .topBarTrailing) { SheetCloseButton(action: action) }
+        }
     }
 }
 

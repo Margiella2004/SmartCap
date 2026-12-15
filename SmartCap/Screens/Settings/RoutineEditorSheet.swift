@@ -67,13 +67,9 @@ struct RoutineEditorSheet: View {
             .environment(\.editMode, .constant(.active))
             .navigationTitle("Your routine")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Done") {
-                        if model.setup.routine != original { model.routineEdited() }
-                        dismiss()
-                    }
-                }
+            .sheetCloseToolbar {
+                if model.setup.routine != original { model.routineEdited() }
+                dismiss()
             }
             .sheet(item: $form) { form in
                 AddRoutineSheet(editing: form.editing) {}.environment(model)

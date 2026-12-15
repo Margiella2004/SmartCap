@@ -24,12 +24,11 @@ struct ScheduleEngineTests {
         _ hour: Int, _ minute: Int = 0,
         relation: ScheduleAnchor.Relation = .before,
         weekend: ClockTime? = nil,
-        confidence: ScheduleAnchor.Confidence = .set,
-        lastKeptAt: Date? = nil
+        confidence: ScheduleAnchor.Confidence = .set
     ) -> ScheduleAnchor {
         ScheduleAnchor(
             activityId: UUID(), relation: relation, usualTime: ClockTime(hour, minute),
-            weekendTime: weekend, confidence: confidence, askedAt: at(1, 9), lastKeptAt: lastKeptAt
+            weekendTime: weekend, confidence: confidence, askedAt: at(1, 9)
         )
     }
 
@@ -140,94 +139,6 @@ struct ScheduleEngineTests {
         #expect(next.opens == at(9, 7, 30))
         #expect(ScheduleEngine.status(takenAt: at(8, 23), schedule: s, nextOpens: next.opens) == .late)
         #expect(ScheduleEngine.status(takenAt: at(9, 6), schedule: s, nextOpens: next.opens) == nil)
-    }
-
-    // MARK: 8–10, learning
-
-    @Test("8. Five days taken at 8:30–8:40 with D 8:10: suggests around 8:35")
-    func learningSuggestsTheMedian() throws {
-        let a = anchor(8)
-        let taken = history(endingOn: 11, times: [(8, 32), (8, 41), (8, 35), (8, 29), (8, 38)])
-        let suggestion = try #require(
-            ScheduleEngine.learnedTime(history: taken, anchor: a, now: at(12, 12), calendar: calendar)
-        )
-        #expect(suggestion.usuallyTakenAt == ClockTime(8, 35))
-        #expect(suggestion.currentExpected == ClockTime(8, 10))
-        // "Move it" sets the anchor time to 8:25, so D becomes 8:35.
-        #expect(suggestion.suggestedUsualTime == ClockTime(8, 25))
-        #expect(ScheduleEngine.expectedTime(for: suggestion.suggestedUsualTime, relation: .before) == ClockTime(8, 35))
-        #expect(suggestion.samples.count == 5)
-        #expect(suggestion.days == .everyDay)
-    }
-
-    @Test("9. Four taken days: nothing when the time was set, a suggestion when unsure")
-    func learningNeedsEnoughDays() {
-        let taken = history(endingOn: 11, times: [(8, 32), (8, 41), (8, 35), (8, 38)])
-        let now = at(12, 12)
-        #expect(ScheduleEngine.learnedTime(history: taken, anchor: anchor(8), now: now, calendar: calendar) == nil)
-        let unsure = anchor(8, confidence: .unsure)
-        #expect(ScheduleEngine.learnedTime(history: taken, anchor: unsure, now: now, calendar: calendar) != nil)
-        // Three is enough when unsure; two is not.
-        #expect(ScheduleEngine.learnedTime(
-            history: Array(taken.suffix(3)), anchor: unsure, now: now, calendar: calendar) != nil)
-        #expect(ScheduleEngine.learnedTime(
-            history: Array(taken.suffix(2)), anchor: unsure, now: now, calendar: calendar) == nil)
-    }
-
-    @Test("10. After Keep: no suggestion again for 14 days")
-    func keepSilencesLearning() {
-        let taken = history(endingOn: 25, times: [(8, 32), (8, 41), (8, 35), (8, 29), (8, 38), (8, 36), (8, 33)])
-        let kept = anchor(8, lastKeptAt: at(12, 9))
-        #expect(ScheduleEngine.learnedTime(history: taken, anchor: kept, now: at(13, 9), calendar: calendar) == nil)
-        #expect(ScheduleEngine.learnedTime(history: taken, anchor: kept, now: at(25, 23), calendar: calendar) == nil)
-        #expect(ScheduleEngine.learnedTime(history: taken, anchor: kept, now: at(26, 9), calendar: calendar) != nil)
-    }
-
-    @Test("Learning: small differences, the first days and the off switch give nothing")
-    func learningStaysQuiet() {
-        let a = anchor(8)
-        let close = history(endingOn: 11, times: [(8, 20), (8, 25), (8, 15), (8, 28), (8, 22)])
-        #expect(ScheduleEngine.learnedTime(history: close, anchor: a, now: at(12, 12), calendar: calendar) == nil)
-
-        let far = history(endingOn: 11, times: [(8, 32), (8, 41), (8, 35), (8, 29), (8, 38)])
-        var off = ReminderSettings()
-        off.learn = false
-        #expect(ScheduleEngine.learnedTime(history: far, anchor: a, settings: off, now: at(12, 12), calendar: calendar) == nil)
-
-        // Asked on the 1st: nothing on the 3rd, even with enough days and an unsure anchor.
-        let first = history(endingOn: 3, times: [(8, 40), (8, 41), (8, 42)])
-        let unsure = anchor(8, confidence: .unsure)
-        #expect(ScheduleEngine.learnedTime(history: first, anchor: unsure, now: at(3, 12), calendar: calendar) == nil)
-        #expect(ScheduleEngine.learnedTime(history: first, anchor: unsure, now: at(4, 12), calendar: calendar) != nil)
-    }
-
-    @Test("Learning: taking it before the reminder suggests the earlier time")
-    func learningSuggestsEarlier() throws {
-        let taken = history(endingOn: 11, times: [(7, 45), (7, 40), (7, 50), (7, 44), (7, 46)])
-        let suggestion = try #require(
-            ScheduleEngine.learnedTime(history: taken, anchor: anchor(8), now: at(12, 12), calendar: calendar)
-        )
-        #expect(suggestion.usuallyTakenAt == ClockTime(7, 45))
-        #expect(suggestion.suggestedUsualTime == ClockTime(7, 35))
-    }
-
-    @Test("Learning: weekdays and weekends are looked at separately")
-    func learningSplitsWeekends() throws {
-        // Dec 1–11 has nine weekdays; only they count toward the weekday time.
-        var taken: [DoseState.DayRecord] = []
-        for day in 1...11 {
-            let weekend = calendar.isDateInWeekend(at(day, 12))
-            taken.append(DoseState.DayRecord(
-                date: calendar.startOfDay(for: at(day, 12)),
-                takenAt: weekend ? at(day, 9, 12) : at(day, 8, 36)
-            ))
-        }
-        let a = anchor(8, weekend: ClockTime(9))
-        let suggestion = try #require(
-            ScheduleEngine.learnedTime(history: taken, anchor: a, now: at(12, 12), calendar: calendar)
-        )
-        #expect(suggestion.days == .weekdays)
-        #expect(suggestion.usuallyTakenAt == ClockTime(8, 35))
     }
 
     // MARK: 11–12

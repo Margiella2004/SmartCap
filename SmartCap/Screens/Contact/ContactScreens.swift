@@ -29,7 +29,8 @@ struct ContactSheetView: View {
         switch sheet {
         // #19
         case .missedOnce:
-            SheetLayout(title: ContactCopy.missedOnceTitle, message: ContactCopy.missedOnceBody, art: "art.missed.once") {
+            SheetLayout(title: ContactCopy.missedOnceTitle, message: ContactCopy.missedOnceBody, art: "art.missed.once",
+                        onClose: { model.acknowledgeMissedDose() }) {
                 PrimaryButton(ContactCopy.missedOnceOK) { model.acknowledgeMissedDose() }
                     .accessibilityIdentifier("missed.ok")
                 PlainTextButton(ContactCopy.missedOnceTook) { model.missedDoseWasTaken() }

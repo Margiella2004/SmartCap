@@ -38,6 +38,7 @@ struct MasterDebugSections: View {
                 }
             }
             Toggle("Fake scan finds nothing", isOn: $model.debug.labelScanFails)
+            Toggle("Fake scan misses some details", isOn: $model.debug.labelScanPartial)
             Toggle("Next Walgreens order fails", isOn: $model.debug.refillOrderFails)
             Menu("Missed dose / trusted contact") {
                 ForEach(ContactSheet.allCases) { sheet in
@@ -110,7 +111,6 @@ struct MasterDebugSections: View {
                     Button(seed.label) { model.debugSeedTakenTimes(seed) }
                 }
             }
-            Button("Show the learning card now") { model.debugShowLearningCard() }
             Button("Quiet hours now") { model.debugQuietHoursNow() }
             Button("Time zone shift +3 h") { model.debugShiftTimeZone() }
             Button("Back to the real clock") { model.resetLadderClock() }
@@ -136,7 +136,6 @@ struct MasterDebugSections: View {
                 Button("Tier 0 · Okay") { model.forcedTier = .okay }
                 Button("Tier 1 · Low day") { model.forcedTier = .lowDay }
                 Button("Tier 2 · Low for a while") { model.forcedTier = .lowForAWhile }
-                Button("Tier 3 · Needs help now") { model.forcedTier = .needsHelpNow }
             }
             if let tier = model.forcedTier {
                 LabeledContent("Next check-in ends on", value: "Tier \(tier.rawValue)")
@@ -148,12 +147,6 @@ struct MasterDebugSections: View {
                 model.isDebugMenuPresented = false
                 model.openCheckIn(source: "debug")
             }
-            Button("Open \"Need help now\"") {
-                model.isDebugMenuPresented = false
-                model.openCheckIn(source: "debug", help: true)
-            }
-            Button("Open \"Your week so far\"") { model.debugOpen(.weekSoFar) }
-            Button("Open a day") { model.debugOpen(.dayDetail) }
         } header: {
             Text("Mood journal").textCase(nil)
         } footer: {
@@ -175,13 +168,8 @@ struct MasterDebugSections: View {
                     Button(milestone.short) { model.showMilestone(milestone) }
                 }
             }
-            Toggle("Treat as under 25", isOn: $model.debug.treatsAsUnder25)
             Button("Open the phase sheet") { model.debugOpen(.phaseSheet) }
             Button("Open \"Feeling nothing yet?\"") { model.debugOpen(.feelingNothing) }
-            Button("Open prescriber summary with seed data") {
-                model.debugSeedSummary()
-                model.debugOpen(.prescriberSummary)
-            }
         } header: {
             Text("Teaching and motivation").textCase(nil)
         }

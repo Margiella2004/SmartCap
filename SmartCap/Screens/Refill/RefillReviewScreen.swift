@@ -109,7 +109,7 @@ struct RefillReviewScreen: View {
                 Button {
                     if let line = model.callPharmacy() { toast = line }
                 } label: {
-                    (Text("Need help? Call ") + Text(plan.pharmacy?.phone ?? "Walgreens").underline())
+                    (Text(Image(systemName: "phone.fill")) + Text("  Need help? Call ") + Text(plan.pharmacy?.phone ?? "Walgreens").underline())
                         .achooTypography(BrandType.metadata)
                         .foregroundStyle(DS.Colour.ink)
                         .frame(maxWidth: .infinity, minHeight: BrandSize.touch)

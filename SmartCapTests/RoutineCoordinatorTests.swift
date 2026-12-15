@@ -80,35 +80,6 @@ struct RoutineCoordinatorTests {
         #expect(schedule.step(.lastCall) == nil)
     }
 
-    @Test("Example 5, learning: Move it changes only the anchor time")
-    func moveIt() throws {
-        let (coordinator, dose) = make(.seed(askedAt: at(1, 9)))
-        coordinator.recompute(reason: .onboarding, now: at(11, 12))
-        let history = [(8, 32), (8, 41), (8, 35), (8, 29), (8, 38)].enumerated().map { index, time in
-            DoseState.DayRecord(
-                date: calendar.startOfDay(for: at(7 + index, 12)), takenAt: at(7 + index, time.0, time.1)
-            )
-        }
-        let anchor = try #require(coordinator.plan.scheduleAnchor)
-        let suggestion = try #require(
-            ScheduleEngine.learnedTime(history: history, anchor: anchor, now: at(11, 12), calendar: calendar)
-        )
-        let pins = coordinator.plan.pins
-        let spot = coordinator.plan.bottleSpot
-
-        coordinator.moveReminder(to: suggestion, now: at(11, 12))
-        #expect(coordinator.plan.scheduleAnchor?.usualTime == ClockTime(8, 25))
-        #expect(coordinator.plan.scheduleAnchor?.confidence == .learned)
-        #expect(dose.state.schedule?.expected == at(12, 8, 35))
-        #expect(coordinator.plan.pins == pins)
-        #expect(coordinator.plan.bottleSpot == spot)
-
-        // "Keep" silences the suggestion for two weeks.
-        coordinator.keepReminder(now: at(12, 9))
-        let kept = try #require(coordinator.plan.scheduleAnchor)
-        #expect(ScheduleEngine.learnedTime(history: history, anchor: kept, now: at(20, 9), calendar: calendar) == nil)
-    }
-
     @Test("Example 6: moving the dose after breakfast asks the time again and keeps the spot")
     func routineEdit() throws {
         let (coordinator, dose) = make(.seed(askedAt: at(1, 9)))

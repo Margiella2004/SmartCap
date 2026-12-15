@@ -354,9 +354,7 @@ extension OnboardingModel {
             records.append(record)
         }
         dose.replaceHistory(records)
-        // Old enough that learning is allowed to speak.
         setup.scheduleAnchor?.askedAt = calendar.date(byAdding: .day, value: -10, to: today) ?? today
-        setup.scheduleAnchor?.lastKeptAt = nil
         if setup.setupCompletedAt != nil {
             setup.setupCompletedAt = calendar.date(byAdding: .day, value: -10, to: today)
         }

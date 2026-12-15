@@ -42,7 +42,8 @@ struct PairingScreen: View {
         .sheet(item: $sheet) { sheet in
             InfoSheet(
                 message: sheet.message,
-                buttonTitle: onSkip == nil ? "Continue without a cap" : "Close"
+                buttonTitle: onSkip == nil ? "Continue without a cap" : "Close",
+                onClose: { self.sheet = nil }
             ) {
                 self.sheet = nil
                 if let onSkip {
@@ -211,10 +212,16 @@ private struct DeviceCard: View {
 struct InfoSheet: View {
     let message: String
     let buttonTitle: String
+    var onClose: (() -> Void)?
     let action: () -> Void
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
+            if let onClose {
+                SheetCloseRow(action: onClose)
+                    .padding(.trailing, -BrandSpace.small)
+                    .padding(.bottom, -BrandSpace.medium)
+            }
             ScrollView {
                 Text(message)
                     .achooTypography(BrandType.section)

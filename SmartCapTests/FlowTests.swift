@@ -100,10 +100,6 @@ struct FlowTests {
         #expect(visited.contains(.routineList))
         #expect(visited.contains(.addCap))
         #expect(visited.last == .capTutorial)
-        // Cut for now: time questions and the trusted contact.
-        for cut in [Route.medicationSchedule, .placeDose, .anchorTime, .trustedContact] {
-            #expect(!visited.contains(cut))
-        }
         model.finishSetup()
         #expect(model.currentRoute == .home)
         #expect(model.isOnboardingComplete)

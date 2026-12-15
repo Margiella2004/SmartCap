@@ -103,22 +103,120 @@ struct SetupTests {
             model.advance()
             visited.append(model.currentRoute)
         }
-        #expect(visited == [.medicationReview, .refillMethod, .pharmacyResults, .routineList, .addCap])
+        #expect(visited == [.medicationReview, .refillIntro, .refillMethod, .pharmacyResults,
+                            .contactIntro, .routineIntro, .routineList, .roomSpot, .addCap])
+    }
+
+    @Test func connectingAPharmacyIsKeptUntilAnotherIsChosen() throws {
+        let model = makeModel()
+        let linked = try #require(FakePharmacies.all.first { $0.connects })
+        let other = try #require(FakePharmacies.all.first { $0.id != linked.id })
+        model.choosePharmacy(linked)
+        model.connectPharmacy()
+        #expect(model.refillPlan.accountConnected == true)
+        model.choosePharmacy(linked)
+        #expect(model.refillPlan.accountConnected == true)
+        model.choosePharmacy(other)
+        #expect(model.refillPlan.accountConnected == nil)
+    }
+
+    @Test func everyOptInCanBeTurnedDown() {
+        let model = makeModel()
+        model.path = Route.trail(to: .refillIntro)
+        model.skipRefillSetup()
+        #expect(model.currentRoute == .contactIntro)
+        model.advanceSetup()
+        #expect(model.currentRoute == .routineIntro)
+        #expect(model.setup.trustedContact == nil)
+        // "Not now" keeps the example routine and goes to the cap.
+        model.skipRoutineSetup()
+        #expect(model.currentRoute == .addCap)
+        #expect(!model.routine.isEmpty)
+        #expect(model.setup.dosePosition == 3)
+        #expect(model.setupBars?.map(\.stage) == [.medication, .finish])
+    }
+
+    @Test func theRoutineStartsFromAnExampleDayWithThePillInItsTray() {
+        let model = makeModel()
+        model.setup.timeOfDay = .morning
+        model.ensureDoseInRoutine()
+        #expect(model.setup.activities.map(\.name) == ["Wake up", "Brush teeth", "Coffee", "Breakfast"])
+        #expect(model.setup.dosePosition == nil)
+        // Dropped into "Coffee", then dragged back out to the tray.
+        model.placeDose(at: 3)
+        #expect(model.setup.dosePosition == 3)
+        model.unplaceDose()
+        #expect(model.setup.dosePosition == nil)
+        // A pill saved before the first step goes back to the tray.
+        model.placeDose(at: 0)
+        model.ensureDoseInRoutine()
+        #expect(model.setup.dosePosition == nil)
+    }
+
+    @Test func aTappedSurfaceBecomesTheBottlesSpot() {
+        let model = makeModel()
+        model.path = Route.trail(to: .roomSpot)
+        let room = GenericRoom.forKind(model.roomRecommendation.room)
+        #expect(room.surfaces.count >= 2)
+        let other = room.surfaces[1].name
+        model.setup.bottleSurface = other
+        model.advance()
+        #expect(model.dose.state.spotName.lowercased() == other)
+        #expect(RoomSpotScreen.line(model.roomRecommendation).hasPrefix("It's in your"))
+    }
+
+    @Test func aSpotNoteReplacesTheRecommendation() {
+        let model = makeModel()
+        model.path = Route.trail(to: .roomSpot)
+        model.saveBottleSpotNote("  In my backpack ")
+        #expect(model.currentRoute == .addCap)
+        #expect(model.setup.bottleSpotNote == "In my backpack")
+        #expect(model.dose.state.spotName == "In my backpack")
+        // Next on the recommendation clears it.
+        model.path = Route.trail(to: .roomSpot)
+        model.advance()
+        #expect(model.setup.bottleSpotNote == nil)
+        #expect(model.dose.state.spotName == "Nightstand" || model.dose.state.spotName == "Counter"
+                || model.dose.state.spotName == "Coffee table")
+    }
+
+    @Test func theRoomSpotShowsTheRoutinesRoomAndSkipsTheBathroom() {
+        let model = makeModel()
+        model.path = Route.trail(to: .routineList)
+        model.advance()
+        #expect(model.currentRoute == .roomSpot)
+        model.routine = RoutineItem.alternative()
+        #expect(model.roomRecommendation.skippedBathroom)
+        #expect(model.roomRecommendation.room != .bathroom)
+        #expect(RoomSpotScreen.line(model.roomRecommendation).hasPrefix("Bathrooms get steamy"))
+        model.advance()
+        #expect(model.currentRoute == .addCap)
+        #expect(model.suggestedRoom == model.roomRecommendation.room)
+    }
+
+    @Test func aPartialScanIsCheckedThenAsksForWhatsMissing() throws {
+        let match = try #require(LabelParser.parse("SERTRALINE HCL TABLET"))
+        #expect(match.isPartial)
+        #expect(try #require(LabelParser.parse("Sertraline 50 mg tablets Qty 28")).isPartial == false)
+        #expect(Route.trail(to: .scanCheck) == [.scanIntro, .scanCheck])
+        let model = makeModel()
+        model.partialLabel = match
+        model.path = [.scanIntro, .scanCheck]
+        model.useLabel(match)
+        #expect(model.path == [.scanIntro, .medicationType, .medicationStrength])
     }
 
     @Test func editingFromReviewComesBack() {
         let model = makeModel()
         model.path = Route.trail(to: .medicationReview)
-        model.editFromReview(.medicationPills)
-        #expect(model.currentRoute == .medicationPills)
-        model.setBottleCount(27)
+        model.editFromReview(.medicationStrength)
+        #expect(model.currentRoute == .medicationStrength)
         model.advance()
         #expect(model.currentRoute == .medicationReview)
         #expect(!model.isEditingFromReview)
-        #expect(model.setup.bottleCount == 27)
-        // Next on the review itself moves on, to refills.
+        // Next on the review itself moves on, to the refills opt-in.
         model.advance()
-        #expect(model.currentRoute == .refillMethod)
+        #expect(model.currentRoute == .refillIntro)
     }
 
     @Test func changingTheMedicationClearsWhatDependedOnIt() {
@@ -265,7 +363,7 @@ struct SetupTests {
         model.setBottleCount(28)
         model.path = Route.trail(to: .routineList)
         model.advance()
-        #expect(model.currentRoute == .addCap)
+        #expect(model.currentRoute == .roomSpot)
         #expect(model.medication?.nameWithStrength == "Sertraline 50 mg")
         #expect(model.pillCount == 28)
         #expect(model.doseTime == .morning)
@@ -274,14 +372,28 @@ struct SetupTests {
         #expect(model.routine[2].room == .kitchen)
     }
 
-    @Test func theProgressLineFillsAcrossTheSteps() throws {
-        // The cap screens draw their own bar, with no progress line.
-        let values = try Route.setupFlow.filter { !$0.usesCapFrame }.map { try #require($0.progress) }
-        #expect(values == values.sorted())
-        #expect(values.first! > 0)
-        #expect(values.last! < 1)
-        #expect(Route.labelScan.progress == Route.addMedication.progress)
-        #expect(Route.welcome.progress == nil)
+    @Test func theProgressLineGrowsWithWhatYouSayYesTo() {
+        let model = makeModel()
+        model.path = Route.trail(to: .medicationReview)
+        #expect(model.setupBars?.map(\.stage) == [.medication, .finish])
+        #expect(model.setupBars?.map(\.fill) == [1, 0])
+
+        // "Set up refills" adds a piece.
+        model.path = Route.trail(to: .pharmacyResults)
+        #expect(model.setupBars?.map(\.stage) == [.medication, .refills, .finish])
+        #expect(model.setupBars?.map(\.fill) == [1, 1, 0])
+
+        // Choosing someone adds another, and "Set it up" on the routine one more.
+        model.path = Route.trail(to: .routineList)
+        model.setup.trustedContact = TrustedContact(name: "Sam", phone: "5551234")
+        #expect(model.setupBars?.map(\.stage) == [.medication, .refills, .contact, .routine, .finish])
+        #expect(model.setupBars?.map(\.fill) == [1, 1, 1, 0.5, 0])
+
+        // Every setup step belongs to one piece or is an opt-in; off setup there's no line.
+        #expect(Route.setupFlow.allSatisfy { SetupStage.stage(of: $0) != nil || SetupStage.optIns.contains($0) })
+        #expect(SetupStage.stage(of: .labelScan) == .medication)
+        model.path = [.home]
+        #expect(model.setupBars == nil)
     }
 
     @Test func setupAnswersSurviveARelaunch() {
@@ -298,6 +410,7 @@ struct SetupTests {
         #expect(second.setup.reason == "For my family")
         #expect(second.setup.spaceType == .dorm)
         #expect(second.setup.timeOfDay == .night)
-        #expect(second.setup.routine.count == 4)
+        #expect(second.setup.activities.count == 4)
+        #expect(second.setup.dosePosition != nil)
     }
 }

@@ -17,6 +17,8 @@ enum JournalCopy {
 
     // needs clinician review
     static let tooFewHeadline = "taking shape."
+    /// The week card's word while there are too few check-ins.
+    static let tooFewLabel = "Still filling in"
     // needs clinician review
     static let tooFewBody = "A few more check-ins and your week will take shape."
 

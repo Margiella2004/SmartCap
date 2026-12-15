@@ -18,10 +18,10 @@ struct RootView: View {
         }
         .tint(BrandColor.ink)
         .overlay(alignment: .top) {
-            if let progress = route.progress {
+            if let line = route.usesCapFrame ? nil : (model.setupBars.map { ProgressLine(bars: $0) } ?? route.progress.map { ProgressLine(value: $0) }) {
                 // In the nav bar's row, beside the back button. It stays put
                 // while the steps slide underneath.
-                ProgressLine(value: progress)
+                line
                     .padding(.leading, model.path.isEmpty ? BrandSpace.page : 68)
                     .padding(.trailing, route.hasTopSkip ? 76 : BrandSpace.page)
                     .padding(.top, 18)
@@ -41,7 +41,7 @@ struct RootView: View {
             AnchorTimeSheet(offersNotNow: true, source: "routine").environment(model)
         }
         .sheet(item: $model.checkInRequest) { request in
-            CheckInScreen(source: request.source, date: request.date, startsAtHelp: request.startsAtHelp)
+            CheckInScreen(source: request.source, date: request.date)
                 .environment(model)
                 .presentationDetents([.large])
                 .presentationCornerRadius(0)
@@ -154,7 +154,7 @@ struct RouteView: View {
                         .accessibilityIdentifier("nav.back")
                     }
                 }
-                if let name = model.setup.medication.name, route != .home, route != .welcome, !model.path.isEmpty, route.progress == nil {
+                if let name = model.setup.medication.name, route != .home, route != .welcome, !model.path.isEmpty, route.progress == nil, !route.isSetupStep {
                     ToolbarItem(placement: .principal) {
                         MedicationContextTitle(name: name, strength: model.setup.medication.strengthText)
                     }
@@ -180,10 +180,13 @@ struct RouteView: View {
         case .medication: MedicationScreen()
         case .timing: TimingScreen()
         case .routine: RoutineScreen()
-        case .home: MainTabScreen()
+        case .home: MainTabScreen().id(model.appMapResetCount)
         case .scanIntro: ScanIntroScreen()
+        case .scanCheck: ScanCheckScreen()
+        case .refillIntro: RefillIntroScreen()
+        case .contactIntro: ContactIntroScreen()
         case .refillMethod:
-            RefillMethodScreen(onSkip: { model.skipRefillSetup() }) { area in
+            RefillMethodScreen(onSkip: nil) { area in
                 model.pharmacySearchArea = area
                 model.push(.pharmacyResults)
             }
@@ -193,20 +196,13 @@ struct RouteView: View {
         case .labelScan: LabelScanScreen()
         case .medicationType: MedicationTypeScreen()
         case .medicationStrength: MedicationStrengthScreen()
-        case .medicationSchedule: MedicationScheduleScreen()
-        case .medicationStart: MedicationStartScreen()
-        case .medicationPills: MedicationPillsScreen()
         case .medicationReview: MedicationReviewScreen()
-        case .medicationWatch: MedicationWatchScreen()
-        case .reason: ReasonScreen()
-        case .spaceType: SpaceTypeScreen()
+        case .routineIntro: RoutineIntroScreen()
         case .routineList: RoutineListScreen()
-        case .placeDose: PlaceDoseScreen()
-        case .anchorTime: AnchorTimeScreen()
+        case .roomSpot: RoomSpotScreen()
         case .addCap: AddCapScreen()
         case .screwOn: ScrewOnScreen()
         case .capTutorial: CapTutorialScreen()
-        case .trustedContact: TrustedContactScreen()
         case .reminder: StandaloneSettingsPage { ReminderSettingsView() }
         case .support:
             StandaloneSettingsPage {
@@ -219,12 +215,9 @@ struct RouteView: View {
                 }
             }
         case .moodCheckIn, .moodFactors, .moodConfirm: CheckInScreen(source: "debug")
-        case .weekSoFar: WeekSoFarScreen()
-        case .dayDetail: DayDetailScreen(start: Date())
         case .phaseSheet: SheetHost { PhaseSheet() }
         case .thisWeek: WeekCardsList()
         case .feelingNothing: SheetHost { FeelingNothingSheet() }
-        case .prescriberSummary: PrescriberSummaryScreen()
         default: PlannedScreenView(route: route)
         }
     }

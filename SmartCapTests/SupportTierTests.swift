@@ -22,8 +22,8 @@ struct SupportTierTests {
         )
     }
 
-    func tier(_ today: MoodEntry, _ recent: [MoodEntry] = [], asked: Bool = false) -> SupportTier {
-        supportTier(today: today, recent: recent, phase: .starting, askedForHelp: asked, calendar: calendar)
+    func tier(_ today: MoodEntry, _ recent: [MoodEntry] = []) -> SupportTier {
+        supportTier(today: today, recent: recent, phase: .starting, calendar: calendar)
     }
 
     @Test("Tier 0, okay: everything else")
@@ -64,12 +64,11 @@ struct SupportTierTests {
         #expect(tier(entry(20, mood: 3), good) == .okay)
     }
 
-    @Test("Tier 3, needs help now: very low with tension or restlessness, or asked")
-    func needsHelpNow() {
-        #expect(tier(entry(8, mood: 1, anxiety: 2)) == .needsHelpNow)
-        #expect(tier(entry(8, mood: 1, anxiety: 1)) == .needsHelpNow)
-        #expect(tier(entry(8, mood: 1, effects: [MoodEntry.restless: .mild])) == .needsHelpNow)
-        #expect(tier(entry(8, mood: 5), asked: true) == .needsHelpNow)
+    @Test("Tier 2 at once: very low with tension or restlessness")
+    func veryLowWithTension() {
+        #expect(tier(entry(8, mood: 1, anxiety: 2)) == .lowForAWhile)
+        #expect(tier(entry(8, mood: 1, anxiety: 1)) == .lowForAWhile)
+        #expect(tier(entry(8, mood: 1, effects: [MoodEntry.restless: .mild])) == .lowForAWhile)
         // Low, not very low, with tension is a low day.
         #expect(tier(entry(8, mood: 2, anxiety: 1)) == .lowDay)
         // In later phases the third slider isn't anxiety, so it can't raise the tier.

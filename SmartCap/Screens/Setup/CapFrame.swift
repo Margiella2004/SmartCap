@@ -36,16 +36,17 @@ struct ArtPanel: View {
 }
 
 extension ArtName {
-    static let welcomeCap = "art.welcome.cap"
-    static let capEntry = "art.cap.entry"
-    static let capTap = "art.cap.tap"
-    static let capConnected = "art.cap.connected"
-    static let capCard = "art.cap.card"
-    static let capHold = "art.cap.hold"
-    static let capPress = "art.cap.press"
-    static let capCantFind = "art.cap.cantFind"
-    static let capBluetooth = "art.cap.bluetooth"
-    static let capFailed = "art.cap.failed"
+    /// The welcome screen's picture: a placeholder until the user supplies
+    /// one. (The old cap photo is still in the catalog as "art.welcome.cap".)
+    static let welcome = "art.welcome"
+    // The cap sync, after Oura's ring pairing. Placeholders until the user
+    // supplies the pictures.
+    static let capConnect = "art.cap.sync.connect"
+    static let capCard = "art.cap.sync.row"
+    static let capYours = "art.cap.sync.yourCap"
+    static let capPaired = "art.cap.sync.connected"
+    static let capTrouble = "art.cap.sync.trouble"
+    static let capBluetooth = "art.cap.sync.bluetooth"
     static let capScrew = "art.cap.screw"
     static let capNotTight = "art.cap.notTight"
     static let capNoFit = "art.cap.noFit"
@@ -55,8 +56,9 @@ extension ArtName {
     static let capWaiting = "art.cap.waiting"
 }
 
-/// The "Add your cap" frame: a dark bar with a centred title, a close button,
-/// and a back chevron where a step has somewhere to go back to.
+/// The "Add your cap" frame: a bar with a centred title, a close button, and a
+/// back chevron where a step has somewhere to go back to. The bar matches the
+/// screen: light on the light steps, dark on the dark ones.
 struct CapFrame<Content: View>: View {
     @Environment(OnboardingModel.self) private var model
 
@@ -77,7 +79,7 @@ struct CapFrame<Content: View>: View {
                 .background(isDark ? BrandColor.ink : BrandColor.paper)
                 .inverted(isDark)
         }
-        .background(BrandColor.ink.ignoresSafeArea())
+        .background((isDark ? BrandColor.ink : BrandColor.paper).ignoresSafeArea())
         .toolbarVisibility(.hidden, for: .navigationBar)
         .alert("Stop setting up your cap?", isPresented: $isClosing) {
             Button("Keep going", role: .cancel) {}
@@ -85,21 +87,36 @@ struct CapFrame<Content: View>: View {
         }
     }
 
+    /// During onboarding the setup progress line takes the title's place.
+    /// Opened later from Home, the cap steps keep their title.
+    private var setupProgress: [SetupBar]? {
+        model.path.contains(.home) ? nil : model.setupBars
+    }
+
     private var bar: some View {
         ZStack {
-            Text(title)
-                .achooTypography(BrandType.body)
-                .foregroundStyle(DS.Colour.inverse)
-                .accessibilityAddTraits(.isHeader)
-            HStack {
+            if setupProgress == nil {
+                Text(title)
+                    .achooTypography(BrandType.body)
+                    .foregroundStyle(barInk)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            HStack(spacing: BrandSpace.tight) {
                 if let onBack {
                     barButton("chevron.left", label: "Back", action: onBack)
+                } else if setupProgress != nil {
+                    Color.clear.frame(width: BrandSize.touch, height: BrandSize.touch)
                 }
-                Spacer()
+                if let setupProgress {
+                    ProgressLine(bars: setupProgress, isDark: isDark)
+                        .frame(maxWidth: .infinity)
+                } else {
+                    Spacer()
+                }
                 if let onSkip {
                     Button("Skip", action: onSkip)
                         .achooTypography(BrandType.action)
-                        .foregroundStyle(DS.Colour.inverse)
+                        .foregroundStyle(barInk)
                         .frame(minWidth: BrandSize.touch, minHeight: BrandSize.touch)
                 } else {
                     barButton("xmark", label: "Close") { isClosing = true }
@@ -108,14 +125,16 @@ struct CapFrame<Content: View>: View {
         }
         .padding(.horizontal, BrandSpace.small)
         .frame(height: 52)
-        .background(BrandColor.ink)
+        .background(isDark ? BrandColor.ink : BrandColor.paper)
     }
+
+    private var barInk: Color { isDark ? DS.Colour.inverse : DS.Colour.ink }
 
     private func barButton(_ symbol: String, label: String, action: @escaping () -> Void) -> some View {
         Button(action: action) {
             Image(systemName: symbol)
                 .font(.system(size: 17, weight: .medium))
-                .foregroundStyle(DS.Colour.inverse)
+                .foregroundStyle(barInk)
                 .frame(width: BrandSize.touch, height: BrandSize.touch)
                 .contentShape(Rectangle())
         }

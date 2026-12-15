@@ -11,7 +11,6 @@ struct MoodCalendarScreen: View {
     @Environment(\.dismiss) private var dismiss
 
     @State private var selected: Date
-    @State private var openDay: Date?
     @State private var width: CGFloat = 0
     /// The day's log: floating at the bottom, pulled up to full width, or closed.
     @State private var showsLog = true
@@ -25,12 +24,8 @@ struct MoodCalendarScreen: View {
         _selected = State(initialValue: Self.calendar.startOfDay(for: start))
     }
 
-    /// Sunday first, like the week strip on Home.
-    private static var calendar: Calendar {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 1
-        return calendar
-    }
+    /// Monday first, like the Journal.
+    private static var calendar: Calendar { .moodWeeks }
 
     private var calendar: Calendar { Self.calendar }
     private var today: Date { calendar.startOfDay(for: Date()) }
@@ -95,7 +90,6 @@ struct MoodCalendarScreen: View {
         }
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
-        .navigationDestination(item: $openDay) { DayDetailScreen(start: $0) }
     }
 
     // MARK: Top bar
@@ -140,7 +134,7 @@ struct MoodCalendarScreen: View {
 
     private var weekdayLetters: some View {
         HStack(spacing: 0) {
-            ForEach(Array(calendar.veryShortWeekdaySymbols.enumerated()), id: \.offset) { _, letter in
+            ForEach(Array(calendar.orderedVeryShortWeekdaySymbols.enumerated()), id: \.offset) { _, letter in
                 Text(letter)
                     .achooTypography(BrandType.footnote)
                     .foregroundStyle(DS.Colour.inkSecondary)
@@ -256,7 +250,9 @@ struct MoodCalendarScreen: View {
     // MARK: Day log
 
     private var logContent: some View {
-        DayLogContent(day: selected, expanded: logExpanded, source: "calendar") { openDay = $0 }
+        DayLogContent(day: selected, expanded: logExpanded, source: "calendar") {
+            model.openCheckIn(for: $0, source: "calendar_edit")
+        }
     }
 
     private func closeLog() {
@@ -277,11 +273,7 @@ struct DayLogContent: View {
     let source: String
     let open: (Date) -> Void
 
-    private var calendar: Calendar {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 1
-        return calendar
-    }
+    private var calendar: Calendar { .moodWeeks }
 
     private var today: Date { calendar.startOfDay(for: Date()) }
 
@@ -301,11 +293,12 @@ struct DayLogContent: View {
         )
     }
 
-    private func row(_ day: OnboardingModel.WeekDay, isLast: Bool) -> some View {
+    private func row(_ day: OnboardingModel.WeekDay, isLast: Bool, next: OnboardingModel.WeekDay? = nil) -> some View {
         LogRow(
             day: day,
             canAdd: day.entry == nil && (day.isToday || model.canAddCheckIn(for: day.date)),
             isLast: isLast,
+            next: next,
             open: { open(day.date) },
             add: { model.openCheckIn(for: day.date, source: source) }
         )
@@ -331,7 +324,8 @@ struct DayLogContent: View {
                     .padding(.leading, BrandSpace.medium)
                     .padding(.bottom, BrandSpace.medium)
                 ForEach(Array(others.enumerated()), id: \.element.id) { index, day in
-                    row(day, isLast: index == others.count - 1)
+                    row(day, isLast: index == others.count - 1,
+                        next: others.indices.contains(index + 1) ? others[index + 1] : nil)
                 }
             }
         }

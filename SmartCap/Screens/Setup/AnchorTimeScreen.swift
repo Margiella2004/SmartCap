@@ -2,20 +2,6 @@ import AchooDesignSystem
 import SwiftUI
 import UIKit
 
-/// 7b, "When do you usually have coffee?": the one time question. Everything
-/// about the reminder is computed from the answer (Part 5).
-struct AnchorTimeScreen: View {
-    @Environment(OnboardingModel.self) private var model
-
-    var body: some View {
-        AnchorTimeForm(buttonTitle: "Set reminder") { usual, weekend, unsure in
-            Haptics.play(.success)
-            model.saveAnchor(usual: usual, weekend: weekend, unsure: unsure)
-            model.advance()
-        }
-    }
-}
-
 /// The same question as a sheet, when the dose's neighbour changes later or
 /// the time is edited from Settings (Part 5.8).
 struct AnchorTimeSheet: View {
@@ -36,6 +22,7 @@ struct AnchorTimeSheet: View {
                 model.keepAnchorTimeForNow()
                 dismiss()
             }
+            .sheetCloseToolbar { dismiss() }
         }
         .presentationDetents([.large])
         .presentationCornerRadius(0)

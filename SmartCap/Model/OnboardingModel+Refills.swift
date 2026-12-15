@@ -59,10 +59,18 @@ extension OnboardingModel {
     }
 
     func choosePharmacy(_ pharmacy: Pharmacy) {
+        if refillPlan.pharmacy?.id != pharmacy.id { refillPlan.accountConnected = nil }
         refillPlan.pharmacy = pharmacy
         // Only the chain is logged, never the address.
         log.record("pharmacy_chosen", ["connects": String(pharmacy.connects)])
         Haptics.play(.success)
+        saveProgress()
+    }
+
+    /// "Connect" on the pharmacy's authorize screen went through.
+    func connectPharmacy() {
+        refillPlan.accountConnected = true
+        log.record("pharmacy_connect", ["result": "connected"])
         saveProgress()
     }
 
@@ -72,7 +80,7 @@ extension OnboardingModel {
         if let next = nextSetupRoute(after: .pharmacyResults) { push(next) }
     }
 
-    /// "Skip" on the refill method screen in onboarding.
+    /// "No thanks" on the refill opt-in in onboarding.
     func skipRefillSetup() {
         log.record("refill_setup", ["choice": "skip"])
         if let next = nextSetupRoute(after: .pharmacyResults) { push(next) }

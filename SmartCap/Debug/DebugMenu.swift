@@ -222,7 +222,7 @@ struct DebugMenu: View {
                 }
                 Button("Keep it on", role: .cancel) {}
             } message: {
-                Text("With test mode off, support buttons place real calls and texts, including to 988 and 911.")
+                Text("With test mode off, support buttons place real calls and texts, including to the prescriber and trusted contact.")
             }
             .navigationTitle("State controller")
             // After "Capture every screen", the menu reopens on the map.

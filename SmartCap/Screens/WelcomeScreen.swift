@@ -1,21 +1,19 @@
 import AchooDesignSystem
 import SwiftUI
 
-/// A. Welcome: the cap on the brand blue, and a paper card that rises over it.
+/// A. Welcome: an image slot at the top, then the title and Begin setup.
+/// The blue background and the cap photo were taken out on Dec 14, 2026;
+/// the user will supply the new picture and background.
 struct WelcomeScreen: View {
     @Environment(OnboardingModel.self) private var model
 
-    /// The blue behind the cap photo, matched to the photo's own edges.
-    private static let skyTop = Color(red: 40 / 255, green: 63 / 255, blue: 102 / 255)
-    private static let skyBottom = Color(red: 56 / 255, green: 84 / 255, blue: 129 / 255)
-
     var body: some View {
         ZStack(alignment: .top) {
-            LinearGradient(colors: [Self.skyTop, Self.skyBottom], startPoint: .top, endPoint: .center)
-                .ignoresSafeArea()
+            BrandColor.paper.ignoresSafeArea()
 
-            ArtPanel(name: ArtName.welcomeCap, onDark: true)
+            ArtPanel(name: ArtName.welcome)
                 .frame(height: 240)
+                .padding(.horizontal, Metrics.margin)
                 .padding(.top, 3)
 
             VStack(alignment: .leading, spacing: 0) {

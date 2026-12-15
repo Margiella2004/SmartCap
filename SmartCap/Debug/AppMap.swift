@@ -7,15 +7,19 @@ import SwiftUI
 
 /// A screen inside the tab shell that the map can open.
 enum AppMapTarget: Equatable {
-    case home, journal, help
-    case settings(SettingsScreen.Section)
-    case control, findBottle, confirmation, medicationDetails
+    case home, journal
+    /// The Settings tab, or one of its pages.
+    case settings(SettingsHomeScreen.Page?)
+    case findBottle, confirmation, medicationDetails
+    /// From the week strip and the Supply tile's menu.
+    case moodCalendar, refillSettings
     /// From the shake card: the Supply screen, or straight to ordering.
     case supply, refillReview
 
     var tab: MainTab {
         switch self {
         case .journal: .journal
+        case .settings: .settings
         default: .today
         }
     }
@@ -45,11 +49,22 @@ private struct MapGroup: Identifiable {
 
 extension OnboardingModel {
     /// Closes any sheet left open, so the next screen's picture is clean.
+    fileprivate func openPharmacyConnect(done: Bool) {
+        jump(toPlanned: .pharmacyResults)
+        Task { @MainActor in
+            try? await Task.sleep(for: .seconds(0.5))
+            pharmacyConnectStartsDone = done
+            connectingPharmacy = FakePharmacies.all.first { $0.connects }
+        }
+    }
+
     fileprivate func closeSheetsForMap() {
         checkInRequest = nil
         refillSheet = nil
         contactSheet = nil
         isContactSetupPresented = false
+        connectingPharmacy = nil
+        pharmacyConnectStartsDone = false
         isRefillSetupPresented = false
         isRoutineEditorPresented = false
         isAnchorQuestionPresented = false
@@ -61,20 +76,39 @@ extension OnboardingModel {
     fileprivate func openFromMap(_ title: String, _ body: (OnboardingModel) -> Void) {
         appMapLastOpened = title
         isDebugMenuPresented = false
+        // A fresh tab shell: a page pushed from Home or Settings would
+        // otherwise stay underneath the next screen.
+        appMapTarget = nil
+        appMapResetCount += 1
         body(self)
+    }
+
+    /// Home with a sheet over it.
+    fileprivate func openOverHome(_ title: String, _ show: @escaping (OnboardingModel) -> Void) {
+        openFromMap(title) { model in
+            model.ensureSampleSetup()
+            model.freshHome(then: show)
+        }
+    }
+
+    /// Empties the navigation stack, then opens Home again. A page pushed from
+    /// Home lives in the stack, not in Home, so only this clears it.
+    fileprivate func freshHome(then next: @escaping (OnboardingModel) -> Void) {
+        path = []
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(250))
+            path = [.home]
+            // Lets the tab shell appear before it is asked to switch.
+            try? await Task.sleep(for: .milliseconds(450))
+            next(self)
+        }
     }
 
     fileprivate func openInTabs(_ target: AppMapTarget, title: String, prepare: ((OnboardingModel) -> Void)? = nil) {
         openFromMap(title) { model in
             model.ensureSampleSetup()
             prepare?(model)
-            model.path = [.home]
-            model.appMapTarget = nil
-            Task { @MainActor in
-                // Lets the tab shell appear before it is asked to switch.
-                try? await Task.sleep(for: .milliseconds(350))
-                model.appMapTarget = target
-            }
+            model.freshHome { $0.appMapTarget = target }
         }
     }
 }
@@ -115,13 +149,20 @@ struct AppMapScreen: View {
                 isFlow: true,
                 nodes: [
                     node("Welcome", "Begin setup", code: "Route.welcome") { $0.jump(to: .welcome) },
-                ] + [Route.scanIntro, .medicationType, .medicationStrength, .medicationReview].map(setupNode)
+                ] + [Route.scanIntro, .labelScan, .scanCheck, .addMedication, .medicationType, .medicationStrength, .medicationReview].map(setupNode)
             ),
             MapGroup(
                 id: "refills", title: "Refills and routine", icon: .list,
                 summary: "How refills arrive, the pharmacy, and the routine the dose fits into.",
                 isFlow: true,
-                nodes: [Route.refillMethod, .pharmacyResults, .routineList].map(setupNode)
+                nodes: [Route.refillIntro, .refillMethod, .pharmacyResults].map(setupNode) + [
+                    node("Walgreens → Authorize", "Connect your account", code: "PharmacyConnectFlow (ask)") {
+                        $0.openPharmacyConnect(done: false)
+                    },
+                    node("Walgreens is connected", "What you get, next up", code: "PharmacyConnectFlow (connected)") {
+                        $0.openPharmacyConnect(done: true)
+                    },
+                ] + [Route.contactIntro, .routineIntro, .routineList, .roomSpot].map(setupNode)
             ),
             MapGroup(
                 id: "cap", title: "Your cap", icon: .bottle,
@@ -131,78 +172,89 @@ struct AppMapScreen: View {
             ),
             MapGroup(
                 id: "today", title: "Today tab", icon: .today,
-                summary: "Home: the dose in big figures and four tiles. Each tile leads somewhere.",
+                summary: "Home: the status, the week strip and four tiles. Each tile leads somewhere.",
                 isFlow: false,
                 nodes: [
                     node("Home", "Status, week strip, four tiles", code: "AppMapTarget.home (HomeScreen)") {
                         $0.openInTabs(.home, title: "Home")
                     },
-                    node("Bottle tile → Control", "Find, Light, Sound and the device", code: "AppMapTarget.control") {
-                        $0.openInTabs(.control, title: "Control")
+                    node("Week strip → Mood calendar", "Every day's mood and dose", code: "AppMapTarget.moodCalendar (MoodCalendarScreen)") {
+                        $0.openInTabs(.moodCalendar, title: "Mood calendar") { $0.debugSeedMood(.twoWeeks) }
                     },
                     node("Bottle tile → Confirmation", "After the dose", code: "AppMapTarget.confirmation") {
                         $0.openInTabs(.confirmation, title: "Confirmation") { $0.dose.markTaken(at: $0.ladderNow()) }
                     },
-                    node("Check-in tile → Check-in", "Mood, symptoms, notes", code: "Check-in sheet (CheckInScreen)") {
-                        $0.openFromMap("Check-in") { model in
-                            model.ensureSampleSetup()
-                            model.path = [.home]
-                            model.openCheckIn(source: "app_map")
-                        }
-                    },
                     node("Location tile → Find my bottle", "Where it is in your home", code: "AppMapTarget.findBottle") {
                         $0.openInTabs(.findBottle, title: "Find my bottle")
                     },
-                    node("Your medication", "Name, pills left, refill", code: "AppMapTarget.medicationDetails") {
+                    node("Supply tile → Supply", "Pills left and the refill tracker", code: "AppMapTarget.supply (SupplyScreen)") {
+                        $0.openInTabs(.supply, title: "Supply")
+                    },
+                    node("Order a refill", "Review before it's sent", code: "AppMapTarget.refillReview (RefillReviewScreen)") {
+                        $0.openInTabs(.refillReview, title: "Order a refill")
+                    },
+                    node("Refill settings", "From the Supply tile's menu", code: "AppMapTarget.refillSettings (RefillSettingsScreen)") {
+                        $0.openInTabs(.refillSettings, title: "Refill settings")
+                    },
+                    node("Recount pills", "Your medication", code: "AppMapTarget.medicationDetails") {
                         $0.openInTabs(.medicationDetails, title: "Your medication")
+                    },
+                    node("Check-in tile → Check-in", "Mood, symptoms, notes", code: "Check-in sheet (CheckInScreen)") {
+                        $0.openOverHome("Check-in") { $0.openCheckIn(source: "app_map") }
+                    },
+                ]
+            ),
+            MapGroup(
+                id: "refillSheets", title: "Refill sheets", icon: .box,
+                summary: "Slide up over Home as an order moves along.",
+                isFlow: false,
+                nodes: RefillSheet.allCases.map { sheet in
+                    node(sheet.debugLabel, "Over Home", code: "RefillSheet.\(sheet.rawValue)") {
+                        $0.openOverHome(sheet.debugLabel) { $0.refillSheet = sheet }
+                    }
+                } + [
+                    node("Set up refills", "From the refill banner", code: "RefillSetupFlow") {
+                        $0.openOverHome("Set up refills") { $0.isRefillSetupPresented = true }
+                    },
+                ]
+            ),
+            MapGroup(
+                id: "contact", title: "Missed doses", icon: .message,
+                summary: "The missed-dose sheets, then choosing a trusted contact.",
+                isFlow: false,
+                nodes: ContactSheet.allCases.map { sheet in
+                    node(sheet.debugLabel, "Over Home", code: "ContactSheet.\(sheet.rawValue)") {
+                        $0.openOverHome(sheet.debugLabel) { $0.contactSheet = sheet }
+                    }
+                } + [
+                    node("Choose a trusted contact", "How it works", code: "ContactSetupFlow") {
+                        $0.openOverHome("Trusted contact") { $0.isContactSetupPresented = true }
                     },
                 ]
             ),
             MapGroup(
                 id: "journal", title: "Journal tab", icon: .journal,
-                summary: "Your week: mood bars, then each day's log. Opens the check-in first if today has none.",
+                summary: "Your week: mood bars, the week picker, then each day's log.",
                 isFlow: false,
                 nodes: [
                     node("Journal", "Week bars and logs", code: "AppMapTarget.journal (JournalScreen)") {
                         $0.openInTabs(.journal, title: "Journal") { $0.debugSeedMood(.twoWeeks) }
                     },
-                    node("Day detail", "One day, swipe between days", code: "Route.dayDetail") { $0.jump(toPlanned: .dayDetail) },
-                    node("Your first 6 weeks", "Summary for your prescriber", code: "Route.prescriberSummary") {
-                        $0.jump(toPlanned: .prescriberSummary)
-                    },
                 ]
             ),
             MapGroup(
-                id: "help", title: "Help (from Home)", icon: .help,
-                summary: "Crisis lines and the people you trust. Test mode never really calls.",
+                id: "settings", title: "Settings tab", icon: .user,
+                summary: "Profile, trusted contact, refills, the bottle's sound, light and room, and the history export.",
                 isFlow: false,
                 nodes: [
-                    node("Need help now?", "988, 741741, 911 (test mode)", code: "AppMapTarget.help") {
-                        $0.openInTabs(.help, title: "Help")
+                    node("Settings", "The tab", code: "AppMapTarget.settings(nil) (SettingsHomeScreen)") {
+                        $0.openInTabs(.settings(nil), title: "Settings")
                     },
-                ]
-            ),
-            MapGroup(
-                id: "settings", title: "Settings (from Home)", icon: .user,
-                summary: "Four rows: Profile, Alarm, Light, Your space.",
-                isFlow: false,
-                nodes: [
-                    node("Settings", "The four rows", code: "AppMapTarget.settings (SettingsScreen)") {
-                        $0.openInTabs(.settings(.profile), title: "Settings") { _ in }
-                    },
-                    node("Profile", "Medication, about you, privacy, device", code: "AppMapTarget.settings(.profile)") {
-                        $0.openInTabs(.settings(.profile), title: "Profile")
-                    },
-                    node("Alarm", "Sound, reminders, check-ins", code: "AppMapTarget.settings(.alarm)") {
-                        $0.openInTabs(.settings(.alarm), title: "Alarm")
-                    },
-                    node("Light", "Pattern and brightness", code: "AppMapTarget.settings(.light)") {
-                        $0.openInTabs(.settings(.light), title: "Light")
-                    },
-                    node("Your space", "Spot, routine, rooms, rescan", code: "AppMapTarget.settings(.space)") {
-                        $0.openInTabs(.settings(.space), title: "Your space")
-                    },
-                ]
+                ] + settingsPages.map { page in
+                    node(page.title, page.mapNote, code: "SettingsHomeScreen.Page.\(page)") {
+                        $0.openInTabs(.settings(page), title: page.title)
+                    }
+                }
             ),
         ]
     }
@@ -229,10 +281,11 @@ struct AppMapScreen: View {
         let all = groups
         // Setup's stretches are the flows; the tabs are the rest.
         let setup = all.filter(\.isFlow)
-        let tabs = all.filter { !$0.isFlow }
+        let tabs = all.filter { !$0.isFlow && $0.id != "cut" }
+        let cut = all.filter { $0.id == "cut" }
 
         GeometryReader { proxy in
-            canvas(setup: setup, tabs: tabs)
+            canvas(setup: setup, tabs: tabs, cut: cut)
                 .fixedSize()
                 .scaleEffect(scale, anchor: .topLeading)
                 .offset(offset)
@@ -286,11 +339,12 @@ struct AppMapScreen: View {
 
     // MARK: Canvas
 
-    /// Onboarding runs left to right along the top; the four tabs sit under it.
-    private func canvas(setup: [MapGroup], tabs: [MapGroup]) -> some View {
+    /// Onboarding runs left to right along the top, the skipped onboarding screens under it, then the tabs.
+    private func canvas(setup: [MapGroup], tabs: [MapGroup], cut: [MapGroup]) -> some View {
         VStack(alignment: .leading, spacing: 72) {
             row(title: "Setup, in order", groups: setup, arrows: true)
-            row(title: "After setup: Today, Journal, Help and Settings", groups: tabs, arrows: false)
+            row(title: "Onboarding screens setup skips for now", groups: cut, arrows: false)
+            row(title: "After setup: Today, its sheets, Journal and Settings", groups: tabs, arrows: false)
         }
         .padding(48)
     }
@@ -699,10 +753,30 @@ struct AppMapScreen: View {
         return node(title, route.catalogued?.code ?? "", code: "Route.\(route.rawValue)") { $0.jump(toPlanned: route) }
     }
 
+    private var settingsPages: [SettingsHomeScreen.Page] { [.profile, .refills, .sound, .light, .export] }
+
     /// Titles for setup screens that aren't in the planned-screen catalogue.
     private static let uncatalogued: [Route: String] = [
         .scanIntro: "Scan your pill bottle",
+        .labelScan: "Scan label",
+        .addMedication: "Type it in",
         .refillMethod: "How do you get refills?",
         .pharmacyResults: "Pharmacies near you",
+        .scanCheck: "Check your label",
+        .refillIntro: "Never run out",
+        .contactIntro: "Someone to check in",
+        .routineIntro: "Fit it into your day",
+        .roomSpot: "Keep it on the nightstand",
     ]
+}
+
+private extension SettingsHomeScreen.Page {
+    var mapNote: String {
+        switch self {
+        case .light: "Colour and pattern"
+        case .refills: "How refills arrive"
+        case .export: "Medication history PDF"
+        default: "Not designed yet"
+        }
+    }
 }

@@ -269,7 +269,7 @@ struct SupplyScreen: View {
                 if pharmacy.connects { SmallTag(title: "Connected", symbol: "link") }
             }
             HStack(spacing: BrandSpace.tight) {
-                AchooAction("Call", style: .quiet, compact: true) {
+                AchooAction("Call", style: .quiet, leadingSymbol: "phone.fill", compact: true) {
                     if let line = model.callPharmacy() { toast = line }
                 }
                 AchooAction("Directions", style: .quiet, compact: true) { directions(to: pharmacy) }

@@ -71,6 +71,8 @@ struct ScheduleAnchor: Codable, Equatable, Sendable {
     }
 
     enum Confidence: String, Codable, Sendable {
+        /// `learned` came from the learned reminder time, now removed
+        /// (REMOVED_FEATURES.md). Kept so saved data still loads.
         case set, unsure, learned
     }
 
@@ -81,8 +83,6 @@ struct ScheduleAnchor: Codable, Equatable, Sendable {
     var weekendTime: ClockTime?
     var confidence: Confidence = .set
     var askedAt: Date
-    var lastSuggestionAt: Date?
-    var lastKeptAt: Date?
 }
 
 /// Settings → Dose → Reminder. Quiet hours live in the cap's alert settings.
@@ -113,8 +113,6 @@ struct ReminderSettings: Codable, Equatable, Sendable {
     var notification = true
     var capSound = true
     var lastCall = true
-    /// "Learn from my cap": off hides the suggestion to move the reminder.
-    var learn = true
 }
 
 /// One timed step of the reminder ladder.

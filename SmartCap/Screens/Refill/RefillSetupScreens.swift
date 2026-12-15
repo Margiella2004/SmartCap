@@ -122,10 +122,12 @@ struct RefillMethodScreen: View {
     private func next() {
         guard let selection else { return }
         model.chooseRefillMethod(selection)
+        // People who already have auto refill skip the explainer; it's for
+        // those who order themselves or aren't sure, so they learn it exists.
         if selection == .auto {
-            showsExplainer = true
-        } else {
             showsSearch = true
+        } else {
+            showsExplainer = true
         }
     }
 }
@@ -144,22 +146,7 @@ struct AutoRefillExplainer: View {
                 Text(RefillCopy.autoRefillTerm)
                     .achooTypography(BrandType.strong)
                     .foregroundStyle(DS.Colour.ink)
-                HStack {
-                    Button {
-                        Haptics.play(.buttonPress)
-                        onDone()
-                    } label: {
-                        HL.close.view(size: 16)
-                            .foregroundStyle(DS.Colour.ink)
-                            .frame(width: 40, height: 40)
-                            .background(BrandColor.card, in: Circle())
-                            .frame(width: BrandSize.touch, height: BrandSize.touch)
-                    }
-                    .buttonStyle(PressScaleButtonStyle())
-                    .accessibilityLabel("Close")
-                    .accessibilityIdentifier("sheet.close")
-                    Spacer()
-                }
+                SheetCloseRow(action: onDone)
             }
             .padding(.horizontal, BrandSpace.small)
             .padding(.top, BrandSpace.medium)
@@ -465,10 +452,20 @@ struct PharmacyResultsScreen: View {
                 detail = nil
                 Task {
                     try? await Task.sleep(for: .seconds(0.35))
-                    onChosen()
+                    if pharmacy.connects { model.connectingPharmacy = pharmacy } else { onChosen() }
                 }
             }
             .fittedSheet()
+        }
+        .fullScreenCover(item: Bindable(model).connectingPharmacy) { pharmacy in
+            PharmacyConnectFlow(pharmacy: pharmacy, startsDone: model.pharmacyConnectStartsDone) {
+                model.connectingPharmacy = nil
+                model.pharmacyConnectStartsDone = false
+                Task {
+                    try? await Task.sleep(for: .seconds(0.35))
+                    onChosen()
+                }
+            }
         }
     }
 }

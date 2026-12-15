@@ -4,9 +4,7 @@ import Foundation
 struct CheckInRequest: Identifiable, Equatable, Sendable {
     var date: Date
     var source: String
-    /// Straight to the "Need help now" screen.
-    var startsAtHelp = false
-    var id: String { "\(date.timeIntervalSince1970)-\(source)-\(startsAtHelp)" }
+    var id: String { "\(date.timeIntervalSince1970)-\(source)" }
 }
 
 /// The answers while the form is open.
@@ -88,20 +86,22 @@ extension OnboardingModel {
         return change > start
     }
 
-    /// Daily in Starting; on Mondays after that.
-    func showsSideEffects(on date: Date) -> Bool {
-        treatmentPhase(now: date) == .starting || Calendar.current.component(.weekday, from: date) == 2
-    }
-
     // MARK: Entries
 
     func moodEntry(on day: Date) -> MoodEntry? {
         moodEntries.first { Calendar.current.isDate($0.date, inSameDayAs: day) }
     }
 
-    /// The form's starting answers: the saved entry, or nothing.
+    /// The form's starting answers: the saved entry; or, for a new check-in,
+    /// each tracked symptom at its last answer.
     func moodDraft(for day: Date) -> MoodDraft {
-        guard let entry = moodEntry(on: day) else { return MoodDraft() }
+        guard let entry = moodEntry(on: day) else {
+            var draft = MoodDraft()
+            for symptom in trackedSymptoms(before: day) {
+                draft.sideEffects[symptom.name] = symptom.last
+            }
+            return draft
+        }
         return MoodDraft(
             mood: entry.mood, sleep: entry.sleep, energy: entry.energy, third: entry.thirdValue,
             contributors: Set(entry.contributors), sideEffects: entry.sideEffects,
@@ -109,9 +109,41 @@ extension OnboardingModel {
         )
     }
 
+    // MARK: Symptoms
+
+    /// The symptoms followed going into `day` (SymptomTracker).
+    func trackedSymptoms(before day: Date) -> [SymptomTracker.Tracked] {
+        SymptomTracker.tracked(in: moodEntries, before: day)
+    }
+
+    /// The symptoms to ask "Still noticing it?" about after `day`'s check-in.
+    func symptomsDue(on day: Date) -> [SymptomTracker.Tracked] {
+        SymptomTracker.due(in: moodEntries, on: day)
+    }
+
+    /// The answers to "Still noticing it?": gone ones stop being tracked, kept
+    /// ones start their None count again.
+    func answerStillNoticing(gone: [String], kept: [String], on day: Date) {
+        guard let index = moodEntries.firstIndex(where: { Calendar.current.isDate($0.date, inSameDayAs: day) }) else { return }
+        var entry = moodEntries[index]
+        if !gone.isEmpty { entry.symptomsClosed = Array(Set(entry.symptomsClosed ?? []).union(gone)).sorted() }
+        if !kept.isEmpty { entry.symptomsKept = Array(Set(entry.symptomsKept ?? []).union(kept)).sorted() }
+        moodEntries[index] = entry
+        saveMoodFile()
+        log.record("symptoms_still_noticing", ["gone": String(gone.count), "kept": String(kept.count)])
+    }
+
+    /// "Undo" after stopping: the symptoms are tracked again.
+    func undoClosedSymptoms(on day: Date) {
+        guard let index = moodEntries.firstIndex(where: { Calendar.current.isDate($0.date, inSameDayAs: day) }) else { return }
+        moodEntries[index].symptomsClosed = nil
+        saveMoodFile()
+        log.record("symptoms_closed_undo")
+    }
+
     /// Saves a check-in, replacing the day's entry, and decides its support tier.
     @discardableResult
-    func saveMood(_ draft: MoodDraft, for day: Date, askedForHelp: Bool = false, now: Date = Date()) -> MoodEntry? {
+    func saveMood(_ draft: MoodDraft, for day: Date, now: Date = Date()) -> MoodEntry? {
         guard let mood = draft.mood else { return nil }
         let calendar = Calendar.current
         let date = calendar.startOfDay(for: day)
@@ -125,8 +157,10 @@ extension OnboardingModel {
             note: note.isEmpty ? nil : note, phase: phase,
             addedLater: existing?.addedLater ?? !calendar.isDate(day, inSameDayAs: ladderNow(now))
         )
+        entry.symptomsClosed = existing?.symptomsClosed
+        entry.symptomsKept = existing?.symptomsKept
         entry.tier = forcedTier ?? supportTier(
-            today: entry, recent: moodEntries, phase: phase, askedForHelp: askedForHelp
+            today: entry, recent: moodEntries, phase: phase
         )
         moodEntries.removeAll { calendar.isDate($0.date, inSameDayAs: day) }
         moodEntries.append(entry)
@@ -158,9 +192,9 @@ extension OnboardingModel {
 
     // MARK: Opening the check-in
 
-    func openCheckIn(for day: Date = Date(), source: String, help: Bool = false) {
-        checkInRequest = CheckInRequest(date: day, source: source, startsAtHelp: help)
-        log.record("checkin_opened", ["source": source, "help": String(help)])
+    func openCheckIn(for day: Date = Date(), source: String) {
+        checkInRequest = CheckInRequest(date: day, source: source)
+        log.record("checkin_opened", ["source": source])
     }
 
     /// True when the check-in should slide up by itself after a dose.
@@ -195,7 +229,7 @@ extension OnboardingModel {
         saveProgress()
     }
 
-    // MARK: A week, for "Your week so far"
+    // MARK: A week, for the Journal
 
     struct WeekDay: Identifiable, Equatable {
         var date: Date
@@ -208,8 +242,7 @@ extension OnboardingModel {
 
     /// Monday to Sunday, `offset` weeks back from this one.
     func week(offset: Int, now: Date = Date()) -> [WeekDay] {
-        var calendar = Calendar.current
-        calendar.firstWeekday = 2
+        let calendar = Calendar.moodWeeks
         let today = calendar.startOfDay(for: ladderNow(now))
         guard let thisWeek = calendar.dateInterval(of: .weekOfYear, for: today)?.start,
               let start = calendar.date(byAdding: .weekOfYear, value: -offset, to: thisWeek) else { return [] }
@@ -225,7 +258,7 @@ extension OnboardingModel {
     // MARK: Debug
 
     enum MoodSeed: String, CaseIterable, Identifiable {
-        case twoWeeks, mixedWeek, emptyWeek, flatFive
+        case twoWeeks, mixedWeek, emptyWeek, flatFive, symptomStreak
         var id: String { rawValue }
         var label: String {
             switch self {
@@ -233,6 +266,7 @@ extension OnboardingModel {
             case .mixedWeek: "Seed a mixed week"
             case .emptyWeek: "Seed an empty week"
             case .flatFive: "Flat mood for 5 days"
+            case .symptomStreak: "Symptoms: nausea easing, headache ongoing"
             }
         }
     }
@@ -252,6 +286,15 @@ extension OnboardingModel {
             )
         }
         switch seed {
+        case .symptomStreak:
+            // Nausea has been left at None twice, so leaving it at None today
+            // asks "Still noticing nausea?". Headache is still there.
+            moodEntries = [
+                entry(4, 3, effects: ["Nausea": .moderate, "Headache": .mild]),
+                entry(3, 3, effects: ["Nausea": .mild, "Headache": .mild]),
+                entry(2, 4, effects: ["Headache": .moderate]),
+                entry(1, 4, effects: ["Headache": .mild]),
+            ]
         case .twoWeeks:
             // The happy path: every past day has a check-in, a symptom or two,
             // a note, and a dose taken in the morning.
@@ -331,5 +374,20 @@ extension OnboardingModel {
         }
         log.record("debug_phase", ["phase": phase.rawValue, "dose_changed": String(doseChanged)])
         saveProgress()
+    }
+}
+
+extension Calendar {
+    /// Weeks run Monday to Sunday wherever moods are shown: the Journal, its
+    /// calendar, the mood calendar and the day logs.
+    static var moodWeeks: Calendar {
+        var calendar = Calendar.current
+        calendar.firstWeekday = 2
+        return calendar
+    }
+
+    /// "M T W T F S S", in this calendar's order.
+    var orderedVeryShortWeekdaySymbols: [String] {
+        (0..<7).map { veryShortWeekdaySymbols[($0 + firstWeekday - 1) % 7] }
     }
 }

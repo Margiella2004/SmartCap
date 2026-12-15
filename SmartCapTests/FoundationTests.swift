@@ -70,7 +70,6 @@ struct FoundationTests {
             let index = group.firstIndex(of: first)!
             #expect(first.next == (index + 1 < group.count ? group[index + 1].route : nil))
         }
-        #expect(Route.placeDose.planned == nil)
         // Built screens are no longer placeholders, and their trail is the real flow.
         #expect(Route.addMedication.planned == nil)
         #expect(Route.trail(to: .medicationType) == [.scanIntro, .medicationType])
@@ -93,6 +92,6 @@ struct FoundationTests {
         #expect(!TestMode.isOn)
         TestMode.isOn = true
         #expect(TestMode.isOn)
-        #expect(TestMode.description(of: "call 988") == "Test mode: this would call 988")
+        #expect(TestMode.description(of: "call Dr. Lee") == "Test mode: this would call Dr. Lee")
     }
 }

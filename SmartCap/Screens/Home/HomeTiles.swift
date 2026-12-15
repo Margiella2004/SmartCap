@@ -221,8 +221,6 @@ struct HomeStatusBlock: View {
     /// `nil` when there is no cap.
     let battery: Int?
     let isConnected: Bool
-    /// The battery tag opens the bottle's control screen.
-    var onBattery: (() -> Void)?
     /// The bottle's picture opens today's dose.
     var onBottle: (() -> Void)?
     /// Today, shown above the headline: "Today, Dec 12th".
@@ -303,7 +301,7 @@ struct HomeStatusBlock: View {
     }
 
     private var batteryTag: some View {
-        BatteryTag(battery: battery, isConnected: isConnected, onTap: onBattery)
+        BatteryTag(battery: battery, isConnected: isConnected)
     }
 }
 
@@ -312,7 +310,6 @@ struct HomeStatusBlock: View {
 struct BatteryTag: View {
     let battery: Int?
     let isConnected: Bool
-    var onTap: (() -> Void)?
 
     var body: some View {
         if let battery {
@@ -328,11 +325,7 @@ struct BatteryTag: View {
             .background(low ? BrandColor.accentSoft : BrandColor.card, in: Capsule())
             .overlay { Capsule().strokeBorder(low ? Color.clear : BrandColor.cardBorder) }
             .frame(minHeight: BrandSize.touch, alignment: .top)
-            .contentShape(Rectangle())
-            .onTapGesture { onTap?() }
             .accessibilityElement(children: .ignore)
-            .accessibilityAddTraits(.isButton)
-            .accessibilityHint("Opens your bottle's controls")
             .accessibilityLabel(!isConnected ? "Bottle not connected" : "Bottle battery \(battery) percent")
         }
     }
@@ -348,18 +341,17 @@ struct BatteryTag: View {
 
 /// The app's four places, as line icons with no labels.
 enum MainTab: String, CaseIterable, Identifiable {
-    case today, journal, help, settings
+    case today, journal, settings
 
     var id: String { rawValue }
 
-    /// The tabs in the bar. Help opens from Home instead.
+    /// The tabs in the bar.
     static let shown: [MainTab] = [.today, .journal, .settings]
 
     var title: String {
         switch self {
         case .today: "Today"
         case .journal: "Journal"
-        case .help: "Help"
         case .settings: "Settings"
         }
     }
@@ -368,7 +360,6 @@ enum MainTab: String, CaseIterable, Identifiable {
         switch self {
         case .today: .today
         case .journal: .journal
-        case .help: .help
         case .settings: .user
         }
     }
@@ -401,7 +392,7 @@ struct MainTabBar: View {
     }
 }
 
-/// The signed-in app: Today, Journal, Help and Settings behind an icon tab bar.
+/// The signed-in app: Today, Journal and Settings behind an icon tab bar.
 struct MainTabScreen: View {
     @Environment(OnboardingModel.self) private var model
     @State private var tab: MainTab = .today
@@ -411,7 +402,6 @@ struct MainTabScreen: View {
             switch tab {
             case .today: HomeScreen(onOpenTab: { tab = $0 })
             case .journal: JournalScreen()
-            case .help: HelpTabScreen()
             case .settings: SettingsHomeScreen(onOpenTab: { tab = $0 })
             }
         }
@@ -454,15 +444,6 @@ struct MainTabScreen: View {
         .onChange(of: model.contactSheet) { _, sheet in
             if sheet != nil { tab = .today }
         }
-    }
-}
-
-/// "Need help now?" as its own tab: the crisis lines and the people you trust.
-/// Test mode decides whether a call or text is really placed.
-struct HelpTabScreen: View {
-    var body: some View {
-        SupportScreen(tier: .needsHelpNow, entry: nil, checkedInFrom: "help_tab", onDone: {}, onHelp: {}, showsDone: false)
-            .background(BrandColor.paper)
     }
 }
 

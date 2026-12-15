@@ -58,6 +58,11 @@ final class TonePlayer {
 
     /// Plays a tone's preview, about 0.8 seconds, at one of the three volumes.
     func play(_ tone: CapSettings.Tone, volume level: Int) {
+        play(tone, gain: Self.gain(forVolume: level))
+    }
+
+    /// Plays a tone's preview at a gain from 0 to 1.
+    func play(_ tone: CapSettings.Tone, gain: Float) {
         guard start() else { return }
         let beats = Self.beats(for: tone)
         let length = Self.length(of: tone) + 0.05
@@ -67,7 +72,6 @@ final class TonePlayer {
               let samples = buffer.floatChannelData?[0]
         else { return }
         buffer.frameLength = frames
-        let gain = Self.gain(forVolume: level)
         let fade = tone == .softBell
 
         for index in 0..<Int(frames) { samples[index] = 0 }

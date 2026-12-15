@@ -8,7 +8,6 @@ import SwiftUI
 struct CheckInScreen: View {
     var source = "debug"
     var date = Date()
-    var startsAtHelp = false
 
     @Environment(OnboardingModel.self) private var model
     @Environment(\.dismiss) private var dismiss
@@ -16,8 +15,8 @@ struct CheckInScreen: View {
 
     private enum Step: Equatable {
         case form
-        case confirm(MoodEntry)
-        case help
+        /// `closed`: symptoms just marked gone, offered an Undo.
+        case confirm(MoodEntry, closed: [String])
     }
 
     @State private var step: Step = .form
@@ -32,6 +31,18 @@ struct CheckInScreen: View {
     @State private var otherWord = ""
     /// Low-energy mode starts with only the mood slider; this shows the rest.
     @State private var showsMore = false
+    /// The symptoms being followed going into this day, in the order shown.
+    /// Read once, so the rows don't reorder while they're slid.
+    @State private var tracked: [SymptomTracker.Tracked] = []
+    /// "Still noticing these?" after saving, and the entry it follows.
+    private struct DuePrompt: Identifiable {
+        let id = UUID()
+        let entry: MoodEntry
+        let symptoms: [SymptomTracker.Tracked]
+    }
+    @State private var duePrompt: DuePrompt?
+    @State private var savedEntry: MoodEntry?
+    @State private var closedNow: [String] = []
     @FocusState private var otherFocused: Bool
     @FocusState private var noteFocused: Bool
 
@@ -41,14 +52,11 @@ struct CheckInScreen: View {
         Group {
             switch step {
             case .form: form.transition(.opacity)
-            case .confirm(let entry):
-                SupportScreen(tier: entry.tier, entry: entry, checkedInFrom: source, onDone: close) {
-                    step = .help
-                }
-                .overlay(alignment: .topTrailing) { closeButton.padding(.trailing, BrandSpace.tight) }
-                .transition(.opacity)
-            case .help:
-                SupportScreen(tier: .needsHelpNow, entry: nil, checkedInFrom: source, onDone: close) {}
+            case .confirm(let entry, let closed):
+                SupportScreen(
+                    entry: entry, checkedInFrom: source, closedSymptoms: closed,
+                    onUndo: { model.undoClosedSymptoms(on: date) }, onDone: close
+                )
                     .overlay(alignment: .topTrailing) { closeButton.padding(.trailing, BrandSpace.tight) }
                     .transition(.opacity)
             }
@@ -60,22 +68,14 @@ struct CheckInScreen: View {
         .preferredColorScheme(.light)
         .onAppear {
             draft = model.moodDraft(for: date)
+            tracked = model.trackedSymptoms(before: date)
             faceValue = Double(draft.mood ?? 3)
             showsNote = !draft.note.isEmpty
-            if startsAtHelp { step = .help }
         }
     }
 
     private var closeButton: some View {
-        Button(action: close) {
-            HL.close.view(size: 20)
-                .foregroundStyle(DS.Colour.ink)
-                .frame(width: BrandSize.touch, height: BrandSize.touch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .accessibilityLabel("Close")
-        .accessibilityIdentifier("checkin.close")
+        SheetCloseButton(action: close)
     }
 
     private func close() {
@@ -90,18 +90,13 @@ struct CheckInScreen: View {
 
     private var form: some View {
         let lowEnergy = model.setup.lowEnergyCheckIn == true && !showsMore
-        let showsEffects = model.showsSideEffects(on: date) && !lowEnergy
         let dayText = isToday ? "today?" : "on"
         let dateText = DoseFormat.shortDay(date)
 
         return ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                HStack {
-                    BackCircle(label: "Close", action: close)
-                        .accessibilityIdentifier("checkin.close")
-                    Spacer()
-                }
-                .padding(.leading, -BrandSpace.micro)
+                SheetCloseRow(identifier: "checkin.close", action: close)
+                    .padding(.trailing, -BrandSpace.micro)
 
                 (Text("How are you feeling \(dayText) ") + Text(dateText).foregroundStyle(BrandColor.accent))
                     .achooTypography(BrandType.hero)
@@ -130,16 +125,43 @@ struct CheckInScreen: View {
                 .accessibilityElement(children: .contain)
                 .accessibilityIdentifier("checkin.mood")
 
-                if showsEffects {
+                // Ongoing symptoms are always asked, even in low-energy mode:
+                // one slide each. New ones come from the chips.
+                if !tracked.isEmpty || !lowEnergy {
                     sectionTitle("Symptoms")
                         .padding(.top, BrandSpace.page)
-                    Text("Optional. Tap any you noticed, then set how strong.")
+                }
+                if !tracked.isEmpty {
+                    Text("Still noticing these? Slide to None if not.")
                         .captionStyle()
+                        .padding(.bottom, BrandSpace.tight)
+                    VStack(spacing: 0) {
+                        ForEach(Array(tracked.enumerated()), id: \.element.name) { index, symptom in
+                            if index > 0 {
+                                Rectangle().fill(BrandColor.cardBorder).frame(height: 1)
+                            }
+                            SymptomLevelRow(
+                                name: symptom.name,
+                                detail: "Day \(symptom.day(on: date))",
+                                includesNone: true,
+                                severity: trackedBinding(symptom.name)
+                            )
+                        }
+                    }
+                    .padding(.horizontal, BrandSpace.medium)
+                    .sectionCard()
+                    .accessibilityIdentifier("checkin.tracked")
+                }
+
+                if !lowEnergy {
+                    Text(tracked.isEmpty ? "Optional. Tap any you noticed, then set how strong." : "Anything new?")
+                        .captionStyle()
+                        .padding(.top, tracked.isEmpty ? 0 : BrandSpace.medium)
                         .padding(.bottom, BrandSpace.tight)
 
                     VStack(alignment: .leading, spacing: BrandSpace.small) {
                         FlowLayout(spacing: 6) {
-                            ForEach(MoodWords.sideEffects, id: \.self) { name in
+                            ForEach(newChoices, id: \.self) { name in
                                 SymptomChip(name: name, severity: draft.sideEffects[name]) { cycle(name) }
                             }
                         }
@@ -162,8 +184,8 @@ struct CheckInScreen: View {
                     .padding(BrandSpace.small)
                     .sectionCard()
 
-                    // One slider per symptom picked, to set how strong it was.
-                    let picked = MoodWords.sideEffects.filter { draft.sideEffects[$0] != nil }
+                    // One slider per new symptom picked, to set how strong it was.
+                    let picked = newChoices.filter { draft.sideEffects[$0] != nil }
                     if !picked.isEmpty {
                         VStack(spacing: 0) {
                             ForEach(Array(picked.enumerated()), id: \.element) { index, name in
@@ -174,7 +196,7 @@ struct CheckInScreen: View {
                                     name: name == "Other" && !otherWord.isEmpty ? otherWord : name,
                                     severity: Binding(
                                         get: { draft.sideEffects[name] ?? .mild },
-                                        set: { draft.sideEffects[name] = $0 }
+                                        set: { draft.sideEffects[name] = $0 ?? .mild }
                                     )
                                 )
                                 .transition(.opacity.combined(with: .move(edge: .top)))
@@ -242,6 +264,16 @@ struct CheckInScreen: View {
                     .accessibilityIdentifier("checkin.save")
             }
         }
+        .sheet(item: $duePrompt, onDismiss: showSaved) { prompt in
+            StillNoticingSheet(symptoms: prompt.symptoms) { gone, kept in
+                model.answerStillNoticing(gone: gone, kept: kept, on: date)
+                closedNow = gone
+                duePrompt = nil
+            } onClose: {
+                model.log.record("symptoms_ask_later", ["count": String(prompt.symptoms.count)])
+                duePrompt = nil
+            }
+        }
     }
 
     private func sectionTitle(_ title: String, isAlert: Bool = false) -> some View {
@@ -251,6 +283,22 @@ struct CheckInScreen: View {
             .contentTransition(.opacity)
             .padding(.bottom, BrandSpace.tight)
             .accessibilityAddTraits(.isHeader)
+    }
+
+    private func showSaved() {
+        guard let savedEntry else { return }
+        step = .confirm(savedEntry, closed: closedNow)
+    }
+
+    /// The chips for symptoms not already being followed.
+    private var newChoices: [String] {
+        let names = Set(tracked.map(\.name))
+        return MoodWords.sideEffects.filter { !names.contains($0) }
+    }
+
+    /// A followed symptom's slider: nil is None, "didn't notice it today".
+    private func trackedBinding(_ name: String) -> Binding<MoodEntry.Severity?> {
+        Binding(get: { draft.sideEffects[name] }, set: { draft.sideEffects[name] = $0 })
     }
 
     /// Off, then mild, then strong, then off again.
@@ -283,9 +331,16 @@ struct CheckInScreen: View {
         didSave = true
         Haptics.play(.success)
         if isToday {
-            step = .confirm(entry)
+            // Symptoms at None for a while are asked about first, then "Saved."
+            let due = model.symptomsDue(on: date)
+            if due.isEmpty {
+                step = .confirm(entry, closed: [])
+            } else {
+                savedEntry = entry
+                duePrompt = DuePrompt(entry: entry, symptoms: due)
+            }
         } else {
-            // Past entries don't show the support screen; the day's page links to it.
+            // Past entries don't show the support screen.
             dismiss()
         }
     }
@@ -321,36 +376,48 @@ private struct SymptomChip: View {
     }
 }
 
-/// A picked symptom with a three-stop slider: Mild, Moderate, Strong.
+/// A symptom's strength slider: Mild, Moderate, Strong; for a symptom being
+/// followed, a None stop at the left end too ("didn't notice it today").
 private struct SymptomLevelRow: View {
     let name: String
-    @Binding var severity: MoodEntry.Severity
+    var detail: String?
+    var includesNone = false
+    @Binding var severity: MoodEntry.Severity?
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var dragFraction: Double?
 
-    private static let levels: [MoodEntry.Severity] = [.mild, .moderate, .strong]
     private let knob: CGFloat = 28
 
-    static func word(_ severity: MoodEntry.Severity) -> String {
+    private var levels: [MoodEntry.Severity?] {
+        (includesNone ? [nil] : []) + [.mild, .moderate, .strong]
+    }
+    private var last: Int { levels.count - 1 }
+
+    static func word(_ severity: MoodEntry.Severity?) -> String {
         switch severity {
+        case nil: "None"
         case .mild: "Mild"
         case .moderate: "Moderate"
         case .strong: "Strong"
         }
     }
 
-    private var index: Int { Self.levels.firstIndex(of: severity) ?? 0 }
-    private var fraction: Double { dragFraction ?? Double(index) / 2 }
+    private var index: Int { levels.firstIndex(of: severity) ?? 0 }
+    private var fraction: Double { dragFraction ?? Double(index) / Double(last) }
+    private var isNone: Bool { severity == nil && dragFraction.map { $0 * Double(last) < 0.5 } ?? true }
 
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline) {
+            HStack(alignment: .firstTextBaseline, spacing: BrandSpace.tight) {
                 Text(name).achooTypography(BrandType.fieldValue).foregroundStyle(DS.Colour.ink)
+                if let detail {
+                    Text(detail).achooTypography(BrandType.footnote).foregroundStyle(DS.Colour.inkTertiary)
+                }
                 Spacer(minLength: BrandSpace.tight)
                 Text(Self.word(severity))
                     .achooTypography(BrandType.medium)
-                    .foregroundStyle(BrandColor.accentDeep)
+                    .foregroundStyle(severity == nil ? DS.Colour.inkSecondary : BrandColor.accentDeep)
                     .contentTransition(.opacity)
             }
 
@@ -360,19 +427,21 @@ private struct SymptomLevelRow: View {
                     Capsule().fill(BrandColor.track).frame(height: 8)
                     Capsule().fill(BrandColor.accent)
                         .frame(width: knob / 2 + travel * fraction + 4, height: 8)
-                    // Three stop dots on the track.
+                        .opacity(isNone ? 0 : 1)
+                    // A dot at each stop.
                     HStack(spacing: 0) {
-                        ForEach(0..<3, id: \.self) { stop in
+                        ForEach(0...last, id: \.self) { stop in
                             Circle()
-                                .fill(Double(stop) / 2 <= fraction ? BrandColor.onBrand.opacity(0.8) : BrandColor.controlBorder)
+                                .fill(Double(stop) / Double(last) <= fraction && !isNone
+                                      ? BrandColor.onBrand.opacity(0.8) : BrandColor.controlBorder)
                                 .frame(width: 4, height: 4)
-                                .frame(maxWidth: .infinity, alignment: stop == 0 ? .leading : stop == 2 ? .trailing : .center)
+                            if stop < last { Spacer(minLength: 0) }
                         }
                     }
                     .padding(.horizontal, knob / 2 - 2)
                     Circle()
                         .fill(BrandColor.card)
-                        .overlay { Circle().strokeBorder(BrandColor.accent, lineWidth: 3) }
+                        .overlay { Circle().strokeBorder(isNone ? BrandColor.controlBorder : BrandColor.accent, lineWidth: 3) }
                         .frame(width: knob, height: knob)
                         .shadow(color: BrandColor.accentDeep.opacity(0.15), radius: 4, y: 2)
                         .offset(x: travel * fraction)
@@ -383,28 +452,37 @@ private struct SymptomLevelRow: View {
                     DragGesture(minimumDistance: 0)
                         .onChanged { value in
                             let next = min(max((value.location.x - knob / 2) / travel, 0), 1)
-                            let before = Int((fraction * 2).rounded())
+                            let before = Int((fraction * Double(last)).rounded())
                             dragFraction = next
-                            if Int((next * 2).rounded()) != before { Haptics.play(.sliderStop) }
+                            if Int((next * Double(last)).rounded()) != before { Haptics.play(.sliderStop) }
                         }
                         .onEnded { _ in
-                            let stop = Int(((dragFraction ?? fraction) * 2).rounded())
+                            let stop = Int(((dragFraction ?? fraction) * Double(last)).rounded())
                             withAnimation(reduceMotion ? DS.Motion.crossfade : DS.Motion.springSnappy) {
                                 dragFraction = nil
-                                severity = Self.levels[stop]
+                                severity = levels[stop]
                             }
                         }
                 )
             }
             .frame(height: knob)
 
-            HStack {
-                Text("Mild")
-                Spacer()
-                Text("Moderate")
-                Spacer()
-                Text("Strong")
+            // Each word under its dot; the end words line up with the edges.
+            GeometryReader { proxy in
+                let travel = max(proxy.size.width - knob, 1)
+                ZStack(alignment: .topLeading) {
+                    ForEach(0...last, id: \.self) { stop in
+                        Text(Self.word(levels[stop]))
+                            .fixedSize()
+                            .alignmentGuide(.leading) { size in
+                                if stop == 0 { return 0 }
+                                if stop == last { return size.width - proxy.size.width }
+                                return size.width / 2 - (knob / 2 + travel * Double(stop) / Double(last))
+                            }
+                    }
+                }
             }
+            .frame(height: 18)
             .achooTypography(BrandType.footnote)
             .foregroundStyle(DS.Colour.inkSecondary)
         }
@@ -414,8 +492,8 @@ private struct SymptomLevelRow: View {
         .accessibilityValue(Self.word(severity))
         .accessibilityAdjustableAction { direction in
             switch direction {
-            case .increment: severity = Self.levels[min(index + 1, 2)]
-            case .decrement: severity = Self.levels[max(index - 1, 0)]
+            case .increment: severity = levels[min(index + 1, last)]
+            case .decrement: severity = levels[max(index - 1, 0)]
             @unknown default: break
             }
         }
@@ -431,11 +509,12 @@ private struct MoodTile: View {
         Button(action: action) {
             VStack(spacing: 6) {
                 MoodFaceShape(value: Double(value), drawsOutline: false)
-                    .stroke(isSelected ? BrandColor.onBrand : BrandColor.accentDeep,
+                    .stroke(isSelected ? BrandColor.onBrand : MoodPalette.color(value),
                             style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                     .padding(12)
                     .frame(width: 54, height: 54)
-                    .background(isSelected ? BrandColor.accent : BrandColor.accentWash,
+                    // The calendar's colours: faded until picked, then solid.
+                    .background(isSelected ? MoodPalette.color(value) : MoodPalette.faded(value),
                                 in: RoundedRectangle(cornerRadius: BrandRadius.tile, style: .continuous))
                     .scaleEffect(isSelected ? 1.06 : 1)
                 Text(MoodWords.mood[value - 1])

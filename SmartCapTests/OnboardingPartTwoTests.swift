@@ -97,24 +97,19 @@ struct OnboardingPartTwoTests {
         #expect(model.routine.map(\.id) == model.setup.routine.map(\.id))
     }
 
-    @Test func theRoutineGoesStraightToTheCap() {
+    @Test func theRoutineGoesToWhereToKeepItThenTheCap() {
         let model = makeModel()
         model.path = Route.trail(to: .routineList)
         model.advance()
-        #expect(model.currentRoute == .addCap)
-    }
-
-    @Test func theTrustedContactFromHomeGoesBackHome() {
-        let model = makeModel()
-        model.path = [.home, .trustedContact]
+        #expect(model.currentRoute == .roomSpot)
         model.advance()
-        #expect(model.currentRoute == .home)
+        #expect(model.currentRoute == .addCap)
     }
 
     @Test func finishingSetupFillsTheGapsAndGoesHome() {
         let model = makeModel()
         model.prefillSetup(dorm: false)
-        // The routine list always places the dose.
+        // The pill was never placed: finishing puts it after coffee.
         model.ensureDoseInRoutine()
         model.path = Route.trail(to: .capTutorial)
         model.finishSetup()
@@ -127,7 +122,7 @@ struct OnboardingPartTwoTests {
     @Test func theDoseRowCanBeDraggedInTheRoutine() {
         let model = makeModel()
         model.setup.routine = [.activity("Wake up", in: "bedroom"), .activity("Coffee", in: "kitchen")]
-        model.ensureDoseInRoutine()
+        model.placeDose(at: 1)
         #expect(model.setup.routine.map(\.name) == ["Wake up", "Your dose", "Coffee"])
         model.moveRoutineEntry(from: 1, to: 2)
         #expect(model.setup.routine.map(\.name) == ["Wake up", "Coffee", "Your dose"])

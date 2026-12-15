@@ -1,8 +1,8 @@
 import Foundation
 
 /// While test mode is on, nothing in the app can place a real call or send a
-/// real text or message: crisis lines, the prescriber, or a trusted contact.
-/// Each of those actions shows "Test mode: this would call 988" instead.
+/// real text or message: the prescriber, a pharmacy or a trusted contact.
+/// Each of those actions shows "Test mode: this would call Dr. Lee at …" instead.
 ///
 /// On by default. The debug menu can turn it off only behind a confirmation.
 @MainActor

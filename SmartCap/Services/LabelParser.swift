@@ -7,6 +7,9 @@ struct LabelMatch: Equatable, Sendable {
     var quantity: Int?
     var form: MedicationForm?
 
+    /// The name was read, but the strength or the count wasn't.
+    var isPartial: Bool { strengthMg == nil || quantity == nil }
+
     /// "Sertraline 50 mg · 30 tablets"
     var summary: String {
         var parts = [medication.name]

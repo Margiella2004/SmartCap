@@ -4,10 +4,9 @@ import Foundation
 enum CapStep: String, CaseIterable, Sendable {
     case entry          // P1
     case searching      // P2
-    case available      // P3
-    case hold           // P4
-    case press          // P5
-    case pairing        // P6
+    case available      // P3: Select your cap, when there are several
+    case hold           // P4: Your cap
+    case pairing        // P6: Connecting
     case paired         // P7
     case cantFind       // E1
     case bluetoothOff   // E2
@@ -20,7 +19,6 @@ enum CapStep: String, CaseIterable, Sendable {
         case .searching: "P2"
         case .available: "P3"
         case .hold: "P4"
-        case .press: "P5"
         case .pairing: "P6"
         case .paired: "P7"
         case .cantFind: "E1"
@@ -30,32 +28,6 @@ enum CapStep: String, CaseIterable, Sendable {
         }
     }
 
-    /// The dark screens have no illustration area.
-    var isDark: Bool {
-        switch self {
-        case .entry, .searching, .available, .cantFind, .bluetoothOff, .bluetoothDenied, .failed: true
-        default: false
-        }
-    }
-
-    /// The problem screens keep the dark frame; the rest are photo screens.
-    var isError: Bool {
-        switch self {
-        case .cantFind, .bluetoothOff, .bluetoothDenied, .failed: true
-        default: false
-        }
-    }
-
-    /// Where the back chevron goes, from P3 onward.
-    var previous: CapStep? {
-        switch self {
-        case .available, .cantFind: .entry
-        case .hold: .available
-        case .press, .failed: .hold
-        case .pairing: .press
-        default: nil
-        }
-    }
 }
 
 /// The steps that share the screw-on screen (Part 4, section 9b).
@@ -104,6 +76,8 @@ struct CapSetupState: Equatable, Sendable {
     var tutorialOpened = false
     var tutorialClosed = false
     var found: [FoundCap] = []
+    /// The cap picked on "Select your cap", or the only one found.
+    var chosen: String?
     /// A fast re-pair after the fit check lost the connection: no search.
     var isRepairing = false
     /// How many times each fit error has been shown.

@@ -177,8 +177,11 @@ extension OnboardingModel {
     func jump(toCapStep step: CapStep) {
         isDebugMenuPresented = false
         capSetup = CapSetupState()
+        if [.available, .hold, .pairing, .failed].contains(step) {
+            capSearchFinished()
+            capSetup.chosen = capSetup.found.first?.serial
+        }
         capSetup.step = step
-        if step == .available { capSearchFinished() }
         path = Route.trail(to: .addCap)
     }
 

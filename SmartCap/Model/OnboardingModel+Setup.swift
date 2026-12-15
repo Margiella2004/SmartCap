@@ -19,10 +19,10 @@ extension OnboardingModel {
             path.removeAll { $0 == .labelScan }
         case .routineList:
             commitSetup()
+            push(.roomSpot)
+        case .roomSpot:
+            saveRoomSpot()
             push(.addCap)
-        case .trustedContact:
-            // Opened from a Home card: back to Home.
-            if path.last == .trustedContact { path.removeLast() }
         default:
             if let next = nextSetupRoute(after: route) {
                 push(next)
@@ -35,7 +35,7 @@ extension OnboardingModel {
     /// The next step, passing over any the label or the catalog already answered.
     func nextSetupRoute(after route: Route) -> Route? {
         // Typing the name and the scanner are branches of the scan intro.
-        let route: Route = route == .addMedication || route == .labelScan ? .scanIntro : route
+        let route: Route = route == .addMedication || route == .labelScan || route == .scanCheck ? .scanIntro : route
         guard var index = Route.setupFlow.firstIndex(of: route) else { return nil }
         while index + 1 < Route.setupFlow.count {
             index += 1
@@ -52,6 +52,7 @@ extension OnboardingModel {
     /// cap will correct, a room from the routine), then Home.
     func finishSetup() {
         if setup.treatmentStartDate == nil { setup.treatmentStartDate = Calendar.current.startOfDay(for: Date()) }
+        placeDefaultDoseIfNeeded()
         commitSetup()
         if setup.scheduleAnchor == nil, timeAnchor != nil {
             saveAnchor(usual: anchorPrefill, weekend: nil, unsure: true, source: "default")
@@ -103,9 +104,46 @@ extension OnboardingModel {
 
     /// The routine list shows the dose as a row to drag. It starts after the
     /// first thing they do.
+    /// Readies "Add your routine": an example day if there are no steps, and
+    /// the pill in its tray until the person drags it into a step. A pill
+    /// saved before the first step goes back to the tray, since the list
+    /// shows it inside the step it follows.
     func ensureDoseInRoutine() {
-        guard !setup.routine.contains(where: \.isDose) else { return }
-        placeDose(at: min(1, setup.activities.count))
+        if setup.activities.isEmpty { seedExampleRoutine() }
+        if setup.dosePosition == 0 { unplaceDose() }
+    }
+
+    /// Back to the tray: the dose leaves the routine.
+    func unplaceDose() {
+        guard setup.routine.contains(where: \.isDose) else { return }
+        setup.routine.removeAll { $0.isDose }
+        log.record("dose_unplaced", [:])
+    }
+
+    /// The routine was skipped: the example day, with the pill after the
+    /// step it usually goes with (coffee in the morning, dinner at night),
+    /// so the reminder time still has something to follow.
+    func placeDefaultDoseIfNeeded() {
+        if setup.activities.isEmpty { seedExampleRoutine() }
+        guard setup.dosePosition == nil || setup.dosePosition == 0 else { return }
+        let names = setup.activities.map { $0.name.lowercased() }
+        let after = names.firstIndex(of: "coffee") ?? names.firstIndex(of: "dinner") ?? 0
+        placeDose(at: after + 1)
+    }
+
+    /// "Start from an example day": a short, ordinary routine for the person
+    /// to edit. The pill waits in its tray: they choose where it goes.
+    func seedExampleRoutine() {
+        let time = setup.timeOfDay ?? .morning
+        let space = setup.spaceType ?? .apartment
+        let names: [String] = switch time {
+        case .morning: ["Wake up", "Brush teeth", "Coffee", "Breakfast"]
+        case .night: ["Dinner", "Wind down", "Brush teeth", "Go to bed"]
+        }
+        setup.routine = names.map {
+            RoutineEntry.activity($0, in: RoutinePresets.defaultRoomId(for: $0, in: space) ?? "bedroom")
+        }
+        log.record("routine_example_seeded", ["time": time.rawValue])
     }
 
     /// "Edit" on a review card: open that step, and come back after "Next".
@@ -367,5 +405,48 @@ extension OnboardingModel {
     /// Sets the start date so each treatment phase can be seen downstream.
     func setStartDate(daysAgo: Int, now: Date = Date()) {
         setup.treatmentStartDate = Calendar.current.date(byAdding: .day, value: -daysAgo, to: now)
+    }
+}
+
+// MARK: Routine opt-in and the room spot
+
+extension OnboardingModel {
+    /// "Not now" on "Fit it into your day": the example routine stays as it
+    /// is (the reminder time still comes from it) and setup moves to the cap.
+    func skipRoutineSetup() {
+        placeDefaultDoseIfNeeded()
+        commitSetup()
+        log.record("routine_optin", ["choice": "no"])
+        push(.addCap)
+    }
+
+    /// "Next" on "Where to keep it": the recommended spot becomes the bottle's.
+    func saveRoomSpot() {
+        let suggestion = roomRecommendation
+        suggestedRoom = suggestion.room
+        setup.bottleSpotNote = nil
+        applyBottleSpot()
+        log.record("room_spot_shown", ["room": suggestion.room.rawValue])
+    }
+
+    /// "I keep it somewhere else": their own words replace the recommendation.
+    func saveBottleSpotNote(_ note: String) {
+        let trimmed = note.trimmingCharacters(in: .whitespacesAndNewlines)
+        guard !trimmed.isEmpty else { return }
+        setup.bottleSpotNote = trimmed
+        applyBottleSpot()
+        log.record("bottle_spot_note", [:])
+        push(.addCap)
+    }
+
+    /// What Find my bottle and reminders call the bottle's spot: the
+    /// person's note, else the recommended surface in its room.
+    func applyBottleSpot() {
+        if let note = setup.bottleSpotNote {
+            dose.setSpot(name: note, room: "")
+        } else if let room = suggestedRoom {
+            let surface = GenericRoom.forKind(room).surface(named: setup.bottleSurface).name
+            dose.setSpot(name: surface.prefix(1).uppercased() + surface.dropFirst(), room: room.name)
+        }
     }
 }

@@ -22,14 +22,14 @@ final class RoutineCoordinator {
     enum Reason: String, Sendable {
         case launch, onboarding
         case routineChanged, timeOfDayChanged
-        case anchorTimeChanged, learnedTimeMoved, reminderSettingsChanged, timeZoneChanged
+        case anchorTimeChanged, reminderSettingsChanged, timeZoneChanged
         case pinsChanged, bottleMoved, spaceChanged
 
         /// Changes that leave a window that is already open alone: only the
         /// next dose day uses the new time.
         var keepsOpenWindow: Bool {
             switch self {
-            case .anchorTimeChanged, .learnedTimeMoved, .timeZoneChanged: true
+            case .anchorTimeChanged, .timeZoneChanged: true
             default: false
             }
         }
@@ -110,29 +110,6 @@ final class RoutineCoordinator {
     func setSpace(_ space: SpaceModel, now: Date = Date()) -> Outcome {
         self.space = space
         return recompute(reason: .spaceChanged, now: now)
-    }
-
-    /// "Move it" on the learning card: only the anchor time changes.
-    @discardableResult
-    func moveReminder(to suggestion: LearnedSuggestion, now: Date = Date()) -> Outcome {
-        update(reason: .learnedTimeMoved, now: now) { plan in
-            guard var anchor = plan.scheduleAnchor else { return }
-            switch suggestion.days {
-            case .everyDay, .weekdays: anchor.usualTime = suggestion.suggestedUsualTime
-            case .weekends: anchor.weekendTime = suggestion.suggestedUsualTime
-            }
-            anchor.confidence = .learned
-            anchor.lastSuggestionAt = now
-            plan.scheduleAnchor = anchor
-        }
-    }
-
-    /// "Keep 8:00" on the learning card: no suggestion again for two weeks.
-    func keepReminder(now: Date = Date()) {
-        plan.scheduleAnchor?.lastSuggestionAt = now
-        plan.scheduleAnchor?.lastKeptAt = now
-        save()
-        log?.record("learning_kept")
     }
 
     // MARK: Recompute

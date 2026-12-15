@@ -2,7 +2,7 @@ import AchooDesignSystem
 import SwiftUI
 import UIKit
 
-// The words on these screens are about crisis and care. All placeholders.
+// The words on these screens are about care. All placeholders.
 // needs clinician review
 
 /// Something that would call, text or message someone. While test mode is on,
@@ -14,7 +14,7 @@ enum SupportAction: Identifiable, Equatable {
 
     var id: String { summary }
 
-    /// "call 988"
+    /// "call Alex at 555 0100"
     var summary: String {
         switch self {
         case .call(let number, let name): "call \(name == number ? number : "\(name) at \(number)")"
@@ -85,90 +85,41 @@ extension View {
     }
 }
 
-/// The screen a check-in ends on (Part 10, section 6): one of four, by tier.
+/// The screen a check-in ends on: "Saved." for every check-in, closing by
+/// itself unless touched. The low-mood endings (contact a prescriber, message
+/// a trusted contact) were removed on Dec 14, 2026; the trusted contact is
+/// only for missed doses now. See REMOVED_FEATURES.md.
 struct SupportScreen: View {
     @Environment(OnboardingModel.self) private var model
 
-    let tier: SupportTier
-    /// The entry that was just saved, or `nil` when opened from "Need help now?".
+    /// The entry that was just saved.
     let entry: MoodEntry?
     var checkedInFrom = "home"
+    /// Symptoms just marked gone in "Still noticing these?": offered an Undo.
+    var closedSymptoms: [String] = []
+    var onUndo: () -> Void = {}
     let onDone: () -> Void
-    let onHelp: () -> Void
-    /// The Help tab has nothing to close, so it hides "Done".
-    var showsDone = true
 
-    @State private var action: SupportAction?
-    @State private var isPickingContact = false
-    @State private var isAddingPrescriber = false
-    @State private var showsFeelingNothing = false
     @State private var touched = false
+    @State private var undone = false
 
     var body: some View {
-        let contact = model.setup.trustedContact
-
         ScrollView {
             VStack(alignment: .leading, spacing: BrandSpace.medium) {
-                AchooText(heading, BrandType.hero, color: DS.Colour.ink)
-                    .lineLimit(3)
-                    .fixedSize(horizontal: false, vertical: true)
+                AchooText("Saved.", BrandType.hero, color: DS.Colour.ink)
                     .accessibilityAddTraits(.isHeader)
                     .padding(.top, 56)
-                Text(bodyText)
+                Text("Thanks for checking in.")
                     .achooTypography(BrandType.body)
-                    .fixedSize(horizontal: false, vertical: true)
 
                 doseLine
 
-                switch tier {
-                case .okay:
-                    if let entry {
-                        HStack(spacing: BrandSpace.small) {
-                            MoodFaceView(value: Double(entry.mood), size: 32)
-                            Text(MoodWords.summary(entry)).achooTypography(BrandType.body)
-                        }
-                        .accessibilityElement(children: .combine)
+                if let entry {
+                    HStack(spacing: BrandSpace.small) {
+                        MoodFaceView(value: Double(entry.mood), size: 32)
+                        Text(MoodWords.summary(entry)).achooTypography(BrandType.body)
                     }
-                case .lowDay:
-                    if let reason = model.setup.reason { QuoteCard(text: reason) }
-                    if let contact {
-                        Button("Message \(contact.name)") { message(contact) }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: true))
-                    } else {
-                        Button("Add someone you trust") { isPickingContact = true }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: true))
-                    }
-                    divider("Not now?")
-                    Button("Done for today", action: onDone).buttonStyle(CapsuleChoiceStyle(isFilled: false))
-                    if model.offersFeelingNothing() {
-                        QuietLink(title: "Feeling nothing yet?") { showsFeelingNothing = true }
-                    }
-                case .lowForAWhile:
-                    if let prescriber = model.setup.prescriber, !prescriber.contact.isEmpty {
-                        Button("Contact my prescriber") {
-                            action = prescriber.isLink
-                                ? .link(prescriber.contact, name: "\(prescriber.name)'s page")
-                                : .call(number: prescriber.contact, name: prescriber.name)
-                        }
-                        .buttonStyle(CapsuleChoiceStyle(isFilled: true))
-                    } else {
-                        Button("Add my prescriber's contact") { isAddingPrescriber = true }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: true))
-                    }
-                    divider("Want support sooner?")
-                    if let contact {
-                        Button("Message \(contact.name)") { message(contact) }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: false))
-                    } else {
-                        Button("Add someone you trust") { isPickingContact = true }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: false))
-                    }
-                    QuietLink(title: "Need help now?", action: onHelp)
-                case .needsHelpNow:
-                    helpList(contact)
-                    Text("SmartCap doesn't monitor your answers in real time and can't respond in an emergency.")
-                        .secondaryStyle()
-                        .fixedSize(horizontal: false, vertical: true)
+                    .accessibilityElement(children: .combine)
                 }
             }
             .frame(maxWidth: .infinity, alignment: .leading)
@@ -176,55 +127,53 @@ struct SupportScreen: View {
             .padding(.bottom, 24)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            if showsDone {
+            VStack(spacing: 0) {
+                if !closedSymptoms.isEmpty && !undone { undoBar }
                 FooterBar {
                     Button("Done", action: onDone)
                         .buttonStyle(LinkButtonStyle())
-                        .opacity(tier == .needsHelpNow ? 0.7 : 1)
                         .accessibilityIdentifier("support.done")
                 }
             }
         }
         .simultaneousGesture(TapGesture().onEnded { touched = true })
-        .runsSupportActions($action)
-        .sheet(isPresented: $isPickingContact) {
-            ContactPicker { model.setTrustedContact($0) }.ignoresSafeArea()
-        }
-        .sheet(isPresented: $isAddingPrescriber) {
-            PrescriberForm().environment(model)
-        }
-        .sheet(isPresented: $showsFeelingNothing) {
-            FeelingNothingSheet().environment(model)
-        }
         .task {
-            model.log.record("support_screen", ["tier": String(tier.rawValue)])
-            // An okay day closes by itself, unless it is touched.
-            guard tier == .okay else { return }
-            do { try await Task.sleep(for: .seconds(2.5)) } catch { return }
+            model.log.record("support_screen", ["from": checkedInFrom])
+            // Longer when there's an Undo to reach.
+            do { try await Task.sleep(for: .seconds(closedSymptoms.isEmpty ? 2.5 : 6)) } catch { return }
             if !touched { onDone() }
         }
     }
 
-    // needs clinician review
-    private var heading: String {
-        switch tier {
-        case .okay: "Saved."
-        case .lowDay: "Rough day."
-        case .lowForAWhile: "It's been a hard few days."
-        case .needsHelpNow: "You don't have to handle this alone."
+    /// "Stopped tracking nausea  Undo", in the toast's dark style.
+    private var undoBar: some View {
+        let names = closedSymptoms.map(StillNoticingSheet.lower)
+        let list = names.count == 1 ? names[0] : names.dropLast().joined(separator: ", ") + " and " + names.last!
+        return HStack(spacing: BrandSpace.small) {
+            Text("Stopped tracking \(list)")
+                .achooTypography(BrandType.medium)
+                .foregroundStyle(DS.Colour.inverse)
+                .frame(maxWidth: .infinity, alignment: .leading)
+            Button {
+                touched = true
+                undone = true
+                onUndo()
+                Haptics.play(.select)
+            } label: {
+                Text("Undo")
+                    .achooTypography(BrandType.strong)
+                    .foregroundStyle(BrandColor.accentSoft)
+                    .frame(minHeight: BrandSize.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityIdentifier("support.undo")
         }
-    }
-
-    // needs clinician review
-    private var bodyText: String {
-        switch tier {
-        case .okay: "Thanks for checking in."
-        case .lowDay: "That happens. Talking to someone you trust can help."
-        case .lowForAWhile:
-            "This is worth mentioning to your prescriber or therapist. They can help, and it may be something about your medication they can adjust."
-        case .needsHelpNow:
-            "If you're thinking about harming yourself or feel unsafe, reach out now. It's free and confidential, 24/7."
-        }
+        .padding(.horizontal, BrandSpace.medium)
+        .background(DS.Colour.ink, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
+        .padding(.horizontal, Metrics.margin)
+        .padding(.bottom, BrandSpace.small)
+        .transition(.opacity)
     }
 
     /// The other half of the day: only when the dose isn't logged yet.
@@ -245,89 +194,6 @@ struct SupportScreen: View {
                 .buttonStyle(.plain)
             }
         }
-    }
-
-    private func divider(_ prompt: String) -> some View {
-        VStack(alignment: .leading, spacing: BrandSpace.small) {
-            Line()
-                .stroke(DS.Colour.line, style: StrokeStyle(lineWidth: 1, dash: [4, 4]))
-                .frame(height: 1)
-            Text(prompt).secondaryStyle()
-        }
-        .padding(.top, BrandSpace.small)
-    }
-
-    private func message(_ contact: TrustedContact) {
-        action = .text(number: contact.phone, body: "Hey, having a rough day. Free to talk?", name: contact.name)
-    }
-
-    // needs clinician review
-    private func helpList(_ contact: TrustedContact?) -> some View {
-        GroupedCard {
-            helpRow("phone", "988 Suicide & Crisis Lifeline", "Call or text 988", buttons: [
-                ("Call", .call(number: "988", name: "988")),
-                ("Text", .text(number: "988", body: nil, name: "988")),
-            ])
-            helpRow("message", "Crisis Text Line", "Text HOME to 741741", buttons: [
-                ("Text", .text(number: "741741", body: "HOME", name: "741741")),
-            ])
-            helpRow("cross.case", "Emergency", "Call 911 if you're in danger", buttons: [
-                ("Call", .call(number: "911", name: "911")),
-            ], showsDivider: contact != nil)
-            if let contact {
-                helpRow("person", contact.name, "Reach out to someone you know", buttons: [
-                    ("Message", .text(number: contact.phone, body: nil, name: contact.name)),
-                ], showsDivider: false)
-            }
-        }
-    }
-
-    private func helpRow(
-        _ symbol: String, _ title: String, _ subtitle: String,
-        buttons: [(String, SupportAction)], showsDivider: Bool = true
-    ) -> some View {
-        VStack(alignment: .leading, spacing: BrandSpace.tight) {
-            HStack(spacing: BrandSpace.small) {
-                Image(systemName: symbol).frame(width: 24).accessibilityHidden(true)
-                VStack(alignment: .leading, spacing: 2) {
-                    Text(title).achooTypography(BrandType.fieldValue)
-                    Text(subtitle).secondaryStyle()
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                Spacer(minLength: 4)
-                if buttons.count == 1, let item = buttons.first {
-                    Button(item.0) { action = item.1 }
-                        .buttonStyle(CapsuleChoiceStyle(isFilled: false))
-                        .accessibilityLabel("\(item.0) \(title)")
-                }
-            }
-            // Two buttons sit under the name, so it never wraps into a column.
-            if buttons.count > 1 {
-                HStack(spacing: BrandSpace.tight) {
-                    ForEach(buttons, id: \.0) { item in
-                        Button(item.0) { action = item.1 }
-                            .buttonStyle(CapsuleChoiceStyle(isFilled: false))
-                            .accessibilityLabel("\(item.0) \(title)")
-                    }
-                }
-                .padding(.leading, 24 + BrandSpace.small)
-            }
-        }
-        .padding(.horizontal, BrandSpace.medium)
-        .padding(.vertical, BrandSpace.small)
-        .frame(minHeight: 72)
-        .overlay(alignment: .bottom) {
-            if showsDivider { Rectangle().fill(DS.Colour.line).frame(height: 1).padding(.leading, BrandSpace.medium) }
-        }
-    }
-}
-
-private struct Line: Shape {
-    func path(in rect: CGRect) -> Path {
-        var path = Path()
-        path.move(to: CGPoint(x: rect.minX, y: rect.midY))
-        path.addLine(to: CGPoint(x: rect.maxX, y: rect.midY))
-        return path
     }
 }
 
@@ -379,14 +245,14 @@ struct PrescriberForm: View {
             }
             .navigationTitle("Prescriber")
             .navigationBarTitleDisplayMode(.inline)
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) { Button("Cancel") { dismiss() } }
-                ToolbarItem(placement: .confirmationAction) {
-                    Button("Save") {
-                        model.setPrescriber(name: name, contact: contact)
-                        dismiss()
-                    }
+            .sheetCloseToolbar { dismiss() }
+            .safeAreaInset(edge: .bottom, spacing: 0) {
+                PrimaryButton("Save") {
+                    model.setPrescriber(name: name, contact: contact)
+                    dismiss()
                 }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.bottom, BrandSpace.small)
             }
         }
         .presentationDetents([.medium])

@@ -1,32 +1,51 @@
 import AchooDesignSystem
 import SwiftUI
 
-/// Setup progress: a few short segments in a row beside the back button.
-/// Each segment fills in turn as the steps go by. Never a step counter.
+/// Setup progress beside the back button: one piece per stage, each filling
+/// as its steps go by. A piece slides in when you say yes to refills or
+/// choose a trusted contact. Never a step counter.
 struct ProgressLine: View {
-    let value: Double
-    var segments = 4
+    let bars: [SetupBar]
+    /// On the dark cap step.
+    var isDark = false
+
+    /// Four even pieces from one value: the old setup screens and the style sample.
+    init(value: Double, isDark: Bool = false) {
+        let clamped = min(max(value, 0), 1)
+        bars = SetupStage.allCases.map { stage in
+            SetupBar(stage: stage, fill: min(max(clamped * 4 - Double(stage.rawValue), 0), 1))
+        }
+        self.isDark = isDark
+    }
+
+    init(bars: [SetupBar], isDark: Bool = false) {
+        self.bars = bars
+        self.isDark = isDark
+    }
+
+    private var value: Double {
+        bars.isEmpty ? 0 : bars.map(\.fill).reduce(0, +) / Double(bars.count)
+    }
 
     var body: some View {
-        let clamped = min(max(value, 0), 1)
         HStack(spacing: 4) {
-            ForEach(0..<segments, id: \.self) { index in
-                let fill = min(max(clamped * Double(segments) - Double(index), 0), 1)
+            ForEach(bars) { bar in
                 GeometryReader { proxy in
                     ZStack(alignment: .leading) {
-                        Capsule().fill(BrandColor.unvisited)
+                        Capsule().fill(isDark ? Color.white.opacity(0.18) : BrandColor.unvisited)
                         Capsule().fill(BrandColor.accent)
-                            .frame(width: fill == 0 ? 0 : max(proxy.size.height * 2, proxy.size.width * fill))
-                            .opacity(fill == 0 ? 0 : 1)
+                            .frame(width: bar.fill == 0 ? 0 : max(proxy.size.height * 2, proxy.size.width * bar.fill))
+                            .opacity(bar.fill == 0 ? 0 : 1)
                     }
                 }
+                .transition(.scale(scale: 0, anchor: .leading).combined(with: .opacity))
             }
         }
         .frame(height: 8)
-        .animation(DS.Motion.springStandard, value: value)
+        .animation(DS.Motion.springStandard, value: bars)
         .accessibilityElement()
         .accessibilityLabel("Setup progress")
-        .accessibilityValue("\(Int((clamped * 100).rounded())) percent")
+        .accessibilityValue("\(Int((value * 100).rounded())) percent")
     }
 }
 

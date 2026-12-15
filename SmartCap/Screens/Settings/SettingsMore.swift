@@ -75,11 +75,6 @@ struct ReminderSettingsView: View {
                         }
                     )
                 )
-                ToggleRow(
-                    title: "Learn from my cap",
-                    detail: "Offers to move the reminder when you usually take it at another time.",
-                    isOn: Binding(get: { model.reminder.learn }, set: { value in change { $0.learn = value } })
-                )
             }
         }
         .sheet(isPresented: $isEditingTime) {

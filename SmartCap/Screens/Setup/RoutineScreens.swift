@@ -2,8 +2,11 @@ import AchooDesignSystem
 import SwiftUI
 
 /// "Add your routine": 3 to 5 things they do around the dose, each as a
-/// numbered card. The medication sits inside the card of the step it goes
-/// with; hold and drag it into another card. Hold and drag a card to reorder.
+/// numbered card, starting from an example day. The medication starts in a
+/// tray above Confirm, and every card has a dotted "Drag your medication
+/// here" slot; once it's dropped into a card it sits there, and can be
+/// dragged to another card or below the list, back to the tray. Drag a
+/// card by its handle (or hold anywhere on it) to reorder.
 struct RoutineListScreen: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
@@ -22,6 +25,8 @@ struct RoutineListScreen: View {
     private static let space = "routineList"
     private static let medicationKey = UUID()
     private static let gap: CGFloat = 12
+    /// Below the last card by this much, a dropped pill goes back to the tray.
+    private static let trayReach: CGFloat = 12
 
     @State private var form: Form?
     @State private var removed: (entry: RoutineEntry, index: Int)?
@@ -44,13 +49,25 @@ struct RoutineListScreen: View {
         let holder = setup.dosePosition.flatMap { $0 > 0 ? $0 - 1 : nil }
         let name = setup.medication.name ?? "your medication"
         let showsAdd = isEditing || !setup.hasEnoughActivities
+        let inTray = setup.dosePosition == nil
 
         ScrollView {
             VStack(alignment: .leading, spacing: 0) {
-                OnboardingTitle(
-                    title: "Add your routine",
-                    message: "Add 3 to 5 things you usually do around when you take it. Then drag your medication into the step it goes with."
-                )
+                // Once the pill is in a step, the heading says which one.
+                Group {
+                if let holder, activities.indices.contains(holder) {
+                    OnboardingTitle(
+                        title: "Take your medication with",
+                        message: "Drag it to another step if that's not right.",
+                        highlight: activities[holder].name.lowercased()
+                    )
+                } else {
+                    OnboardingTitle(
+                        title: "Add your routine",
+                        message: "Add 3 to 5 things you usually do around when you take it. Then drag your medication into the step it goes with."
+                    )
+                }
+                }
                 .padding(.bottom, BrandSpace.page)
 
                 if !activities.isEmpty {
@@ -70,7 +87,7 @@ struct RoutineListScreen: View {
 
                 VStack(spacing: Self.gap) {
                     ForEach(Array(activities.enumerated()), id: \.element.id) { index, entry in
-                        stepRow(entry, index: index, medication: holder == index ? name : nil)
+                        stepRow(entry, index: index, medication: holder == index ? name : nil, showsSlot: inTray)
                     }
                     // No steps yet: the medication waits on its own.
                     if activities.isEmpty, setup.dosePosition != nil {
@@ -108,17 +125,24 @@ struct RoutineListScreen: View {
         }
         .scrollDisabled(lifted != nil)
         .scrollBounceBehavior(.basedOnSize)
-        .onPreferenceChange(CardFrameKey.self) { frames = $0 }
         .onAppear { model.ensureDoseInRoutine() }
         .safeAreaInset(edge: .bottom, spacing: 0) {
             FooterBar {
+                if inTray, !activities.isEmpty {
+                    tray(name)
+                        .padding(.bottom, 8)
+                        .transition(.opacity.combined(with: .move(edge: .bottom)))
+                }
                 if !setup.hasEnoughActivities {
                     Text("Add at least 3").captionStyle()
+                } else if inTray {
+                    Text("Drag your medication into a step").captionStyle()
                 }
                 PrimaryButton("Confirm") { model.advance() }
-                    .disabled(!setup.hasEnoughActivities)
+                    .disabled(!setup.hasEnoughActivities || inTray)
             }
         }
+        .onPreferenceChange(CardFrameKey.self) { frames = $0 }
         .coordinateSpace(name: Self.space)
         .overlay(alignment: .topLeading) { liftedCopy(activities: activities, holder: holder, name: name) }
         .foregroundStyle(DS.Colour.ink)
@@ -127,6 +151,7 @@ struct RoutineListScreen: View {
         .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.springStandard, value: setup.routine)
         .animation(DS.Motion.fadeQuick, value: lifted)
         .animation(DS.Motion.fadeQuick, value: showsAdd)
+        .animation(reduceMotion ? DS.Motion.crossfade : DS.Motion.springStandard, value: inTray)
         .overlay(alignment: .bottom) {
             if let removed {
                 undoBar(removed).padding(.bottom, 120)
@@ -148,7 +173,27 @@ struct RoutineListScreen: View {
 
     // MARK: Rows
 
-    private func stepRow(_ entry: RoutineEntry, index: Int, medication: String?) -> some View {
+    /// The medication waiting to be placed, above Confirm.
+    private func tray(_ name: String) -> some View {
+        RoutineMedicationBar(name: name)
+            .opacity(lifted == .medication ? 0 : 1)
+            .background {
+                if lifted == .medication {
+                    RoundedRectangle(cornerRadius: 12, style: .continuous)
+                        .strokeBorder(BrandColor.accent.opacity(0.5), style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+                }
+            }
+            .background {
+                GeometryReader { proxy in
+                    Color.clear.preference(key: CardFrameKey.self,
+                                           value: [Self.medicationKey: proxy.frame(in: .named(Self.space))])
+                }
+            }
+            .highPriorityGesture(handleDrag(.medication))
+            .accessibilityHint("Drag into a step, or choose a step's space")
+    }
+
+    private func stepRow(_ entry: RoutineEntry, index: Int, medication: String?, showsSlot: Bool) -> some View {
         let isLifted = lifted == .step(entry.id)
         let isTarget = lifted == .medication && target == index
         let medicationLifted = lifted == .medication
@@ -159,8 +204,11 @@ struct RoutineListScreen: View {
             medication: medication,
             medicationIsLifted: medicationLifted,
             isTarget: isTarget,
+            showsSlot: showsSlot,
+            onSlotTap: { dropMedication(into: index) },
             onRemove: isEditing ? { remove(entry) } : nil,
-            medicationGesture: AnyGesture(dragGesture(.medication).map { _ in () })
+            medicationGesture: AnyGesture(handleDrag(.medication).map { _ in () }),
+            handleGesture: AnyGesture(handleDrag(.step(entry.id)).map { _ in () })
         )
         .background { frameReader(entry.id) }
         .opacity(isLifted ? 0 : 1)
@@ -186,7 +234,8 @@ struct RoutineListScreen: View {
                 if let index = activities.firstIndex(where: { $0.id == id }), let frame = startFrames[id] {
                     RoutineStepCard(
                         entry: activities[index], order: index + 1,
-                        medication: holder == index ? name : nil
+                        medication: holder == index ? name : nil,
+                        showsSlot: holder == nil
                     )
                     .frame(width: frame.width)
                     .scaleEffect(reduceMotion ? 1 : 1.03)
@@ -229,36 +278,50 @@ struct RoutineListScreen: View {
         return 0
     }
 
+    /// Hold, then drag: anywhere on a card, so a plain swipe still scrolls.
     private func dragGesture(_ thing: Lifted) -> some Gesture {
         LongPressGesture(minimumDuration: 0.2)
             .sequenced(before: DragGesture(minimumDistance: 0, coordinateSpace: .named(Self.space)))
             .onChanged { value in
                 guard case .second(true, let dragValue) = value, let dragValue else { return }
-                if lifted == nil {
-                    // The medication's own gesture wins over its card's.
-                    if case .step = thing, isMedicationTouch(dragValue.startLocation) { return }
-                    startFrames = frames
-                    let key: UUID
-                    switch thing {
-                    case .step(let id): key = id
-                    case .medication: key = Self.medicationKey
-                    }
-                    grab = dragValue.startLocation.y - (frames[key]?.midY ?? dragValue.startLocation.y)
-                    lifted = thing
-                    Haptics.play(.lift)
-                }
-                guard lifted == thing else { return }
-                finger = dragValue.location
-                let next = targetIndex(for: thing, at: dragValue.location.y - grab)
-                if next != target {
-                    if next != nil { Haptics.play(.snap) }
-                    target = next
-                }
+                dragChanged(thing, start: dragValue.startLocation, location: dragValue.location)
             }
-            .onEnded { _ in
-                guard lifted == thing else { return }
-                finish(thing)
+            .onEnded { _ in dragEnded(thing) }
+    }
+
+    /// Drag straight away: the ≡ handle and the medication, which are only for moving.
+    private func handleDrag(_ thing: Lifted) -> some Gesture {
+        DragGesture(minimumDistance: 2, coordinateSpace: .named(Self.space))
+            .onChanged { value in dragChanged(thing, start: value.startLocation, location: value.location) }
+            .onEnded { _ in dragEnded(thing) }
+    }
+
+    private func dragChanged(_ thing: Lifted, start: CGPoint, location: CGPoint) {
+        if lifted == nil {
+            // The medication's own gesture wins over its card's.
+            if case .step = thing, isMedicationTouch(start) { return }
+            startFrames = frames
+            let key: UUID
+            switch thing {
+            case .step(let id): key = id
+            case .medication: key = Self.medicationKey
             }
+            grab = start.y - (frames[key]?.midY ?? start.y)
+            lifted = thing
+            Haptics.play(.lift)
+        }
+        guard lifted == thing else { return }
+        finger = location
+        let next = targetIndex(for: thing, at: location.y - grab)
+        if next != target {
+            if next != nil { Haptics.play(.snap) }
+            target = next
+        }
+    }
+
+    private func dragEnded(_ thing: Lifted) {
+        guard lifted == thing else { return }
+        finish(thing)
     }
 
     private func isMedicationTouch(_ point: CGPoint) -> Bool {
@@ -274,7 +337,7 @@ struct RoutineListScreen: View {
             let others = activities.enumerated().filter { $0.element.id != id }
             return others.filter { (startFrames[$0.element.id]?.midY ?? .infinity) < y }.count
         case .medication:
-            guard y > first.minY - 40, y < last.maxY + 40 else { return nil }
+            guard y > first.minY - 40, y < last.maxY + Self.trayReach else { return nil }
             // The card under the finger, or the nearest one.
             return cards.enumerated().min { abs($0.element.midY - y) < abs($1.element.midY - y) }?.offset
         }
@@ -296,12 +359,18 @@ struct RoutineListScreen: View {
             }
             Haptics.play(.drop)
         case .medication:
+            let releasedAt = finger.map { $0.y - grab }
+            let listBottom = model.setup.activities.compactMap { startFrames[$0.id]?.maxY }.max()
             lifted = nil
             target = nil
             finger = nil
             if let landing {
                 dropMedication(into: landing)
             } else {
+                // Let go below the list: back to the tray.
+                if let releasedAt, let listBottom, releasedAt >= listBottom + Self.trayReach {
+                    model.unplaceDose()
+                }
                 Haptics.play(.returnToTray)
             }
         }
@@ -397,8 +466,13 @@ struct RoutineStepCard: View {
     var medicationIsLifted = false
     /// The lifted medication would drop into this card.
     var isTarget = false
+    /// The medication is still in its tray: show where it can go.
+    var showsSlot = false
+    var onSlotTap: (() -> Void)?
     var onRemove: (() -> Void)?
     var medicationGesture: AnyGesture<Void>?
+    /// Moves the card from its ≡ handle without holding first.
+    var handleGesture: AnyGesture<Void>?
 
     static let column: CGFloat = 22
     private static let tile: CGFloat = 54
@@ -432,6 +506,8 @@ struct RoutineStepCard: View {
 
                 if let medication {
                     medicationRow(medication)
+                } else if showsSlot {
+                    slot
                 } else if isTarget {
                     // Where the medication will land.
                     RoundedRectangle(cornerRadius: 12, style: .continuous)
@@ -469,11 +545,43 @@ struct RoutineStepCard: View {
             .buttonStyle(.plain)
             .accessibilityLabel("Remove \(entry.name)")
         } else {
-            Image(systemName: "line.3.horizontal")
+            let handle = Image(systemName: "line.3.horizontal")
                 .font(.system(size: 17))
                 .foregroundStyle(DS.Colour.inkTertiary)
+                .frame(width: BrandSize.touch, height: BrandSize.touch)
+                .contentShape(Rectangle())
                 .accessibilityHidden(true)
+            if let handleGesture {
+                handle.highPriorityGesture(handleGesture)
+            } else {
+                handle
+            }
         }
+    }
+
+    /// "Drag your medication here": a dotted space; tapping it places it too.
+    private var slot: some View {
+        Button { onSlotTap?() } label: {
+            HStack(spacing: 8) {
+                Image(systemName: "pills")
+                    .font(.system(size: 15))
+                    .accessibilityHidden(true)
+                Text("Drag your medication here")
+                    .achooTypography(BrandType.footnote)
+            }
+            .foregroundStyle(isTarget ? BrandColor.accentDeep : DS.Colour.inkSecondary)
+            .frame(maxWidth: .infinity, minHeight: RoutineMedicationBar.height, maxHeight: RoutineMedicationBar.height)
+            .background(isTarget ? BrandColor.accentSoft : Color.clear,
+                        in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+            .overlay {
+                RoundedRectangle(cornerRadius: 12, style: .continuous)
+                    .strokeBorder(isTarget ? BrandColor.accent : DS.Colour.inkTertiary.opacity(0.6),
+                                  style: StrokeStyle(lineWidth: 1.5, dash: [5, 4]))
+            }
+            .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
+        }
+        .buttonStyle(.plain)
+        .accessibilityLabel("Take it after \(entry.name)")
     }
 
     @ViewBuilder
@@ -528,7 +636,7 @@ struct RoutineMedicationBar: View {
         .contentShape(RoundedRectangle(cornerRadius: 12, style: .continuous))
         .accessibilityElement(children: .combine)
         .accessibilityLabel("Take \(name)")
-        .accessibilityHint("Hold and drag into another step")
+        .accessibilityHint("Drag into another step")
     }
 }
 
@@ -629,20 +737,9 @@ struct AddRoutineSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Button { dismiss() } label: {
-                Image(systemName: "xmark")
-                    .font(.system(size: 14, weight: .medium))
-                    .foregroundStyle(DS.Colour.ink)
-                    .frame(width: 32, height: 32)
-                    .background(DS.Colour.card, in: Circle())
-                    .overlay { Circle().strokeBorder(DS.Colour.line) }
-                    .frame(width: BrandSize.touch, height: BrandSize.touch, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .buttonStyle(.plain)
-            .accessibilityLabel("Close")
-            .padding(.horizontal, Metrics.margin)
-            .padding(.top, 26)
+            SheetCloseRow { dismiss() }
+                .padding(.horizontal, BrandSpace.small)
+                .padding(.top, BrandSpace.medium)
 
             ScrollView {
                 activityStep

@@ -4,7 +4,7 @@ import Foundation
 /// agreement, through `RoutineCoordinator` (Part 8.5).
 extension OnboardingModel {
     enum PlanChange: String, Sendable {
-        case launch, onboarding, routine, timeOfDay, anchorTime, learned, reminder, pins, bottle, space, timeZone
+        case launch, onboarding, routine, timeOfDay, anchorTime, reminder, pins, bottle, space, timeZone
 
         var reason: RoutineCoordinator.Reason {
             switch self {
@@ -13,7 +13,6 @@ extension OnboardingModel {
             case .routine: .routineChanged
             case .timeOfDay: .timeOfDayChanged
             case .anchorTime: .anchorTimeChanged
-            case .learned: .learnedTimeMoved
             case .reminder: .reminderSettingsChanged
             case .pins: .pinsChanged
             case .bottle: .bottleMoved
@@ -75,6 +74,9 @@ extension OnboardingModel {
         let outcome = coordinator.replace(plan: currentPlan, space: planSpace, reason: change.reason, now: now)
         planOutcome = outcome
         if outcome.spotInvalidated { chosenSpotID = nil }
+        // The coordinator names a spot from the old space model; the one
+        // chosen on "Where to keep it" wins.
+        if setup.bottleSpotNote != nil || suggestedRoom != nil { applyBottleSpot() }
         if isOnboardingComplete {
             stashBottleState()
             saveProgress()

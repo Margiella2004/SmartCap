@@ -41,7 +41,7 @@ struct SmartCapApp: App {
                             model.jump(toPlanned: route)
                         }
                     }
-                    // Testing: `-homeState usedLearning`, `-scanStage arDose`, `-capStep P3`.
+                    // Testing: `-homeState usedTakenMood`, `-scanStage arDose`, `-capStep P3`.
                     if PrototypeControls.isAvailable {
                         let defaults = UserDefaults.standard
                         if defaults.bool(forKey: "clearMood") {
@@ -68,7 +68,6 @@ struct SmartCapApp: App {
                            let tier = SupportTier(rawValue: defaults.integer(forKey: "tier")) {
                             model.forcedTier = tier
                         }
-                        if defaults.bool(forKey: "seedSummary") { model.debugSeedSummary() }
                         if let raw = defaults.string(forKey: "open"), let route = Route(rawValue: raw) {
                             model.debugOpen(route)
                         }
@@ -89,7 +88,9 @@ struct SmartCapApp: App {
                         }
                         if defaults.bool(forKey: "refillBanner") { model.debugRefillBanner() }
                         if defaults.bool(forKey: "contactSetup") { model.debugContactSetup() }
-                        if defaults.bool(forKey: "helpNow") { model.openCheckIn(source: "debug", help: true) }
+                        if let raw = defaults.string(forKey: "capSearch"), let search = CapFlowDebug.Search(rawValue: raw) {
+                            model.debug.capFlow.search = search
+                        }
                         if let code = defaults.string(forKey: "capStep") {
                             if let step = CapStep.allCases.first(where: { $0.code == code }) {
                                 model.jump(toCapStep: step)
@@ -116,6 +117,9 @@ struct SmartCapApp: App {
                         }
                         model.dose.setFlag(\.capLeftOpen, defaults.bool(forKey: "doseWarning"))
                         if defaults.bool(forKey: "doseWalk") { model.dose.walkToBottle() }
+                        // Presenting: `-gameLink 5173` lets the Afterlight game drive Find my bottle.
+                        let gamePort = defaults.integer(forKey: "gameLink")
+                        if gamePort > 0 { GameLink.shared.start(port: gamePort, dose: model.dose) }
                         model.dose.setCapConnected(!defaults.bool(forKey: "capDisconnected"))
                         if defaults.bool(forKey: "startActivity") { DoseActivityCenter.shared.start(model.dose.state) }
                     }

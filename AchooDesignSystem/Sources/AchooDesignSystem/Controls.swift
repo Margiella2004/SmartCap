@@ -49,16 +49,20 @@ public struct AchooAction: View {
     private let title: String
     private let style: AchooActionStyle
     private let icon: AchooIcon?
+    /// A small SF Symbol before the title, like the phone on "Call".
+    private let leadingSymbol: String?
     private let compact: Bool
     private let fullWidth: Bool
     private let action: () -> Void
     @Environment(\.isEnabled) private var enabled
 
     public init(_ title: String, style: AchooActionStyle = .primary, icon: AchooIcon? = nil,
+                leadingSymbol: String? = nil,
                 compact: Bool = false, fullWidth: Bool = true, action: @escaping () -> Void) {
         self.title = title
         self.style = style
         self.icon = icon
+        self.leadingSymbol = leadingSymbol
         self.compact = compact
         self.fullWidth = fullWidth
         self.action = action
@@ -84,6 +88,12 @@ public struct AchooAction: View {
     public var body: some View {
         Button(action: action) {
             HStack(spacing: S.tight) {
+                if let leadingSymbol {
+                    Image(systemName: leadingSymbol)
+                        .font(.system(size: compact ? 13 : 16, weight: .semibold))
+                        .foregroundStyle(label)
+                        .accessibilityHidden(true)
+                }
                 AchooText(title, compact ? T.medium : T.action, color: label)
                 if icon != nil {
                     Group {

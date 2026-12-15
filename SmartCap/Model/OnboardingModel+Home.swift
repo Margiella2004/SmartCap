@@ -7,18 +7,14 @@ extension OnboardingModel {
         case putBottle(surface: String)
         case finishCapSetup
         case pairCap
-        case learning(LearnedSuggestion)
         case refill(daysLeft: Int)
-        case trustedContact
 
         var id: String {
             switch self {
             case .putBottle: "putBottle"
             case .finishCapSetup: "finishCapSetup"
             case .pairCap: "pairCap"
-            case .learning: "learning"
             case .refill: "refill"
-            case .trustedContact: "trustedContact"
             }
         }
     }
@@ -43,14 +39,6 @@ extension OnboardingModel {
         return max(days, 0) + 1
     }
 
-    /// The offer to move the reminder, when the cap's times say so.
-    func learnedSuggestion(now: Date = Date()) -> LearnedSuggestion? {
-        guard let anchor = setup.scheduleAnchor else { return nil }
-        return ScheduleEngine.learnedTime(
-            history: dose.state.history, anchor: anchor, settings: reminder, now: ladderNow(now)
-        )
-    }
-
     /// Whole days since onboarding finished.
     func daysSinceSetup(now: Date = Date()) -> Int {
         guard let finished = setup.setupCompletedAt else { return 0 }
@@ -72,19 +60,9 @@ extension OnboardingModel {
         return nil
     }
 
-    /// "Not now" on the trusted-contact card.
-    func dismissTrustedContactCard() {
-        setup.trustedContactCardDismissed = true
-        log.record("trusted_contact_card", ["choice": "not_now"])
-        saveProgress()
-    }
 
     /// At most one card between the week strip and the dose.
     func homeCard(now: Date = Date()) -> HomeCard? {
-        if isNewHome(now: now) { return setupCard }
-        let state = dose.state
-        let inWindow = state.schedule.map { $0.contains(ladderNow(now)) && state.phase != .taken } ?? false
-        if !inWindow, let suggestion = learnedSuggestion(now: now) { return .learning(suggestion) }
         // Running low shows on the Supply tile, not as a card.
         return setupCard
     }
@@ -95,31 +73,6 @@ extension OnboardingModel {
     }
 
     // MARK: Card actions
-
-    /// "Move it": only the anchor time changes.
-    func moveReminder(to suggestion: LearnedSuggestion) {
-        guard var anchor = setup.scheduleAnchor else { return }
-        let old = anchor.usualTime
-        switch suggestion.days {
-        case .everyDay, .weekdays: anchor.usualTime = suggestion.suggestedUsualTime
-        case .weekends: anchor.weekendTime = suggestion.suggestedUsualTime
-        }
-        anchor.confidence = .learned
-        anchor.lastSuggestionAt = ladderNow()
-        setup.scheduleAnchor = anchor
-        log.record("learning_moved", ["old": old.text, "new": suggestion.suggestedUsualTime.text])
-        Haptics.play(.success)
-        planChanged(.learned)
-    }
-
-    /// "Keep 8:00": no suggestion again for two weeks.
-    func keepReminder() {
-        setup.scheduleAnchor?.lastSuggestionAt = ladderNow()
-        setup.scheduleAnchor?.lastKeptAt = ladderNow()
-        log.record("learning_kept")
-        Haptics.play(.select)
-        saveProgress()
-    }
 
     func dismissSpotCheck() {
         setup.spotNeedsCheck = nil
@@ -152,7 +105,7 @@ extension OnboardingModel {
 
     enum HomeState: String, CaseIterable, Identifiable {
         case newBeforeWindow, newWindowOpen, newScanSkipped
-        case usedUpcoming, usedRingingClose, usedTakenMood, usedMissedYesterday, usedLearning, usedRefillLow
+        case usedUpcoming, usedRingingClose, usedTakenMood, usedMissedYesterday, usedRefillLow
 
         var id: String { rawValue }
 
@@ -165,7 +118,6 @@ extension OnboardingModel {
             case .usedRingingClose: "Home: used (ringing, close)"
             case .usedTakenMood: "Home: used (taken + mood)"
             case .usedMissedYesterday: "Home: used (missed yesterday)"
-            case .usedLearning: "Home: used (learning card)"
             case .usedRefillLow: "Home: used (refill low)"
             }
         }
@@ -216,7 +168,6 @@ extension OnboardingModel {
         dose.setProximity(.sameHome)
         dose.setPillsLeft(25)
         let longAgo = calendar.date(byAdding: .day, value: -18, to: now)
-        setup.scheduleAnchor?.lastKeptAt = nil
         // Back to the sample person's time, whatever an earlier test set.
         if setup.timeOfDay != .night { setup.scheduleAnchor?.usualTime = ClockTime(8) }
 
@@ -262,8 +213,6 @@ extension OnboardingModel {
                 records.append(record)
                 dose.replaceHistory(records)
             }
-        case .usedLearning:
-            debugSeedTakenTimes(.late)
         case .usedRefillLow:
             dose.setPillsLeft(6)
         default:

@@ -61,7 +61,6 @@ struct PhaseSheet: View {
     @State private var position: CGFloat = 0
     @State private var isChangingDate = false
     @State private var showsNothing = false
-    @State private var showsSummary = false
 
     var body: some View {
         let week = model.treatmentWeek()
@@ -122,16 +121,12 @@ struct PhaseSheet: View {
                     if model.treatmentPhase() != .steady {
                         QuietLink(title: "Feeling nothing yet?") { showsNothing = true }
                     }
-                    QuietLink(title: "Summary for your prescriber") { showsSummary = true }
                 }
                 .padding(Metrics.margin)
             }
             .background(BrandColor.paper)
             .foregroundStyle(DS.Colour.ink)
-            .toolbar {
-                ToolbarItem(placement: .confirmationAction) { Button("Done") { dismiss() } }
-            }
-            .navigationDestination(isPresented: $showsSummary) { PrescriberSummaryScreen() }
+            .sheetCloseToolbar { dismiss() }
         }
         .presentationDetents([.medium, .large])
         .presentationCornerRadius(0)
@@ -178,19 +173,6 @@ struct ThisWeekCardView: View {
 
             Text(card.body).secondaryStyle().fixedSize(horizontal: false, vertical: true)
 
-            if model.showsYouthSafetyLine() {
-                // Always visible in the first weeks for under-25s.
-                VStack(alignment: .leading, spacing: 4) {
-                    Text(EducationCopy.under25SafetyLine)
-                        .achooTypography(BrandType.lead)
-                        .fixedSize(horizontal: false, vertical: true)
-                    Button("Call or text 988") { action = .call(number: "988", name: "988") }
-                        .buttonStyle(LinkButtonStyle())
-                        .padding(.leading, -16)
-                }
-                .padding(.top, BrandSpace.tight)
-            }
-
             HStack(spacing: BrandSpace.small) {
                 Button("More") {
                     model.log.record("week_card_opened", ["card": card.id])
@@ -231,9 +213,7 @@ struct ThisWeekCardView: View {
                 }
                 .background(BrandColor.paper)
                 .foregroundStyle(DS.Colour.ink)
-                .toolbar {
-                    ToolbarItem(placement: .confirmationAction) { Button("Close") { showsMore = false } }
-                }
+                .sheetCloseToolbar { showsMore = false }
             }
             .preferredColorScheme(.light)
         }
@@ -246,7 +226,6 @@ struct FeelingNothingSheet: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.dismiss) private var dismiss
     @State private var counted = false
-    @State private var showsSummary = false
 
     var body: some View {
         let calendar = Calendar.current
@@ -295,12 +274,11 @@ struct FeelingNothingSheet: View {
                         model.log.record("feeling_nothing_keep_going")
                         dismiss()
                     }
-                    LinkButton("Message my prescriber") { showsSummary = true }
                 }
             }
             .background(BrandColor.paper)
             .foregroundStyle(DS.Colour.ink)
-            .navigationDestination(isPresented: $showsSummary) { PrescriberSummaryScreen() }
+            .sheetCloseToolbar { dismiss() }
         }
         .presentationDetents([.large])
         .presentationCornerRadius(0)
@@ -309,75 +287,6 @@ struct FeelingNothingSheet: View {
             model.log.record("feeling_nothing_opened")
             withAnimation(.easeOut(duration: DS.Motion.seconds(0.6))) { counted = true }
         }
-    }
-}
-
-/// "Your first 6 weeks": one page, made to share with a prescriber. Nothing
-/// leaves the phone unless the person taps Share.
-struct PrescriberSummaryScreen: View {
-    @Environment(OnboardingModel.self) private var model
-    @Environment(\.dismiss) private var dismiss
-    @State private var shareURL: URL?
-
-    var body: some View {
-        let data = model.summaryData()
-        let includesNotes = model.setup.summaryIncludesNotes == true
-
-        ScrollView {
-            VStack(alignment: .leading, spacing: BrandSpace.medium) {
-                SummaryPage(data: data, includesNotes: includesNotes, startedText: model.setup.startedText())
-
-                Toggle(isOn: Binding(
-                    get: { includesNotes },
-                    set: {
-                        model.setup.summaryIncludesNotes = $0
-                        model.saveProgress()
-                    }
-                )) {
-                    VStack(alignment: .leading, spacing: 2) {
-                        Text("Include my notes").achooTypography(BrandType.fieldValue)
-                        Text("Off by default. Your reason is never included.").secondaryStyle()
-                    }
-                }
-                .tint(DS.Colour.ink)
-                .cardSurface(padding: 16)
-            }
-            .padding(Metrics.margin)
-        }
-        .safeAreaInset(edge: .bottom, spacing: 0) {
-            FooterBar {
-                PrimaryButton("Share") { share(data, includesNotes: includesNotes) }
-                LinkButton("Done") { dismiss() }
-            }
-        }
-        .background(BrandColor.paper)
-        .foregroundStyle(DS.Colour.ink)
-        .navigationBarTitleDisplayMode(.inline)
-        .sheet(item: $shareURL) { url in
-            ShareSheet(items: [url]).ignoresSafeArea()
-        }
-        .onAppear { model.log.record("summary_opened") }
-    }
-
-    /// Renders the page to a PDF and hands it to the system share sheet.
-    private func share(_ data: OnboardingModel.SummaryData, includesNotes: Bool) {
-        let page = SummaryPage(data: data, includesNotes: includesNotes, startedText: model.setup.startedText())
-            .padding(32)
-            .frame(width: 612)
-            .background(Color.white)
-            .environment(\.colorScheme, .light)
-        let renderer = ImageRenderer(content: page)
-        let url = FileManager.default.temporaryDirectory.appendingPathComponent("SmartCap summary.pdf")
-        renderer.render { size, draw in
-            var box = CGRect(origin: .zero, size: size)
-            guard let context = CGContext(url as CFURL, mediaBox: &box, nil) else { return }
-            context.beginPDFPage(nil)
-            draw(context)
-            context.endPDFPage()
-            context.closePDF()
-        }
-        model.log.record("summary_shared", ["notes": String(includesNotes)])
-        shareURL = url
     }
 }
 
@@ -393,122 +302,4 @@ struct ShareSheet: UIViewControllerRepresentable {
     }
 
     func updateUIViewController(_ controller: UIActivityViewController, context: Context) {}
-}
-
-/// The summary itself: plain enough to read as a PDF or a screenshot.
-struct SummaryPage: View {
-    let data: OnboardingModel.SummaryData
-    let includesNotes: Bool
-    let startedText: String
-
-    var body: some View {
-        let range = "\(data.start.formatted(.dateTime.month(.abbreviated).day())) – \(data.end.formatted(.dateTime.month(.abbreviated).day().year()))"
-        let line = data.weeks.flatMap { week in week.days.map { $0.isFuture ? nil : $0.entry?.mood } }
-
-        VStack(alignment: .leading, spacing: 18) {
-            VStack(alignment: .leading, spacing: 4) {
-                Text("Your first 6 weeks").font(.system(size: 28, weight: .semibold))
-                Text(range).font(.system(size: 15)).foregroundStyle(.secondary)
-            }
-
-            section("Medication") {
-                Text(data.medication)
-                Text(startedText).foregroundStyle(.secondary)
-                if let change = data.doseChange {
-                    Text("Dose changed on \(change.formatted(.dateTime.month(.wide).day()))").foregroundStyle(.secondary)
-                }
-            }
-
-            section("Doses") {
-                Text("\(data.taken) of \(data.expected) taken · \(data.late) late · \(data.missed) missed")
-                VStack(alignment: .leading, spacing: 4) {
-                    ForEach(data.weeks) { week in
-                        HStack(spacing: 4) {
-                            Text("W\(week.index)").font(.system(size: 11)).foregroundStyle(.secondary).frame(width: 24, alignment: .leading)
-                            ForEach(week.days) { day in
-                                dayMark(day)
-                            }
-                        }
-                    }
-                }
-                Text("Filled: taken. Notched: late. Outlined: missed.").font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-
-            section("Mood") {
-                MoodLineChart(values: line, drawDuration: 0).frame(height: 80)
-                Grid(alignment: .leading, horizontalSpacing: 14, verticalSpacing: 3) {
-                    GridRow {
-                        Text("Week")
-                        Text("Sleep")
-                        Text("Energy")
-                        Text("Third")
-                    }
-                    .foregroundStyle(.secondary)
-                    ForEach(data.weeks) { week in
-                        GridRow {
-                            Text("\(week.index)")
-                            Text(number(week.sleep))
-                            Text(number(week.energy))
-                            Text(number(week.third))
-                        }
-                    }
-                }
-                .font(.system(size: 12).monospacedDigit())
-                Text("Averages out of 5. The third slider is anxiety, then enjoyment, then feeling flat.")
-                    .font(.system(size: 11)).foregroundStyle(.secondary)
-            }
-
-            section("Side effects") {
-                if data.sideEffects.isEmpty {
-                    Text("None logged").foregroundStyle(.secondary)
-                } else {
-                    ForEach(data.sideEffects, id: \.self) { Text($0) }
-                }
-            }
-
-            if includesNotes, !data.notes.isEmpty {
-                section("Notes") {
-                    ForEach(data.notes, id: \.date) { note in
-                        Text("\(note.date.formatted(.dateTime.month(.abbreviated).day())): \(note.text)")
-                    }
-                }
-            }
-
-            Text("Made with SmartCap. This is not a medical record.")
-                .font(.system(size: 11)).foregroundStyle(.secondary)
-        }
-        .font(.system(size: 14))
-        .foregroundStyle(.black)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(Color.white, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
-    }
-
-    private func section<Content: View>(_ title: String, @ViewBuilder content: () -> Content) -> some View {
-        VStack(alignment: .leading, spacing: 6) {
-            Text(title).font(.system(size: 17, weight: .semibold))
-            content()
-        }
-    }
-
-    private func number(_ value: Double?) -> String {
-        value.map { String(format: "%.1f", $0) } ?? "–"
-    }
-
-    @ViewBuilder
-    private func dayMark(_ day: OnboardingModel.WeekDay) -> some View {
-        let size: CGFloat = 12
-        if day.isFuture {
-            Circle().fill(Color.black.opacity(0.08)).frame(width: size, height: size)
-        } else if day.record?.takenAt != nil {
-            Circle().fill(.black).frame(width: size, height: size)
-                .overlay(alignment: .topTrailing) {
-                    if day.record?.late == true { Circle().fill(.white).frame(width: 4, height: 4) }
-                }
-        } else if day.record?.missed == true {
-            Circle().strokeBorder(.black, lineWidth: 1).frame(width: size, height: size)
-        } else {
-            Circle().strokeBorder(Color.black.opacity(0.2), lineWidth: 1).frame(width: size, height: size)
-        }
-    }
 }

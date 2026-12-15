@@ -115,7 +115,7 @@ Other launch arguments: `-doseWalk YES`, `-slowAnimations YES`,
 
 No screens change in this milestone. To see it, run the unit tests (⌘U in Xcode, or the command in the README) and look at these suites:
 
-- **ScheduleEngine**: the window, the ladder, quiet hours, weekends, early and late, learning, time zones. Tests 1–12 are the brief's list in Part 5.12.
+- **ScheduleEngine**: the window, the ladder, quiet hours, weekends, early and late, time zones. From the brief's Part 5.12 list, 8–10 (learning) were removed with the learned reminder time.
 - **SpotEngine**: the suggested spot. Tests 1–10 are the brief's list in Part 7, section 4.
 - **Support tiers**: one test per tier and the edge cases. Every threshold is in `SupportRules`.
 - **RoutineCoordinator**: the worked examples in Part 8.7 and the propagation rules in Part 8.5.
@@ -143,24 +143,12 @@ Illustrations are not drawn in code. Each slot shows a dashed placeholder until 
 | `art.medication.search` | Add a medication | 56 pt |
 | `art.medication.type` | Choose the medication type | 56 pt |
 | `art.medication.strength` | Choose the strength | 56 pt |
-| `art.medication.schedule` | Set a schedule | 56 pt |
-| `art.medication.start` | When did you start taking it? | 56 pt |
-| `art.medication.bottle` | How many pills are in the bottle? | 56 pt |
+| `art.medication.bottle` | Is this your medication? (label scan) | 56 pt |
 | `art.medication.tablet`, `art.medication.capsule` | Review details | 80 pt |
-| `art.medication.watch` | Things to watch | 56 pt |
-| `art.reason` | Your reason | 56 pt |
 
 ## Master brief, milestones 4 to 16
 
 Open the test controls with the small tab on the right edge, or a three-finger double-tap. Everything below is in that menu unless it says otherwise. **Test mode must stay on**: with it on, no call or text can leave the app.
-
-### Milestone 4: Place your dose and the time question
-- Jump to a screen → "§7 · Where does your medication fit?". Prefill a profile first (Apartment or Dorm).
-- Long-press the dark medication chip, drag it between two rows and let go. A line opens where it will land.
-- Tap the chip instead to get the "Place after…" list (the accessibility fallback).
-- Continue: the other rows fold away and the question names the activity next to the dose.
-- Seed check: Coffee at 8:00 reads "We'll remind you around 8:20 if you haven't taken it. Your window closes at 10:00."
-- Put the dose first to see relation "after"; put it after Brush teeth to see the bathroom note.
 
 ### Milestone 5: Cap setup
 - "Cap setup" section: choose what the fake cap does (found, never found, several; Bluetooth off; permission denied; pairing fails; fit result; count mismatch), then "Jump to a pairing step" P1–P7, E1–E4, or a fit step S1–S3, F1–F4.
@@ -168,10 +156,6 @@ Open the test controls with the small tab on the right edge, or a three-finger d
 - A fit error shown twice adds "Skip for now"; Home then shows "Finish cap setup".
 - Tutorial: "Simulate" on screens 2 and 3, or "Fire cap opened" / "Fire cap closed". The pill count doesn't change.
 - Close (X) → "Set up later" carries on with no cap; Home shows "Pair your cap".
-
-### Milestone 6: Spaces
-- Choose Dorm, Apartment or House on "What kind of place do you live in?". The room list, the 3D preview and the scan's model follow.
-- A dorm's common area and kitchenette only appear when a routine activity uses them.
 
 ### Milestones 7 and 8: Scan, room confirm, AR
 - "Scan stages and AR" → "Jump to a scan stage": H3b room scanned, H3c place your routine, H3e your dose in AR, H3d rooms list, H5 processing.
@@ -196,23 +180,21 @@ Open the test controls with the small tab on the right edge, or a three-finger d
 - From the command line: `-homeState usedUpcoming -ladderSpeed 60 -anchorSoon YES`.
 
 ### Milestone 12: Home states
-- "Home states" has all nine: new (before first window, window open, scan skipped) and used (upcoming, ringing close, taken + mood, missed yesterday, learning card, refill low).
-- Learning card: "Seed 7 days of taken times" → "25 min late", then "Move it" or "Keep".
+- "Home states" has all eight: new (before first window, window open, scan skipped) and used (upcoming, ringing close, taken + mood, missed yesterday, refill low).
 - "Bottle was moved" (under Scan stages and AR) shows "Did your bottle move?".
 
 ### Milestone 13: Settings
-- Settings → Dose → Reminder: tap the Coffee row for the time wheel; drag Window length; switch ladder steps off; Different on weekends; Learn from my cap.
+- Settings → Dose → Reminder: tap the Coffee row for the time wheel; drag Window length; switch ladder steps off; Different on weekends.
 - Settings → Your space: Your spot (opens the editor), Routine (the combined editor; changing the dose's neighbour asks the time again), Home location, Fix your model.
-- Settings → Support: Trusted contact, Prescriber, Need help now, Check-in reminders, Your reason, Summary for your prescriber, Age range.
+- Settings → Support: Trusted contact, Prescriber, Check-in reminders, Your reason, Age range.
 
 ### Milestone 14: Mood journal
 - "Mood journal" → "Open the check-in". Continue with no mood shakes the card. Drag the mood slider: the face bends with it.
-- "Set phase" changes the third slider (Anxiety, Enjoyment, Feeling flat) and when side effects are asked (daily in Starting, Mondays after).
-- "Force the support tier" 0–3, then save a check-in to see each ending. Tier 0 closes itself after 2.5 seconds.
-- Tier 3 and "Open Need help now": every Call, Text and Message button shows "Test mode: this would …" and nothing else happens.
-- "Seed a mixed week" then "Open Your week so far": checked-in days, a missed check-in with "Add", missed doses, an "Added later" entry. "Seed an empty week" shows the empty state.
-- Tap a day for its page; swipe sideways between days; "Edit" reopens the form.
-- From the command line: `-homeState usedUpcoming -checkIn YES`, `-helpNow YES`, `-tier 2`, `-moodSeed mixedWeek -open weekSoFar`.
+- "Set phase" changes the third slider (Anxiety, Enjoyment, Feeling flat).
+- Symptoms (SymptomTracker): asked every day. A symptom ticked once gets a slider (None to Strong, starting at its last answer) in every later check-in, with "Day N". After 3 check-ins in a row at None, saving today's check-in opens "Still noticing nausea?" (several at once: one row each). "No, it's gone" ends on "Saved." with "Stopped tracking nausea · Undo"; ✕ asks again next time. Try it: `-homeState usedUpcoming -moodSeed symptomStreak -checkIn YES`, pick a mood, Save.
+- Every check-in ends on "Saved.", which closes itself after 2.5 seconds unless touched. (The low-mood endings, crisis lines and tier 3 were removed December 14, 2026.)
+- Tap a day's log to reopen its check-in and edit it. (The day page was removed December 14, 2026.)
+- From the command line: `-homeState usedUpcoming -checkIn YES`, `-moodSeed mixedWeek` then the Journal tab.
 
 ### Milestone 15: Teaching and motivation
 - The phase chip under Home's date opens "Where you are".
@@ -226,8 +208,10 @@ Open the test controls with the small tab on the right edge, or a three-finger d
 - VoiceOver: sliders are adjustable; the dose chip has a "Place after…" list; the AR tick reads its current meaning.
 
 ### More image slots
+Onboarding opt-ins and partial scan: `-onboard refillIntro`, `-onboard contactIntro`, `-onboard scanCheck`; the debug menu's "Fake scan misses some details" leads there from the scanner. Slots: `art.optin.pharmacy`, `art.optin.contact`.
+Cap sync states from launch: `-capStep P1|P3|P4|P6|P7|E1|E2|E4`, plus `-capSearch several` for "Select your cap".
 Add an image set with these names to `Assets.xcassets`; each shows a dashed box with its name until then.
-`art.cap.entry`, `art.cap.card`, `art.cap.hold`, `art.cap.press`, `art.cap.bluetooth`, `art.cap.failed`, `art.cap.screw`, `art.cap.notTight`, `art.cap.noFit`, `art.cap.empty`, `art.cap.lostConnection`, `art.cap.open`, `art.cap.waiting`, `art.milestone.firstDose`, `art.milestone.firstWeek`, `art.milestone.weekThree`, `art.milestone.weekSix`, `art.milestone.firstBottle`.
+Cap sync (Oura-style): `art.cap.sync.connect`, `art.cap.sync.row`, `art.cap.sync.yourCap`, `art.cap.sync.connected`, `art.cap.sync.trouble`, `art.cap.sync.bluetooth`. Then `art.cap.screw`, `art.cap.notTight`, `art.cap.noFit`, `art.cap.empty`, `art.cap.lostConnection`, `art.cap.open`, `art.cap.waiting`, `art.milestone.firstDose`, `art.milestone.firstWeek`, `art.milestone.weekThree`, `art.milestone.weekSix`, `art.milestone.firstBottle`.
 
 ## State gallery
 
@@ -264,3 +248,5 @@ as Markdown with each screen's code reference and picture path, in
 `Documents/app-map/requests/`). Tell Claude "check the map request"; it reads
 the newest one with `scripts/map-request.sh`. The app also copies the text to
 the clipboard, but the simulator doesn't always pass that on to the Mac.
+
+- Walgreens connect (after "This is my pharmacy" on a pharmacy tagged "Connects with SmartCap"): Authorize (Discord header, Linktree body, Connect ↗) → "Walgreens is connected" (Commons band, Lifesum "What you get", Next up card, Done) → Someone to check in. ✕ on Authorize skips connecting. Other pharmacies go straight on. Logo slots: `art.logo.smartcap`, `art.logo.walgreens`. The app map opens both screens.

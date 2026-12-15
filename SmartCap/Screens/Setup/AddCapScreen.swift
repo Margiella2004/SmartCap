@@ -2,8 +2,10 @@ import AchooDesignSystem
 import SwiftUI
 import UIKit
 
-/// P1–P7 and E1–E4: finding and pairing the cap. Everything is faked; the
-/// debug menu picks what the cap does.
+/// P1–P7 and E1–E4: finding and pairing the cap, in the order Oura pairs a
+/// ring: connect, select, your cap, connecting, connected. Everything is
+/// faked; the debug menu picks what the cap does. Every picture is a named
+/// slot for the user's own artwork.
 struct AddCapScreen: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.scenePhase) private var scenePhase
@@ -14,23 +16,22 @@ struct AddCapScreen: View {
     var body: some View {
         let step = model.capSetup.step
 
-        Group {
-            if step.isError {
-                CapFrame(isDark: true, onBack: step.previous.map { previous in { model.setCapStep(previous) } }) {
-                    Group {
-                        switch step {
-                        case .cantFind: CantFindCap()
-                        case .bluetoothOff: bluetooth(denied: false)
-                        case .bluetoothDenied: bluetooth(denied: true)
-                        default: failed
-                        }
-                    }
-                    .transition(.opacity)
+        CapFrame(isDark: false, onBack: back(from: step)) {
+            Group {
+                switch step {
+                case .entry, .searching: connect(searching: step == .searching)
+                case .available:
+                    if model.capSetup.found.count > 1 { select } else { connect(found: true) }
+                case .hold: yourCap(connecting: false)
+                case .pairing: yourCap(connecting: true)
+                case .paired: paired
+                case .cantFind: CantFindCap()
+                case .bluetoothOff: bluetooth(denied: false)
+                case .bluetoothDenied: bluetooth(denied: true)
+                case .failed: trouble
                 }
-            } else {
-                photoStep(step)
-                    .toolbarVisibility(.hidden, for: .navigationBar)
             }
+            .transition(.opacity)
         }
         .animation(DS.Motion.fadeIn, value: step)
         .task(id: step) { await run(step) }
@@ -49,6 +50,20 @@ struct AddCapScreen: View {
         }
     }
 
+    /// The bar's back chevron: one step back, or out of the cap setup.
+    private func back(from step: CapStep) -> (() -> Void)? {
+        switch step {
+        case .entry:
+            return { if !model.path.isEmpty { model.path.removeLast() } }
+        case .hold, .failed:
+            return { model.setCapStep(model.capSetup.found.count > 1 ? .available : .entry) }
+        case .pairing, .paired:
+            return nil
+        default:
+            return { model.setCapStep(.entry) }
+        }
+    }
+
     /// The fake timings for the steps that move on by themselves.
     private func run(_ step: CapStep) async {
         func wait(_ seconds: Double) async -> Bool {
@@ -62,8 +77,11 @@ struct AddCapScreen: View {
                 model.capSearchFinished()
             }
         case .available:
-            // One cap nearby: no list to choose from.
-            if model.capSetup.found.count == 1, await wait(0.6) { model.setCapStep(.pairing) }
+            // One cap nearby: straight to it, no list to choose from.
+            if model.capSetup.found.count == 1, await wait(0.6) {
+                model.capSetup.chosen = model.capSetup.found.first?.serial
+                model.setCapStep(.hold)
+            }
         case .pairing:
             let fails = model.debug.capFlow.pairingFails
             if await wait(fails ? OnboardingModel.capTimeout : (model.capSetup.isRepairing ? 1 : 2)) {
@@ -82,169 +100,177 @@ struct AddCapScreen: View {
 
     // MARK: Steps
 
-    /// Press the top, hold the phone to it, connected: one photo each.
-    @ViewBuilder
-    private func photoStep(_ step: CapStep) -> some View {
-        switch step {
-        case .entry, .press, .searching:
-            CapPhotoStep(
-                art: ArtName.capPress,
-                title: "Press the top of your cap",
-                line: "Press the top of your cap until the light pulses, and make sure Bluetooth is on.",
-                onBack: { if !model.path.isEmpty { model.path.removeLast() } }
-            ) {
-                if step == .searching {
-                    CapWorkingRow(text: "Looking for your cap")
-                    QuietLink(title: "I can't see my cap") { model.setCapStep(.cantFind) }
-                } else {
-                    PrimaryButton("Connect") { model.searchForCap() }
-                    noCapLink
-                }
-            }
-        case .available:
-            if model.capSetup.found.count > 1 {
-                available
+    /// Connect your cap: press the top, then Connect. The search runs here too.
+    private func connect(searching: Bool = false, found: Bool = false) -> some View {
+        CapLightStep(
+            art: ArtName.capConnect,
+            title: "Connect your cap",
+            line: "Press the top of your cap until the light pulses, and check Bluetooth is on."
+        ) { EmptyView() } extra: { EmptyView() } actions: {
+            if searching {
+                CapWorkingRow(text: "Looking for your cap")
+                QuietLink(title: "I can't see my cap") { model.setCapStep(.cantFind) }
+            } else if found {
+                CapWorkingRow(text: "Found your cap")
+                Color.clear.frame(height: BrandSize.touch)
             } else {
-                CapPhotoStep(
-                    art: ArtName.capPress, title: "Press the top of your cap",
-                    line: "Press the top of your cap until the light pulses, and make sure Bluetooth is on.",
-                    onBack: { model.setCapStep(.entry) }
-                ) {
-                    CapWorkingRow(text: "Found your cap")
+                PrimaryButton("Connect") { model.searchForCap() }
+                QuietLink(title: "Don't have a cap yet?") { isClosing = true }
+            }
+        }
+    }
+
+    /// Select your cap: one row per cap found, closest first.
+    private var select: some View {
+        let caps = model.capSetup.found.sorted { $0.signal > $1.signal }
+        return CapListStep(title: "Select your cap") {
+            VStack(spacing: BrandSpace.tight) {
+                ForEach(Array(caps.enumerated()), id: \.element.id) { index, cap in
+                    Button {
+                        Haptics.play(.select)
+                        model.log.record("cap_chosen", ["serial": cap.serial])
+                        model.capSetup.chosen = cap.serial
+                        model.setCapStep(.hold)
+                    } label: {
+                        HStack(spacing: BrandSpace.small) {
+                            ArtSlot(name: ArtName.capCard, size: 52)
+                            VStack(alignment: .leading, spacing: 2) {
+                                Text("SmartCap").achooTypography(BrandType.fieldValue)
+                                Text(index == 0 ? "\(cap.serial) · Closest" : cap.serial).secondaryStyle()
+                            }
+                            Spacer(minLength: BrandSpace.tight)
+                            Image(systemName: "chevron.right")
+                                .foregroundStyle(DS.Colour.inkTertiary)
+                                .accessibilityHidden(true)
+                        }
+                        .foregroundStyle(DS.Colour.ink)
+                        .padding(BrandSpace.medium)
+                        .capCard()
+                    }
+                    .buttonStyle(PressScaleButtonStyle())
+                    .accessibilityLabel("SmartCap \(cap.serial)\(index == 0 ? ", closest" : "")")
                 }
             }
-        case .hold, .pairing:
-            CapPhotoStep(
-                art: ArtName.capTap,
-                title: "Connect your cap",
-                line: "Hold the top of your phone against your cap, then connect.",
-                onBack: { model.setCapStep(.entry) }
-            ) {
-                if step == .pairing {
-                    CapWorkingRow(text: "Connecting")
-                } else {
-                    PrimaryButton("Connect") { model.setCapStep(.pairing) }
-                    noCapLink
+        } actions: {
+            QuietLink(title: "My cap isn't shown") { model.setCapStep(.cantFind) }
+        }
+    }
+
+    /// Your cap, then Connecting: the same screen, the picture inside a turning ring.
+    private func yourCap(connecting: Bool) -> some View {
+        let serial = model.capSetup.chosen ?? model.capSetup.found.first?.serial ?? ""
+        return CapLightStep(
+            art: ArtName.capYours,
+            title: "SmartCap",
+            line: serial,
+            isFaded: connecting
+        ) {
+            if connecting { ConnectingRing() }
+        } extra: { EmptyView() } actions: {
+            if connecting {
+                CapWorkingRow(text: "Connecting")
+                Color.clear.frame(height: BrandSize.touch)
+            } else {
+                PrimaryButton("Connect") { model.setCapStep(.pairing) }
+                QuietLink(title: "This is not my cap") {
+                    model.setCapStep(model.capSetup.found.count > 1 ? .available : .cantFind)
                 }
             }
-        default:
-            CapPhotoStep(
-                art: ArtName.capConnected,
-                title: "Your cap is connected",
-                line: "Next, put it on your bottle.",
-                onBack: nil
-            ) {
-                PrimaryButton("Continue") {
-                    model.capSetup.fit = .screw
-                    model.push(.screwOn)
-                }
+        }
+    }
+
+    private var paired: some View {
+        CapLightStep(
+            art: ArtName.capPaired,
+            title: "Your cap is connected",
+            line: "Next, put it on your bottle."
+        ) { EmptyView() } extra: { EmptyView() } actions: {
+            PrimaryButton("Continue") {
+                model.capSetup.fit = .screw
+                model.push(.screwOn)
+            }
+            Color.clear.frame(height: BrandSize.touch)
+        }
+    }
+
+    private func bluetooth(denied: Bool) -> some View {
+        CapLightStep(
+            art: ArtName.capBluetooth,
+            title: denied ? "SmartCap needs Bluetooth access" : "Turn on Bluetooth",
+            line: denied ? "Allow it in Settings to connect your cap." : "Your cap talks to your phone over Bluetooth."
+        ) { EmptyView() } extra: { EmptyView() } actions: {
+            PrimaryButton("Open Settings") {
+                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
+            }
+            if denied {
+                QuietLink(title: "Set up later") { model.setUpCapLater() }
+            } else {
                 Color.clear.frame(height: BrandSize.touch)
             }
         }
     }
 
-    private var noCapLink: some View {
-        Button { isClosing = true } label: {
-            Text("Don't have a cap yet?")
-                .achooTypography(BrandType.action)
-                .foregroundStyle(DS.Colour.ink)
-                .frame(maxWidth: .infinity, minHeight: BrandSize.touch)
-                .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-    }
-
-    private var available: some View {
-        let caps = model.capSetup.found.sorted { $0.signal > $1.signal }
-        return VStack(spacing: 0) {
-            ScrollView {
-                VStack(alignment: .leading, spacing: BrandSpace.small) {
-                    CapBackButton { model.setCapStep(.entry) }
-                    OnboardingTitle(title: "Choose your cap")
-                    ForEach(Array(caps.enumerated()), id: \.element.id) { index, cap in
-                        Button {
-                            Haptics.play(.select)
-                            model.log.record("cap_chosen", ["serial": cap.serial])
-                            model.setCapStep(.hold)
-                        } label: {
-                            HStack(spacing: BrandSpace.small) {
-                                ArtSlot(name: ArtName.capCard, size: 52)
-                                VStack(alignment: .leading, spacing: 2) {
-                                    Text("SmartCap").achooTypography(BrandType.fieldValue)
-                                    Text(cap.serial).secondaryStyle()
-                                    if index == 0 { Text("Closest").captionStyle() }
-                                }
-                                Spacer(minLength: BrandSpace.tight)
-                                Image(systemName: "chevron.right").accessibilityHidden(true)
-                            }
-                            .foregroundStyle(DS.Colour.ink)
-                            .padding(BrandSpace.medium)
-                            .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous))
-                            .overlay {
-                                RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous)
-                                    .strokeBorder(index == 0 ? DS.Colour.ink : DS.Colour.line, lineWidth: index == 0 ? 2 : 1)
-                            }
-                            .contentShape(RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous))
-                        }
-                        .buttonStyle(PressScaleButtonStyle())
-                        .accessibilityLabel("SmartCap \(cap.serial)\(index == 0 ? ", closest" : "")")
-                    }
-                }
-                .padding(.horizontal, Metrics.margin)
-            }
-            QuietLink(title: "I can't see my cap") { model.setCapStep(.cantFind) }
-                .padding(.bottom, 8)
-        }
-        .background(CapPhotoStep<EmptyView>.paper.ignoresSafeArea())
-    }
-
-    private func bluetooth(denied: Bool) -> some View {
-        CapDarkStep(
-            art: ArtName.capBluetooth,
-            title: denied ? "SmartCap needs Bluetooth access" : "Turn on Bluetooth",
-            line: denied ? "Allow it in Settings to connect your cap." : "Your cap talks to your phone over Bluetooth."
-        ) {
-            EmptyView()
-        } actions: {
-            CapButton("Open Settings") {
-                if let url = URL(string: UIApplication.openSettingsURLString) { openURL(url) }
-            }
-            if denied {
-                QuietLink(title: "Set up later", onDark: true) { model.setUpCapLater() }
-            }
-        }
-    }
-
-    private var failed: some View {
-        CapDarkStep(
-            art: ArtName.capFailed,
-            title: "We couldn't pair your cap",
-            line: "Press the top of your cap and try again."
-        ) {
-            EmptyView()
-        } actions: {
-            CapButton("Try again") { model.setCapStep(.press) }
-            QuietLink(title: "Get help", onDark: true) { model.setCapStep(.cantFind) }
+    private var trouble: some View {
+        CapLightStep(
+            art: ArtName.capTrouble,
+            title: "Trouble connecting",
+            line: "Keep your phone close to your cap and try again."
+        ) { EmptyView() } extra: { EmptyView() } actions: {
+            PrimaryButton("Try again") { model.setCapStep(.pairing) }
+            QuietLink(title: "Set up later") { model.setUpCapLater() }
         }
     }
 }
 
-/// The round back button on the cap photo screens.
-struct CapBackButton: View {
-    let action: () -> Void
+/// A list step: a centred title and line at the top, rows, a link at the bottom.
+struct CapListStep<Content: View, Actions: View>: View {
+    let title: String
+    var line: String?
+    @ViewBuilder var content: Content
+    @ViewBuilder var actions: Actions
 
     var body: some View {
-        Button(action: action) {
-            Image(systemName: "chevron.left")
-                .font(.system(size: 16, weight: .semibold))
-                .foregroundStyle(.white)
-                .frame(width: 42, height: 42)
-                .background(Color(red: 0.27, green: 0.37, blue: 0.56), in: Circle())
-                .frame(width: BrandSize.touch, height: BrandSize.touch, alignment: .leading)
-                .contentShape(Rectangle())
+        VStack(spacing: 0) {
+            ScrollView {
+                VStack(spacing: BrandSpace.medium) {
+                    OnboardingTitle(title: title, message: line)
+                    content
+                }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.top, BrandSpace.page)
+            }
+            .scrollBounceBehavior(.basedOnSize)
+
+            VStack(spacing: 4) { actions }
+                .padding(.horizontal, Metrics.margin)
+                .padding(.bottom, 8)
         }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel("Back")
+    }
+}
+
+private extension View {
+    /// The white card with a hairline border used for the cap rows.
+    func capCard() -> some View {
+        let shape = RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous)
+        return background(DS.Colour.card, in: shape)
+            .overlay { shape.strokeBorder(BrandColor.cardBorder) }
+            .contentShape(shape)
+    }
+}
+
+/// A dashed ring that turns slowly around the cap's picture while it connects.
+private struct ConnectingRing: View {
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
+    @State private var isTurning = false
+
+    var body: some View {
+        Circle()
+            .stroke(DS.Colour.inkTertiary, style: StrokeStyle(lineWidth: 6, lineCap: .round, dash: [12, 10]))
+            .frame(width: 230, height: 230)
+            .rotationEffect(.degrees(isTurning ? 360 : 0))
+            .animation(reduceMotion ? nil : .linear(duration: 8).repeatForever(autoreverses: false), value: isTurning)
+            .onAppear { isTurning = true }
+            .accessibilityHidden(true)
     }
 }
 
@@ -264,70 +290,6 @@ struct CapWorkingRow: View {
     }
 }
 
-/// A cap screen built around a photo: the photo across the top, a round back
-/// button over it, then the title, one line, and the actions at the bottom.
-struct CapPhotoStep<Actions: View>: View {
-    /// The photos' own background, so their edges disappear into the screen.
-    static var paper: Color { Color(red: 242 / 255, green: 238 / 255, blue: 232 / 255) }
-
-    let art: String
-    let title: String
-    let line: String
-    var onBack: (() -> Void)?
-    @ViewBuilder var actions: Actions
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            Color.clear
-                .frame(height: 330)
-                .overlay(alignment: .topLeading) {
-                    if let onBack { CapBackButton(action: onBack).padding(.leading, Metrics.margin) }
-                }
-
-            OnboardingTitle(title: title, message: line)
-                .padding(.top, 20)
-
-            Spacer(minLength: BrandSpace.small)
-
-            VStack(spacing: 4) { actions }
-                .padding(.bottom, 4)
-        }
-        .padding(.horizontal, Metrics.margin)
-        .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .topLeading)
-        .background(alignment: .top) {
-            ZStack(alignment: .topTrailing) {
-                Self.paper
-                photo
-            }
-            .ignoresSafeArea()
-        }
-        .id(art)
-        .transition(.opacity)
-    }
-
-    /// The photo keeps its drawn size and hugs the top right, as in the design.
-    @ViewBuilder
-    private var photo: some View {
-        if let image = UIImage(named: art) {
-            Image(uiImage: image)
-                // The photo's left and bottom edges melt into the screen.
-                .mask {
-                    LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.16)],
-                                   startPoint: .leading, endPoint: .trailing)
-                        .mask {
-                            LinearGradient(stops: [.init(color: .black, location: 0.9), .init(color: .clear, location: 1)],
-                                           startPoint: .top, endPoint: .bottom)
-                        }
-                }
-                .padding(.top, art == ArtName.capConnected ? 47 : 0)
-                .padding(.trailing, art == ArtName.capConnected ? 4 : 0)
-                .accessibilityHidden(true)
-        } else {
-            ArtPanel(name: art).frame(height: 412)
-        }
-    }
-}
-
 /// E1: a checklist built from what the person sees on the cap.
 private struct CantFindCap: View {
     @Environment(OnboardingModel.self) private var model
@@ -340,7 +302,7 @@ private struct CantFindCap: View {
     ]
 
     var body: some View {
-        CapDarkStep(title: "Can't find your cap", line: "What do you see on your cap?") {
+        CapListStep(title: "Can't find your cap", line: "What do you see on your cap?") {
             VStack(spacing: BrandSpace.tight) {
                 ForEach(Array(rows.enumerated()), id: \.offset) { index, row in
                     VStack(alignment: .leading, spacing: BrandSpace.small) {
@@ -355,6 +317,7 @@ private struct CantFindCap: View {
                                     .rotationEffect(.degrees(open == index ? 180 : 0))
                                     .accessibilityHidden(true)
                             }
+                            .foregroundStyle(DS.Colour.ink)
                             .frame(minHeight: BrandSize.touch)
                             .contentShape(Rectangle())
                         }
@@ -363,19 +326,19 @@ private struct CantFindCap: View {
 
                         if open == index {
                             Text(row.fix)
-                                .achooTypography(BrandType.lead)
-                                .opacity(0.8)
+                                .secondaryStyle()
                                 .fixedSize(horizontal: false, vertical: true)
-                            CapButton("Search again") { model.searchForCap() }
+                            PrimaryButton("Search again") { model.searchForCap() }
                         }
                     }
-                    .padding(BrandSpace.medium)
-                    .background(DS.Colour.inverse.opacity(0.1), in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
+                    .padding(.horizontal, BrandSpace.medium)
+                    .padding(.vertical, BrandSpace.tight)
+                    .capCard()
                 }
             }
             .animation(DS.Motion.springStandard, value: open)
         } actions: {
-            QuietLink(title: "Set up later", onDark: true) { model.setUpCapLater() }
+            QuietLink(title: "Set up later") { model.setUpCapLater() }
         }
     }
 }

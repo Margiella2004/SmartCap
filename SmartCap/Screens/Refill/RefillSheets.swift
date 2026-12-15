@@ -62,7 +62,7 @@ struct RefillSheetView: View {
         // #14 Blue Bottle and Zomato: a calm icon, a title, one line, two buttons.
         case .orderError:
             CenteredSheet(symbol: "exclamationmark", title: RefillCopy.errorTitle, message: RefillCopy.errorBody, onClose: close) {
-                PrimaryButton("Call \(pharmacyName)") {
+                AchooAction("Call \(pharmacyName)", leadingSymbol: "phone.fill") {
                     if let line = model.callPharmacy() { toast = line }
                 }
                 AchooAction("Try again", style: .outline, action: close)
@@ -112,7 +112,8 @@ struct RefillSheetView: View {
                 Button {
                     if let line = model.callPharmacy() { toast = line }
                 } label: {
-                    Text("Call \(pharmacyName)")
+                    Label("Call \(pharmacyName)", systemImage: "phone.fill")
+                        .labelStyle(PhoneLabelStyle())
                         .achooTypography(BrandType.strong)
                         .foregroundStyle(BrandColor.accentDeep)
                         .frame(minHeight: BrandSize.touch)
@@ -306,5 +307,15 @@ struct GotRefillSheet: View {
         .buttonRepeatBehavior(.enabled)
         .disabled(disabled)
         .accessibilityHidden(true)
+    }
+}
+
+/// A small phone before "Call …" links.
+struct PhoneLabelStyle: LabelStyle {
+    func makeBody(configuration: Configuration) -> some View {
+        HStack(spacing: 6) {
+            configuration.icon.font(.system(size: 14, weight: .semibold))
+            configuration.title
+        }
     }
 }

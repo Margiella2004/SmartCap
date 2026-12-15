@@ -9,13 +9,13 @@ struct HomeScreen: View {
     @Environment(\.scenePhase) private var scenePhase
 
     private enum Destination: Hashable {
-        case settings, history, medication, locate, control, confirmation, help, alarm, calendar, day
+        case medication, locate, confirmation, calendar
         case supply, refillReview, refillSettings
+        /// A page of the Settings tab: the Nudge tile opens Sound.
+        case settings(SettingsHomeScreen.Page)
     }
 
     @State private var destination: Destination?
-    /// The settings row the app map asked for.
-    @State private var appMapSettings: SettingsScreen.Section?
     /// The earlier day whose summary is showing, or `nil` for today.
     @State private var selectedDay: Date?
     /// The day the mood calendar or day detail opens on.
@@ -23,7 +23,6 @@ struct HomeScreen: View {
     /// The floating day log, shown while an earlier day is picked.
     @State private var logExpanded = false
     @State private var logHeight: CGFloat = 0
-    @State private var showsSummary = false
     @State private var showsPairingSheet = false
     /// What to open once the dose sheet has slid away.
     @State private var now = Date()
@@ -93,8 +92,7 @@ struct HomeScreen: View {
                     }
                 ) {
                     DayLogContent(day: day, expanded: logExpanded, source: "home_day") {
-                        calendarDay = $0
-                        destination = .day
+                        model.openCheckIn(for: $0, source: "home_day")
                     }
                 }
                 .transition(.move(edge: .bottom).combined(with: .opacity))
@@ -108,21 +106,17 @@ struct HomeScreen: View {
             try? await Task.sleep(for: .seconds(wait))
             dose.markTaken(at: model.ladderNow())
         }
-        .onChange(of: destination) { _, value in
-            if value == nil { appMapSettings = nil }
-        }
         .onChange(of: model.appMapTarget, initial: true) { _, target in
             guard let target, target.tab == .today else { return }
             model.appMapTarget = nil
             switch target {
-            case .control: destination = .control
             case .findBottle: destination = .locate
             case .confirmation: destination = .confirmation
             case .medicationDetails: destination = .medication
             case .supply: destination = .supply
             case .refillReview: destination = .refillReview
-            case .help: destination = .help
-            case .settings(let section): appMapSettings = section; destination = .settings
+            case .refillSettings: destination = .refillSettings
+            case .moodCalendar: calendarDay = Date(); destination = .calendar
             // Home itself: back to the top, closing any page opened from it.
             case .home: destination = nil
             default: break
@@ -140,22 +134,11 @@ struct HomeScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationDestination(item: $destination) { destination in
             switch destination {
-            case .settings:
-                SettingsScreen(startsAt: appMapSettings)
-            case .history:
-                WeekSoFarScreen()
+            case .settings(let page): SettingsPageView(page: page)
             case .medication:
                 MedicationDetailsScreen()
             case .locate: FindBottleScreen()
-            case .control: ControlScreen()
-            case .help:
-                HelpTabScreen()
-                    .safeAreaInset(edge: .top, spacing: 0) { PushedTopBar(title: "Need help now?").background(BrandColor.paper) }
-                    .toolbar(.hidden, for: .navigationBar)
-                    .navigationBarBackButtonHidden(true)
-            case .alarm: SettingsScreen(startsAt: .alarm)
             case .calendar: MoodCalendarScreen(start: calendarDay)
-            case .day: DayDetailScreen(start: calendarDay)
             case .confirmation: ConfirmationScreen()
             case .supply: SupplyScreen()
             case .refillReview: RefillReviewScreen()
@@ -163,7 +146,6 @@ struct HomeScreen: View {
             }
         }
         .sheet(isPresented: $showsPairingSheet) { pairingSheet }
-        .navigationDestination(isPresented: $showsSummary) { PrescriberSummaryScreen() }
         .onChange(of: model.checkInSkipped) { _, skipped in
             guard skipped else { return }
             model.checkInSkipped = false
@@ -209,7 +191,6 @@ struct HomeScreen: View {
             detail: model.doseHeadline(now: now).detail,
             battery: model.cap?.batteryPercent,
             isConnected: state.isCapConnected,
-            onBattery: { destination = .control },
             onBottle: { openDose(state) },
             today: now
         )
@@ -331,7 +312,6 @@ struct HomeScreen: View {
             roundAction: { model.openCheckIn(source: "home_round") }
         ) {
             Button("See your week", systemImage: "list.bullet.rectangle") { onOpenTab(.journal) }
-            Button("Need help now?", systemImage: "questionmark.bubble") { destination = .help }
         }
     }
 
@@ -346,7 +326,7 @@ struct HomeScreen: View {
             roundLabel: "Play the nudge on your bottle",
             isQuiet: !state.isCapConnected,
             identifier: "home.nudge",
-            action: { destination = .alarm },
+            action: { destination = .settings(.sound) },
             roundAction: {
                 guard state.isCapConnected else {
                     toast = "Your bottle isn't connected"
@@ -357,7 +337,7 @@ struct HomeScreen: View {
                 toast = "Playing on your bottle"
             }
         ) {
-            Button("Nudge settings", systemImage: "bell") { destination = .alarm }
+            Button("Nudge settings", systemImage: "bell") { destination = .settings(.sound) }
         }
     }
 
@@ -378,7 +358,6 @@ struct HomeScreen: View {
                 dose.ringCap()
                 toast = "Playing on your bottle"
             }
-            Button("Bottle controls", systemImage: "slider.horizontal.3") { destination = .control }
         }
     }
 
@@ -410,13 +389,9 @@ struct HomeScreen: View {
                 },
                 onSkip: { showsPairingSheet = false }
             )
-            .toolbar {
-                ToolbarItem(placement: .cancellationAction) {
-                    Button("Close") {
-                        model.cancelPairing()
-                        showsPairingSheet = false
-                    }
-                }
+            .sheetCloseToolbar {
+                model.cancelPairing()
+                showsPairingSheet = false
             }
         }
         .tint(BrandColor.ink)

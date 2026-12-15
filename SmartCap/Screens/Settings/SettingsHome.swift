@@ -12,14 +12,13 @@ struct SettingsHomeScreen: View {
     @State private var editsContact = false
 
     enum Page: Hashable {
-        case profile, sound, light, room, export, refills
+        case profile, sound, light, export, refills
 
         var title: String {
             switch self {
             case .profile: "Personalization"
             case .sound: "Sound"
             case .light: "Light"
-            case .room: "Room"
             case .export: "Medication history"
             case .refills: "Refills"
             }
@@ -85,8 +84,6 @@ struct SettingsHomeScreen: View {
                     row("Sound", symbol: "speaker.wave.1", page: .sound)
                     divider
                     row("Light", symbol: "lightbulb", page: .light)
-                    divider
-                    row("Room", symbol: "house", page: .room)
                 }
                 .settingsCard()
 
@@ -101,20 +98,15 @@ struct SettingsHomeScreen: View {
         .background(BrandColor.paper)
         .foregroundStyle(DS.Colour.ink)
         .navigationDestination(item: $page) { page in
-            Group {
-                switch page {
-                case .export:
-                    ExportChoicesScreen {
-                        self.page = nil
-                        onOpenTab(.today)
-                    }
-                case .light: LightColorScreen()
-                case .refills: RefillSettingsScreen()
-                default: EmptySettingsPage(title: page.title)
-                }
+            SettingsPageView(page: page) {
+                self.page = nil
+                onOpenTab(.today)
             }
-            .toolbar(.hidden, for: .navigationBar)
-            .navigationBarBackButtonHidden(true)
+        }
+        .onChange(of: model.appMapTarget, initial: true) { _, target in
+            guard case .settings(let page)? = target else { return }
+            model.appMapTarget = nil
+            self.page = page
         }
     }
 
@@ -153,6 +145,28 @@ struct SettingsHomeScreen: View {
             .contentShape(Rectangle())
         }
         .buttonStyle(SettingsRowStyle())
+    }
+}
+
+/// One page of the Settings tab. Home's Nudge tile pushes these too, so
+/// there is one Settings.
+struct SettingsPageView: View {
+    let page: SettingsHomeScreen.Page
+    /// After an export: back to Home.
+    var onExported: () -> Void = {}
+
+    var body: some View {
+        Group {
+            switch page {
+            case .export: ExportChoicesScreen(onFinish: onExported)
+            case .light: LightColorScreen()
+            case .sound: AlarmSettingsScreen()
+            case .refills: RefillSettingsScreen()
+            default: EmptySettingsPage(title: page.title)
+            }
+        }
+        .toolbar(.hidden, for: .navigationBar)
+        .navigationBarBackButtonHidden(true)
     }
 }
 
@@ -524,6 +538,9 @@ private struct CustomDatesSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: BrandSpace.medium) {
+            SheetCloseRow { dismiss() }
+                .padding(.trailing, -BrandSpace.small)
+                .padding(.bottom, -BrandSpace.medium)
             Text("Custom dates").achooTypography(BrandType.section)
             DatePicker("From", selection: Binding(
                 get: { interval.start },

@@ -21,7 +21,8 @@ xcodebuild -project SmartCap.xcodeproj -scheme SmartCap \
 xcrun simctl boot "$UDID" 2>/dev/null || true
 xcrun simctl install "$UDID" build/dd/Build/Products/Debug-iphonesimulator/SmartCap.app
 DATA=$(xcrun simctl get_app_container "$UDID" "$BUNDLE" data)
-rm -f "$DATA/Documents/app-map/done.txt"
+# Old pictures go first, so screens taken off the map don't come back.
+rm -f "$DATA/Documents/app-map/done.txt" "$DATA"/Documents/app-map/*.jpg(N)
 
 echo "Capturing every screen (hands off the simulator)…"
 xcrun simctl terminate "$UDID" "$BUNDLE" 2>/dev/null || true

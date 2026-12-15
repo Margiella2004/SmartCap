@@ -141,45 +141,20 @@ struct DailyUseTests {
         #expect(!model.isNewHome(now: day(12, 12)))
     }
 
-    @Test func aUsedHomeOffersToMoveTheReminderThenTheRefill() throws {
+    @Test func aUsedHomeShowsNoCardAndRunningLowShowsOnSupply() {
         let model = makeModel()
         let now = day(9, 14)
         model.ladderEpoch = (Date(), now)
         model.debug.ladderSpeed = 1
         model.debugSeedTakenTimes(.late)
-        guard case .learning(let suggestion)? = model.homeCard() else {
-            Issue.record("Expected the learning card")
-            return
-        }
-        #expect(suggestion.usuallyTakenAt == ClockTime(8, 35))
-        #expect(suggestion.suggestedUsualTime == ClockTime(8, 25))
+        #expect(model.homeCard() == nil)
 
-        // "Move it" changes the anchor time and nothing else.
-        let spot = model.chosenSpotID
-        let pins = model.pins
-        model.moveReminder(to: suggestion)
-        #expect(model.setup.scheduleAnchor?.usualTime == ClockTime(8, 25))
-        #expect(model.setup.scheduleAnchor?.confidence == .learned)
-        #expect(model.chosenSpotID == spot)
-        #expect(model.pins == pins)
-        #expect(model.learnedSuggestion() == nil)
-
-        // Running low shows on the Supply tile now, not as a card.
+        // Running low shows on the Supply tile, not as a card.
         model.dose.setPillsLeft(6)
         #expect(model.homeCard() == nil)
         #expect(model.supplyStatus(now: model.ladderNow()) == .orderNow)
         model.dose.setPillsLeft(3)
         #expect(model.supplyStatus(now: model.ladderNow()) == .orderToday)
-    }
-
-    @Test func keepingTheReminderQuietensLearningForTwoWeeks() {
-        let model = makeModel()
-        model.ladderEpoch = (Date(), day(9, 14))
-        model.debugSeedTakenTimes(.late)
-        #expect(model.learnedSuggestion() != nil)
-        model.keepReminder()
-        #expect(model.learnedSuggestion() == nil)
-        #expect(model.setup.scheduleAnchor?.usualTime == ClockTime(8))
     }
 
     @Test func aRoutineChangeThatMovesTheSpotFlagsIt() {
@@ -215,13 +190,45 @@ struct DailyUseTests {
         #expect(model.weekCard(now: now)?.id == "doseChanged")
     }
 
-    @Test func sideEffectsAreAskedDailyAtFirstThenOnMondays() {
+    @Test func goneStopsTrackingAndUndoBringsItBack() {
         let model = makeModel()
-        model.setup.treatmentStartDate = day(7, 9)
-        #expect(model.showsSideEffects(on: day(9, 9)))
-        model.setup.treatmentStartDate = Calendar.current.date(byAdding: .day, value: -60, to: day(9, 9))
-        #expect(!model.showsSideEffects(on: day(9, 9)))   // A Wednesday.
-        #expect(model.showsSideEffects(on: day(14, 9)))   // A Monday.
+        var draft = MoodDraft()
+        draft.mood = 3
+        draft.sideEffects = ["Nausea": .mild]
+        model.saveMood(draft, for: day(9, 9), now: day(9, 9))
+        draft.sideEffects = [:]
+        for date in [10, 11, 12] { model.saveMood(draft, for: day(date, 9), now: day(date, 9)) }
+        #expect(model.symptomsDue(on: day(12, 9)).map(\.name) == ["Nausea"])
+
+        model.answerStillNoticing(gone: ["Nausea"], kept: [], on: day(12, 9))
+        #expect(model.trackedSymptoms(before: day(13, 9)).isEmpty)
+        #expect(model.symptomsDue(on: day(12, 9)).isEmpty)
+        // Editing the day keeps the answer.
+        model.saveMood(draft, for: day(12, 9), now: day(12, 9))
+        #expect(model.trackedSymptoms(before: day(13, 9)).isEmpty)
+
+        model.undoClosedSymptoms(on: day(12, 9))
+        #expect(model.trackedSymptoms(before: day(13, 9)).map(\.name) == ["Nausea"])
+    }
+
+    @Test func trackedSymptomsArePrefilledAndNoneIsSaved() throws {
+        let model = makeModel()
+        var first = MoodDraft()
+        first.mood = 3
+        first.sideEffects = ["Nausea": .moderate]
+        model.saveMood(first, for: day(9, 9), now: day(9, 9))
+        // The next check-in starts with nausea at its last strength.
+        var next = model.moodDraft(for: day(10, 9))
+        #expect(next.sideEffects["Nausea"] == .moderate)
+        // Slid to None: saved as None, not as a symptom.
+        next.mood = 4
+        next.sideEffects["Nausea"] = nil
+        let entry = try #require(model.saveMood(next, for: day(10, 9), now: day(10, 9)))
+        #expect(entry.sideEffects.isEmpty)
+        let tracked = model.trackedSymptoms(before: day(11, 9))
+        #expect(tracked.map(\.name) == ["Nausea"])
+        #expect(tracked.first?.noneStreak == 1)
+        #expect(model.moodDraft(for: day(11, 9)).sideEffects["Nausea"] == nil)
     }
 
     @Test func savingACheckInDecidesItsTierAndReplacesTheDaysEntry() throws {
@@ -254,8 +261,7 @@ struct DailyUseTests {
 
         draft.mood = 1
         draft.third = 1
-        #expect(model.saveMood(draft, for: today)?.tier == .needsHelpNow)
-        #expect(model.saveMood(MoodDraft(mood: 5), for: today, askedForHelp: true)?.tier == .needsHelpNow)
+        #expect(model.saveMood(draft, for: today)?.tier == .lowForAWhile)
 
         // An earlier day is marked as added later, and only the last week can be added.
         let earlier = try #require(model.saveMood(MoodDraft(mood: 3), for: day(6, 12)))
@@ -309,14 +315,6 @@ struct DailyUseTests {
         #expect(EducationCopy.card(week: 9, watchesAlcohol: false).title == "Sleep")
     }
 
-    @Test func theYouthSafetyLineOnlyShowsEarlyAndOnlyForUnder25s() {
-        let model = makeModel()
-        model.setup.treatmentStartDate = day(7, 9)
-        #expect(!model.showsYouthSafetyLine(now: day(9, 9)))
-        model.setup.ageRange = "Under 25"
-        #expect(model.showsYouthSafetyLine(now: day(9, 9)))
-        #expect(!model.showsYouthSafetyLine(now: day(31, 9)))
-    }
 
     @Test func milestonesMarkTimeNotStreaks() {
         let model = makeModel()
@@ -339,35 +337,16 @@ struct DailyUseTests {
         #expect(model.milestoneToday == .firstBottle)
     }
 
-    @Test func theSummaryCountsSixWeeksAndLeavesTheReasonOut() {
-        let model = makeModel()
-        let now = day(9, 12)
-        model.setup.reason = "For my family"
-        model.debugSeedSummary(now: now)
-        model.ladderEpoch = (Date(), now)
-        let data = model.summaryData()
-        #expect(data.weeks.count == 6)
-        #expect(data.expected == 42)
-        #expect(data.taken + data.missed <= 42)
-        #expect(data.missed == 3)
-        #expect(data.late == 3)
-        #expect(data.sideEffects.first?.hasPrefix("Nausea") == true)
-        #expect(!data.notes.isEmpty)
-        #expect(!data.notes.contains { $0.text.contains("For my family") })
-        #expect(!data.medication.isEmpty)
-    }
-
     // MARK: Test mode
 
-    @Test func crisisLinesDescribeThemselvesInTestMode() {
+    @Test func callsAndTextsDescribeThemselvesInTestMode() {
         #expect(TestMode.isOn)
-        let call = SupportAction.call(number: "988", name: "988")
-        #expect(call.testModeLine == "Test mode: this would call 988")
-        #expect(call.url?.absoluteString == "tel:988")
-        let text = SupportAction.text(number: "741741", body: "HOME", name: "741741")
-        #expect(text.testModeLine == "Test mode: this would text 741741 with \u{201C}HOME\u{201D}")
-        #expect(text.url?.absoluteString == "sms:741741&body=HOME")
-        #expect(SupportAction.call(number: "911", name: "911").url?.absoluteString == "tel:911")
+        let call = SupportAction.call(number: "5550142", name: "5550142")
+        #expect(call.testModeLine == "Test mode: this would call 5550142")
+        #expect(call.url?.absoluteString == "tel:5550142")
+        let text = SupportAction.text(number: "5550100", body: "HI", name: "5550100")
+        #expect(text.testModeLine == "Test mode: this would text 5550100 with \u{201C}HI\u{201D}")
+        #expect(text.url?.absoluteString == "sms:5550100&body=HI")
     }
 
     @Test func notificationCopyKeepsTheMedicationNameOffByDefault() {

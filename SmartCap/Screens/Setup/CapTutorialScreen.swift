@@ -51,40 +51,6 @@ struct CapTutorialScreen: View {
     }
 }
 
-/// Step 11: someone to reach out to on a hard day. Optional, never contacted
-/// automatically. The system picker shares only the contact that is chosen.
-struct TrustedContactScreen: View {
-    @Environment(OnboardingModel.self) private var model
-    @State private var isPicking = false
-
-    var body: some View {
-        let contact = model.setup.trustedContact
-
-        Screen(
-            title: "Who could you reach out to on a hard day?",
-            message: "We'll only suggest messaging them if you want support. They won't be contacted automatically."
-        ) {
-            if let contact {
-                GroupedCard {
-                    GroupedRow(title: contact.name, value: contact.phone, stacksValue: true, showsDivider: false) {
-                        Button("Change") { isPicking = true }.buttonStyle(LinkButtonStyle())
-                    }
-                }
-            } else {
-                Button("Choose a contact") { isPicking = true }
-                    .buttonStyle(CapsuleChoiceStyle(isFilled: false))
-            }
-        } footer: {
-            PrimaryButton("Continue") { model.advance() }
-                .disabled(contact == nil)
-        }
-        .skipButton(contact == nil ? { model.advance() } : nil)
-        .sheet(isPresented: $isPicking) {
-            ContactPicker { model.setTrustedContact($0) }.ignoresSafeArea()
-        }
-    }
-}
-
 /// The system contact picker: name and phone only.
 struct ContactPicker: UIViewControllerRepresentable {
     let onPick: (TrustedContact) -> Void

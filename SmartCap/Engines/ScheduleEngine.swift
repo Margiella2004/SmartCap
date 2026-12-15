@@ -24,28 +24,6 @@ struct QuietHours: Equatable, Sendable {
     }
 }
 
-/// "You usually take it around 8:35": the offer to move the reminder.
-struct LearnedSuggestion: Equatable, Sendable {
-    enum Days: String, Sendable {
-        case everyDay, weekdays, weekends
-    }
-
-    var days: Days
-    /// The median time the dose was actually taken, to the nearest 5 minutes.
-    var usuallyTakenAt: ClockTime
-    /// The expected dose time (D) now.
-    var currentExpected: ClockTime
-    /// The anchor time now, and what "Move it" would set.
-    var currentUsualTime: ClockTime
-    var suggestedUsualTime: ClockTime
-    /// Each day's taken time, in minutes after the start of its dose day,
-    /// oldest first: the dots in the card's plot.
-    var samples: [Int]
-
-    /// D after "Move it".
-    var suggestedExpected: ClockTime { usuallyTakenAt }
-}
-
 /// The schedule's rules (Part 5), as pure functions. Tune the numbers here.
 enum ScheduleEngine {
     // Offsets from the anchor time T and the expected dose time D, in minutes.
@@ -57,14 +35,6 @@ enum ScheduleEngine {
     static let lastCallBeforeClose = 15
     /// A dose this long before the window opens still counts for it.
     static let earlyAllowance = 120
-
-    // Learning.
-    static let learningLookbackDays = 7
-    static let learningMinimumDays = 5
-    static let learningMinimumDaysWhenUnsure = 3
-    static let learningThreshold = 20
-    static let learningQuietDaysAfterKeep = 14
-    static let learningQuietDaysAfterAsking = 3
 
     // MARK: Time anchor
 
@@ -193,68 +163,6 @@ enum ScheduleEngine {
         return .late
     }
 
-    // MARK: Learning
-
-    /// The offer to move the reminder to when the dose is actually taken, or
-    /// `nil` when there is nothing to suggest. Never applied automatically.
-    static func learnedTime(
-        history: [DoseState.DayRecord],
-        anchor: ScheduleAnchor,
-        settings: ReminderSettings = ReminderSettings(),
-        now: Date,
-        calendar: Calendar = .current
-    ) -> LearnedSuggestion? {
-        guard settings.learn else { return nil }
-        // Never during the first days after the time was asked or changed.
-        if days(from: anchor.askedAt, to: now, calendar: calendar) < learningQuietDaysAfterAsking { return nil }
-        // Never again within two weeks of "Keep".
-        if let kept = anchor.lastKeptAt, days(from: kept, to: now, calendar: calendar) < learningQuietDaysAfterKeep {
-            return nil
-        }
-
-        let taken = history
-            .filter { $0.takenAt != nil && $0.date <= now }
-            .sorted { $0.date < $1.date }
-
-        func suggestion(for days: LearnedSuggestion.Days, usual: ClockTime, records: [DoseState.DayRecord]) -> LearnedSuggestion? {
-            let recent = Array(records.suffix(learningLookbackDays))
-            let needed = anchor.confidence == .unsure ? learningMinimumDaysWhenUnsure : learningMinimumDays
-            guard recent.count >= needed else { return nil }
-
-            let expected = expectedTime(for: usual, relation: anchor.relation)
-            // Minutes after the start of the dose day, so a dose after midnight
-            // sits after one before it.
-            let samples = recent.compactMap { record -> Int? in
-                guard let takenAt = record.takenAt else { return nil }
-                return Int((takenAt.timeIntervalSince(calendar.startOfDay(for: record.date)) / 60).rounded())
-            }
-            guard let median = median(samples) else { return nil }
-            var difference = median - Double(expected.minutes)
-            // A night window's D can sit just before midnight with doses just after it.
-            if difference > 720 { difference -= 1440 }
-            if difference < -720 { difference += 1440 }
-            guard abs(difference) >= Double(learningThreshold) else { return nil }
-
-            let shift = Int((difference / 5).rounded()) * 5
-            return LearnedSuggestion(
-                days: days,
-                usuallyTakenAt: expected.adding(minutes: shift),
-                currentExpected: expected,
-                currentUsualTime: usual,
-                suggestedUsualTime: usual.adding(minutes: shift),
-                samples: samples
-            )
-        }
-
-        guard let weekend = anchor.weekendTime else {
-            return suggestion(for: .everyDay, usual: anchor.usualTime, records: taken)
-        }
-        let weekdays = taken.filter { !calendar.isDateInWeekend($0.date) }
-        let weekends = taken.filter { calendar.isDateInWeekend($0.date) }
-        return suggestion(for: .weekdays, usual: anchor.usualTime, records: weekdays)
-            ?? suggestion(for: .weekends, usual: weekend, records: weekends)
-    }
-
     // MARK: Display
 
     /// A time as people see it: rounded to the nearest 5 minutes. "8:20"
@@ -272,19 +180,4 @@ enum ScheduleEngine {
     // MARK: Helpers
 
     private static func minutes(_ value: Int) -> TimeInterval { TimeInterval(value * 60) }
-
-    private static func days(from start: Date, to end: Date, calendar: Calendar) -> Int {
-        calendar.dateComponents(
-            [.day], from: calendar.startOfDay(for: start), to: calendar.startOfDay(for: end)
-        ).day ?? 0
-    }
-
-    private static func median(_ values: [Int]) -> Double? {
-        guard !values.isEmpty else { return nil }
-        let sorted = values.sorted()
-        let middle = sorted.count / 2
-        return sorted.count.isMultiple(of: 2)
-            ? Double(sorted[middle - 1] + sorted[middle]) / 2
-            : Double(sorted[middle])
-    }
 }

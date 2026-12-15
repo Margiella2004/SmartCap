@@ -101,9 +101,12 @@ struct RefillPillCountSheet: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 24) {
-            Text("Pills in the bottle")
-                .achooTypography(BrandType.hero)
-                .padding(.top, 12)
+            VStack(alignment: .leading, spacing: 0) {
+                SheetCloseRow(action: onCancel)
+                    .padding(.trailing, -BrandSpace.small)
+                Text("Pills in the bottle")
+                    .achooTypography(BrandType.hero)
+            }
 
             HStack {
                 Text("Remaining count")
@@ -116,10 +119,7 @@ struct RefillPillCountSheet: View {
 
             Spacer(minLength: 0)
 
-            VStack(spacing: 4) {
-                PrimaryButton("Save") { onSave(count) }
-                LinkButton("Cancel", action: onCancel)
-            }
+            PrimaryButton("Save") { onSave(count) }
         }
         .padding(.horizontal, Metrics.margin)
         .padding(.top, 24)

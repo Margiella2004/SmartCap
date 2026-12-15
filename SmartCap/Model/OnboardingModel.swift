@@ -17,6 +17,8 @@ struct DebugSettings: Equatable, Sendable {
     var fakeLabelScan = false
     /// The fake label scan finds nothing.
     var labelScanFails = false
+    /// The fake scan reads the name but not the strength or the count.
+    var labelScanPartial = false
     /// The next Walgreens order fails.
     var refillOrderFails = false
     /// What the fake cap does during pairing and the fit check.
@@ -24,7 +26,6 @@ struct DebugSettings: Equatable, Sendable {
     /// Each minute of the reminder ladder takes this many times less: 1, 10 or 60.
     var ladderSpeed = 1
     /// Under 25: the youth safety line shows in the first weeks.
-    var treatsAsUnder25 = false
     /// Shows every screen as it looks with Reduce Motion on.
     var previewReduceMotion = false
 }
@@ -46,9 +47,14 @@ final class OnboardingModel {
     // MARK: Navigation
 
     var path: [Route] = []
+    /// A label scan that read only some details, shown on "Check your label".
+    var partialLabel: LabelMatch?
     var isDebugMenuPresented = false
     /// Prototype only: a screen inside the tabs that the app map asked for.
     var appMapTarget: AppMapTarget?
+    /// Bumped by the app map to rebuild the tabs from scratch, so nothing
+    /// pushed for one screen stays underneath the next.
+    var appMapResetCount = 0
     /// The shake card is up while this is set; each shake bumps it, which
     /// keeps the card up a little longer. See SupplyPeek.swift.
     var supplyPeekToken: Int?
@@ -95,7 +101,7 @@ final class OnboardingModel {
     var moodEntries: [MoodEntry] = []
     /// The check-in was closed without saving: Home says so once.
     var checkInSkipped = false
-    /// The check-in to open: today's, or an earlier day's from "Your week so far".
+    /// The check-in to open: today's, or an earlier day's from the Journal.
     var checkInRequest: CheckInRequest?
     /// The refill sheet showing over Home, if any.
     var refillSheet: RefillSheet?
@@ -103,6 +109,10 @@ final class OnboardingModel {
     var contactSheet: ContactSheet?
     /// "Choose someone": the trusted-contact sign-up, full screen.
     var isContactSetupPresented = false
+    /// "Connect your account" after picking a pharmacy that works with SmartCap.
+    var connectingPharmacy: Pharmacy?
+    /// The app map opens the connect flow already on "is connected".
+    var pharmacyConnectStartsDone = false
     /// The refill setup (method, then pharmacy), opened from Home or Settings.
     var isRefillSetupPresented = false
     /// What "Find your pharmacy" searched near: an address, or "Current location".

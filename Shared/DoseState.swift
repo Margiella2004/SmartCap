@@ -39,6 +39,8 @@ struct CapSettings: Codable, Equatable, Sendable {
     var tone: Tone = .chime
     /// 0 quiet, 1 normal, 2 loud.
     var volume = 1
+    /// Settings › Sound's "Maximum volume", 0...1. Moving it also sets `volume`.
+    var maxVolume = 0.8
     var getLouderIfNotTaken = true
     var ringPhoneToo = true
     var lightOnlyInQuietHours = true
@@ -65,6 +67,7 @@ struct CapSettings: Codable, Equatable, Sendable {
         brightness = try c.decodeIfPresent(Int.self, forKey: .brightness) ?? d.brightness
         tone = try c.decodeIfPresent(Tone.self, forKey: .tone) ?? d.tone
         volume = try c.decodeIfPresent(Int.self, forKey: .volume) ?? d.volume
+        maxVolume = try c.decodeIfPresent(Double.self, forKey: .maxVolume) ?? d.maxVolume
         getLouderIfNotTaken = try c.decodeIfPresent(Bool.self, forKey: .getLouderIfNotTaken) ?? d.getLouderIfNotTaken
         ringPhoneToo = try c.decodeIfPresent(Bool.self, forKey: .ringPhoneToo) ?? d.ringPhoneToo
         lightOnlyInQuietHours = try c.decodeIfPresent(Bool.self, forKey: .lightOnlyInQuietHours) ?? d.lightOnlyInQuietHours

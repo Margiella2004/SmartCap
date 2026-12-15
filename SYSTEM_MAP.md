@@ -62,7 +62,7 @@ RootView ── NavigationStack(path: [Route]) ── RouteView (route → scree
   `InteractionCopy`, `AnchorCopy`, `MedicationCatalog`.
 
 ### Engines (`SmartCap/Engines/`) — pure, unit-tested
-- `ScheduleEngine`: anchor → expected time → window and ladder steps; learned time.
+- `ScheduleEngine`: anchor → expected time → window and ladder steps. (The learned reminder time was removed; see `REMOVED_FEATURES.md`.)
 - `SpotEngine`: best bottle spot from routine, pins and space.
 - `RoutineCoordinator`: the one place that recomputes when the plan changes.
 - `SupportRules`: treatment phase, mood entries, support tiers (needs clinician review).
@@ -80,10 +80,10 @@ RootView ── NavigationStack(path: [Route]) ── RouteView (route → scree
 **`TestMode`** (on by default; blocks real calls/texts to 988, 741741, 911,
 contacts and prescriber).
 
-### 3D (`SmartCap/Space/`, `SmartCap/Cap3D/`)
+### 3D (`SmartCap/Space/`)
 SceneKit: `SpaceSceneBuilder` and `ScanMiniSpaceView` (the space-type setup
 screen's miniature), `OrthoCamera` (also `SurfacePoint`, used by the spot
-engine); `CapScene` (Settings cap). The editor and AR are gone.
+engine). The editor, AR and the Settings 3D cap are gone.
 
 ### Style (`SmartCap/Style/`)
 **Design system v3 (December 12, 2026, see `DESIGN_SYSTEM_V3_PLAN.md`):** the
@@ -92,11 +92,17 @@ page, white rounded cards, one purple, Inter, radii by role, a purple button
 with a pressable edge. (It replaced the Polestar-style system of December 10.)
 The app shell is `MainTabScreen` (`Screens/Home/HomeTiles.swift`): icon-only
 tabs for Today (`HomeScreen`: week strip, `HomeStatusBlock`, four `HomeTile`s),
-Journal (`JournalScreen`, summary words in `Model/JournalCopy.swift`), Help (`SupportScreen`, test mode still applies) and
-Settings (`SettingsScreen(isTab:)`: Profile, Alarm, Light, Your space).
+Journal (`JournalScreen`, summary words in `Model/JournalCopy.swift`) and
+Settings (`SettingsHomeScreen`; its pages are `SettingsPageView`, which Home's Nudge tile
+also pushes). The old four-row Settings and the Help tab were
+removed December 14, 2026, and so was the bottle's Control screen (REMOVED_FEATURES.md). The crisis lines (988, 741741, 911) and support tier 3 were removed the same day;
+the low-mood endings went too: every check-in now ends on "Saved." (see REMOVED_FEATURES.md).
+The trusted contact is only for missed doses.
 Icons are Hairline line icons (MIT) in `Assets.xcassets/Icons`, used through
 `HL` (`Style/Icons.swift`); add more by generating SVGs from the registry item
-`@hairline/icons`. The check-in (`Screens/Mood/MoodCheckIn.swift`) is one screen.
+`@hairline/icons`. The check-in (`Screens/Mood/MoodCheckIn.swift`) is one screen. Symptoms are
+followed from the day they're ticked until the person says they're gone: rules in
+`Engines/SymptomTracker.swift`, the "Still noticing?" pop-up in `Screens/Mood/StillNoticingSheet.swift`.
 The bottle's screens (Control, Find my bottle, Not taken yet, Confirmation)
 live in `Screens/Bottle/BottleScreens.swift` and are pushed from Home's tiles.
 
@@ -109,13 +115,12 @@ slots — the user supplies all artwork; never draw illustrations).
 
 ```text
 Welcome
- → Add medication (or label scan) → type → strength → schedule (morning/night)
- → start date → pills → review → watch → reason
- → space type → routine list (+ add-routine sheet, 2 steps) → place dose
- → anchor time → add cap (press / connect / connected) → screw-on → cap tutorial
+ → scan intro (or type the name / label scan) → type → strength → review
+ → refills (method → pharmacies) → routine list (+ add-routine sheet, 2 steps)
+ → add cap (press / connect / connected) → screw-on → cap tutorial
  → "Go to Home" (the spot is saved from the routine's room suggestion) → Home
 Home: week strip, compact dose card → dose module sheet, check-in, Settings
-Mood: check-in → factors → support ending; week so far, day detail
+Mood: check-in (symptom sliders) → "Still noticing?" pop-up → "Saved."; Journal, week so far
 ```
 
 Legacy routes still exist and are partly reachable from the debug menu:
@@ -129,6 +134,8 @@ Legacy routes still exist and are partly reachable from the debug menu:
 - Launch args (DEBUG or `-prototypeControls YES`): `-jumpTo <route|destination>`,
   `-prefill apartment|dorm`,
   `-capStep P1…P7`, `-homeState …`, `-ladderSpeed 60 -anchorSoon YES`, and more.
+- Presenting: `-gameLink 5173` lets the Afterlight game (its dev server's port) drive
+  Find my bottle (`Services/GameLink.swift`).
 - State controller: right-edge "Controls" tab or three-finger double-tap.
 - Sim note: iPhone 17 Pro (402×874) matches Figma frames; avoid `smartcap://`
   URLs in the iPhone 13 mini simulator; the user's phone is a 13 mini (no LiDAR).

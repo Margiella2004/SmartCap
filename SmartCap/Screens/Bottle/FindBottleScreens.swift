@@ -11,7 +11,8 @@ import SwiftUI
 //    hot centre sits behind the arrow). Close by, a white circle: "Right here".
 // Prototype: the distance and direction are acted out. A cap with Bluetooth
 // alone can tell closeness but not direction; a real arrow needs
-// Ultra Wideband in the cap.
+// Ultra Wideband in the cap. With `-gameLink`, the Afterlight game drives both
+// instead (GameLink).
 
 // MARK: - Map
 
@@ -135,11 +136,15 @@ struct LocateBottleScreen: View {
     @State private var bearing: Double = 70
     @State private var walkTask: Task<Void, Never>?
     @State private var isRinging = false
+    /// The opening "Searching" moment is over.
+    @State private var hasSearched = false
     @State private var toast: String?
     /// The dial's middle on screen, so the glow's centre sits behind it.
     @State private var dialMidY: CGFloat?
     /// The screen's width: the far-away ring sits just inside it.
     @State private var width: CGFloat = 375
+
+    private var game: GameLink { .shared }
 
     /// How close you are, 0 (20 ft or more, or not found yet) to 1 (right
     /// here). Drives the glow, the ring and how frosted the arrow is.
@@ -208,7 +213,15 @@ struct LocateBottleScreen: View {
         .navigationBarBackButtonHidden(true)
         .task {
             try? await Task.sleep(for: .seconds(1.2))
-            settle(on: model.dose.state.proximity)
+            hasSearched = true
+            if game.isOn {
+                follow(game.reading)
+            } else {
+                settle(on: model.dose.state.proximity)
+            }
+        }
+        .onChange(of: game.reading) { _, reading in
+            if hasSearched { follow(reading) }
         }
         .onChange(of: model.dose.state.proximity) { _, proximity in
             guard stage != .searching else { return }
@@ -239,7 +252,7 @@ struct LocateBottleScreen: View {
                     .accessibilityAddTraits(.isHeader)
             }
             Spacer()
-            if PrototypeControls.isAvailable, stage == .finding, walkTask == nil {
+            if PrototypeControls.isAvailable, stage == .finding, walkTask == nil, !game.isOn {
                 Button("Walk to it") { walk() }
                     .achooTypography(BrandType.badge)
                     .padding(.horizontal, 12)
@@ -269,13 +282,30 @@ struct LocateBottleScreen: View {
             if stage != .here { Haptics.play(.success) }
             stage = .here
         case .sameHome:
-            if stage != .finding { feet = 20; bearing = 70 }
+            if stage != .finding, !game.isOn { feet = 20; bearing = 70 }
             stage = .finding
         }
     }
 
+    /// Presenting with the game: shows what its character sees, or searches
+    /// until the character is up.
+    private func follow(_ reading: GameLink.Reading?) {
+        guard let reading else {
+            stage = .searching
+            return
+        }
+        // Passing directly behind flips the sign; jump, or the arrow would spin round.
+        let crossesBehind = abs(reading.bearing - bearing) > 180
+        withAnimation(crossesBehind ? nil : .linear(duration: 0.12)) {
+            feet = reading.feet
+            bearing = reading.bearing
+        }
+        if stage == .searching { settle(on: model.dose.state.proximity) }
+    }
+
     private func ring(_ state: DoseState) {
         model.dose.ringCap()
+        game.ringBottle()
         TonePlayer.shared.play(state.settings.tone, volume: state.settings.volume)
         Haptics.play(.buttonPress)
         toast = "Ringing your bottle"

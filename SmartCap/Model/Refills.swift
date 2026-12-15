@@ -69,6 +69,8 @@ struct RefillOrder: Codable, Equatable, Sendable {
 struct RefillPlan: Codable, Equatable, Sendable {
     var method: RefillMethod?
     var pharmacy: Pharmacy?
+    /// The person connected their account with a pharmacy that works with SmartCap.
+    var accountConnected: Bool?
     /// From the label, or asked the first time a refill comes in.
     var refillsLeft: Int?
     var order: RefillOrder?

@@ -146,7 +146,14 @@ struct LabelScanScreen: View {
         Haptics.play(.success)
         model.log.record("label_scan", ["result": "match", "medication": match.medication.id])
         withAnimation(DS.Motion.fadeQuick) { flash = true }
-        result = .found(match)
+        if match.isPartial {
+            // Some details didn't scan: show what did, and what's missing.
+            model.partialLabel = match
+            model.path.removeAll { $0 == .labelScan }
+            model.push(.scanCheck)
+        } else {
+            result = .found(match)
+        }
         Task {
             try? await Task.sleep(for: .seconds(DS.Motion.seconds(0.25)))
             withAnimation(DS.Motion.fadeQuick) { flash = false }
@@ -170,6 +177,8 @@ struct LabelScanScreen: View {
             guard result == nil else { return }
             if model.debug.labelScanFails {
                 notFound()
+            } else if model.debug.labelScanPartial, let fake = LabelParser.parse("SERTRALINE HCL TABLET") {
+                found(fake)
             } else if let fake = LabelParser.parse("SERTRALINE HCL 50 MG TABLET  QTY 30") {
                 found(fake)
             }
@@ -229,11 +238,12 @@ struct ScanResultSheet: View {
     let onUse: (LabelMatch) -> Void
     let onRetry: () -> Void
     let onType: () -> Void
+    @Environment(\.dismiss) private var dismiss
 
     var body: some View {
         switch result {
         case .found(let match):
-            SheetLayout(title: "Is this your medication?", message: nil) {
+            SheetLayout(title: "Is this your medication?", message: nil, onClose: { dismiss() }) {
                 HStack(spacing: BrandSpace.small) {
                     ArtSlot(name: ArtName.bottle, size: 56)
                     VStack(alignment: .leading, spacing: 2) {
@@ -256,7 +266,8 @@ struct ScanResultSheet: View {
             SheetLayout(
                 title: "We couldn't read the label",
                 message: "Try more light, or type the name instead.",
-                art: "art.scan.noResult"
+                art: "art.scan.noResult",
+                onClose: { dismiss() }
             ) {
                 PrimaryButton("Type it in", action: onType)
                     .accessibilityIdentifier("scan.result.type")

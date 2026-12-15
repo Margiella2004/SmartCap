@@ -2,14 +2,18 @@ import AchooDesignSystem
 import SwiftUI
 
 /// The Journal tab: one week at a glance. A one-line summary, the mood line
-/// over last week's, then each day with its mood, dose and symptoms. A stepper
-/// above the tab bar moves a week at a time.
+/// over last week's, then each day with its mood, dose and symptoms. The week
+/// picker under the bars moves a week at a time (or swipe); tapping its dates opens
+/// the calendar, where a day brings the Journal to that day's log.
 struct JournalScreen: View {
     @Environment(OnboardingModel.self) private var model
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var offset = 0
-    @State private var openDay: Date?
-    @State private var showsSummary = false
+    /// A day whose log the page should scroll to.
+    @State private var scrollTarget: Date?
+    @State private var showsCalendar = false
+    /// A day picked in the calendar, opened once the sheet has gone.
+    @State private var pickedDay: Date?
 
     private struct Summary {
         var average: Double?
@@ -29,20 +33,36 @@ struct JournalScreen: View {
         let summary = summarise(days, previous: previous)
         let hasEnough = summary.checkIns >= JournalCopy.minimumCheckIns
 
-        ScrollView {
-            VStack(alignment: .leading, spacing: 0) {
-                header(summary, hasEnough: hasEnough)
-                    .padding(.horizontal, BrandSpace.page)
-                    .padding(.top, BrandSpace.medium)
+        ScrollViewReader { proxy in
+            ScrollView {
+                VStack(alignment: .leading, spacing: 0) {
+                    header(summary, hasEnough: hasEnough)
+                        .padding(.horizontal, BrandSpace.page)
+                        .padding(.top, BrandSpace.medium)
 
-                WeekBars(days: days)
+                    WeekBars(days: days) { date in
+                        Haptics.play(.select)
+                        scrollTarget = date
+                    }
                     .frame(height: 227)
                     .padding(.horizontal, 31)
                     .padding(.top, 52)
                     .id(offset)
 
-                logsSheet(days)
-                    .padding(.top, BrandSpace.page)
+                    weekPicker(days)
+                        .padding(.horizontal, BrandSpace.small)
+                        .padding(.top, BrandSpace.small)
+
+                    logsSheet(days)
+                        .padding(.top, BrandSpace.small)
+                }
+            }
+            .onChange(of: scrollTarget) { _, target in
+                guard let target else { return }
+                scrollTarget = nil
+                withAnimation(reduceMotion ? DS.Motion.crossfade : DS.Motion.springStandard) {
+                    proxy.scrollTo(LogAnchor(date: target), anchor: .top)
+                }
             }
         }
         .background(BrandColor.paper)
@@ -51,9 +71,110 @@ struct JournalScreen: View {
             guard abs(value.translation.width) > abs(value.translation.height) * 1.5 else { return }
             move(value.translation.width > 0 ? 1 : -1)
         })
-        .navigationDestination(item: $openDay) { DayDetailScreen(start: $0) }
-        .navigationDestination(isPresented: $showsSummary) { PrescriberSummaryScreen() }
+        .sheet(isPresented: $showsCalendar, onDismiss: openPickedDay) {
+            JournalCalendarSheet(shownWeek: days.first?.date ?? Date()) { day in
+                pickedDay = day
+                showsCalendar = false
+            }
+            .environment(model)
+            .presentationDetents([.height(500), .large])
+        }
         .onAppear { model.log.record("screen_view", ["screen": "journal"]) }
+    }
+
+    /// A log row's scroll target; the bars already use the bare date.
+    private struct LogAnchor: Hashable { let date: Date }
+
+    /// Today: the question and today's date. An earlier week names the week;
+    /// its dates are in the picker under the bars.
+    private func pastHeading() -> Text {
+        if offset == 0 {
+            return Text("How are you feeling today?\n")
+                + Text(DoseFormat.shortDay(Date())).foregroundStyle(BrandColor.accent)
+        }
+        guard let number = weekNumber(model.week(offset: offset)) else { return Text("How that week went") }
+        return Text("How ") + Text("week \(number)").foregroundStyle(BrandColor.accent) + Text(" went")
+    }
+
+    // MARK: Week picker
+
+    /// "‹  Dec 8 – 14  ›": the arrows move a week, the dates open the calendar.
+    private func weekPicker(_ days: [OnboardingModel.WeekDay]) -> some View {
+        HStack(spacing: 0) {
+            Button { move(1) } label: { Image(systemName: "chevron.left") }
+                .buttonStyle(RoundIconButtonStyle())
+                .accessibilityLabel("Earlier week")
+                .accessibilityIdentifier("journal.week.earlier")
+            Spacer(minLength: 0)
+            Button {
+                Haptics.play(.select)
+                showsCalendar = true
+            } label: {
+                HStack(spacing: BrandSpace.tight) {
+                    Image(systemName: "calendar")
+                        .font(.system(size: 17, weight: .medium))
+                        .foregroundStyle(DS.Colour.ink)
+                        .accessibilityHidden(true)
+                    weekTitle(days, type: BrandType.medium)
+                }
+                .frame(minWidth: 140, minHeight: BrandSize.touch)
+                    .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens the calendar")
+            .accessibilityIdentifier("journal.week.dates")
+            Spacer(minLength: 0)
+            Button { move(-1) } label: { Image(systemName: "chevron.right") }
+                .buttonStyle(RoundIconButtonStyle())
+                .accessibilityLabel("Later week")
+                .accessibilityIdentifier("journal.week.later")
+                .disabled(offset == 0)
+                .opacity(offset == 0 ? 0.35 : 1)
+        }
+    }
+
+    /// "Week 3  Dec 7 – 13": the treatment week in ink, the dates greyed.
+    /// Weeks before the start show only the dates.
+    private func weekTitle(_ days: [OnboardingModel.WeekDay], type: AchooTypeToken) -> some View {
+        let range = rangeText(days)
+        let title: Text = if let number = weekNumber(days) {
+            Text("Week \(number)").foregroundStyle(DS.Colour.ink)
+                + Text("  \(range)").foregroundStyle(DS.Colour.inkTertiary)
+        } else {
+            Text(range).foregroundStyle(DS.Colour.inkSecondary)
+        }
+        return title
+            .achooTypography(type)
+            .lineLimit(1)
+            .accessibilityLabel(weekNumber(days).map { "Week \($0), \(range)" } ?? range)
+    }
+
+    /// Week 1 is the Monday-to-Sunday week the treatment started in.
+    private func weekNumber(_ days: [OnboardingModel.WeekDay]) -> Int? {
+        guard let first = days.first?.date,
+              let start = model.setup.treatmentStartDate ?? model.setup.setupCompletedAt else { return nil }
+        let calendar = JournalCalendarSheet.calendar
+        guard let startWeek = calendar.dateInterval(of: .weekOfYear, for: start)?.start,
+              let shownWeek = calendar.dateInterval(of: .weekOfYear, for: first)?.start else { return nil }
+        let weeks = calendar.dateComponents([.weekOfYear], from: startWeek, to: shownWeek).weekOfYear ?? 0
+        return weeks >= 0 ? weeks + 1 : nil
+    }
+
+    /// The calendar's day: the Journal moves to its week and scrolls to its log.
+    private func openPickedDay() {
+        guard let day = pickedDay else { return }
+        pickedDay = nil
+        let calendar = JournalCalendarSheet.calendar
+        if let picked = calendar.dateInterval(of: .weekOfYear, for: day)?.start,
+           let current = calendar.dateInterval(of: .weekOfYear, for: model.ladderNow())?.start {
+            offset = max(calendar.dateComponents([.weekOfYear], from: picked, to: current).weekOfYear ?? 0, 0)
+        }
+        model.log.record("journal_calendar_pick", ["weeks_back": String(offset)])
+        // Once the week's logs have drawn.
+        Task { @MainActor in
+            try? await Task.sleep(for: .milliseconds(350))
+            scrollTarget = day
+        }
     }
 
     // MARK: Summary
@@ -62,12 +183,13 @@ struct JournalScreen: View {
         let word = hasEnough
             ? JournalCopy.headline(average: summary.average ?? 3, previous: summary.previousAverage, spread: summary.spread)
             : JournalCopy.tooFewHeadline
-        let label = (word.split(separator: " ").first.map(String.init) ?? word).replacingOccurrences(of: ".", with: "").capitalized
+        // "Lighter", "Steady"…; too few check-ins get their own words, not "Taking".
+        let label = hasEnough
+            ? (word.split(separator: " ").first.map(String.init) ?? word).replacingOccurrences(of: ".", with: "").capitalized
+            : JournalCopy.tooFewLabel
 
         return VStack(alignment: .leading, spacing: 20) {
-            (Text(offset == 0 ? "How are you feeling today? " : "How that week went, ")
-                + Text(offset == 0 ? DoseFormat.shortDay(Date()) : rangeText(model.week(offset: offset)))
-                    .foregroundStyle(BrandColor.accent))
+            pastHeading()
                 .achooTypography(BrandType.hero)
                 .fixedSize(horizontal: false, vertical: true)
                 .accessibilityAddTraits(.isHeader)
@@ -194,20 +316,17 @@ struct JournalScreen: View {
             Capsule().fill(BrandColor.unvisited).frame(width: 49, height: 5)
                 .frame(maxWidth: .infinity)
                 .padding(.top, 6)
-            Text(offset == 0 ? "This Weeks Logs" : "Logs · \(rangeText(days))")
-                .achooTypography(BrandType.section)
-                .accessibilityAddTraits(.isHeader)
-                .padding(.top, 12)
-                .padding(.leading, BrandSpace.medium)
                 .padding(.bottom, 28)
             ForEach(Array(shown.enumerated()), id: \.element.id) { index, day in
                 LogRow(
                     day: day,
                     canAdd: day.entry == nil && (day.isToday || model.canAddCheckIn(for: day.date)),
                     isLast: index == shown.count - 1,
-                    open: { openDay = day.date },
+                    next: shown.indices.contains(index + 1) ? shown[index + 1] : nil,
+                    open: { model.openCheckIn(for: day.date, source: "journal_edit") },
                     add: { model.openCheckIn(for: day.date, source: day.isToday ? "journal" : "journal_add") }
                 )
+                .id(LogAnchor(date: day.date))
             }
         }
         .padding(.bottom, BrandSpace.page)
@@ -306,6 +425,8 @@ private struct JournalChart: View {
 /// for today. A day without one is a full grey bar.
 private struct WeekBars: View {
     let days: [OnboardingModel.WeekDay]
+    /// Tapping a past day's bar scrolls to its log.
+    var onTap: (Date) -> Void = { _ in }
 
     @Environment(\.accessibilityReduceMotion) private var reduceMotion
     @State private var grown = false
@@ -350,7 +471,10 @@ private struct WeekBars: View {
                         .fixedSize()
                 }
                 .frame(maxWidth: .infinity)
+                .contentShape(Rectangle())
+                .onTapGesture { if !day.isFuture { onTap(day.date) } }
                 .accessibilityElement(children: .ignore)
+                .accessibilityAddTraits(day.isFuture ? [] : .isButton)
                 .accessibilityLabel(day.date.formatted(.dateTime.weekday(.wide)))
                 .accessibilityValue(day.entry.map { MoodWords.mood[$0.mood - 1] } ?? "No check-in")
             }
@@ -370,6 +494,8 @@ struct LogRow: View {
     let day: OnboardingModel.WeekDay
     let canAdd: Bool
     let isLast: Bool
+    /// The day in the row below: the dotted line fades into its colour.
+    var next: OnboardingModel.WeekDay?
     let open: () -> Void
     let add: () -> Void
 
@@ -432,7 +558,13 @@ struct LogRow: View {
             .background(alignment: .topLeading) {
                 if !isLast {
                     DashedLine()
-                        .stroke(BrandColor.accent, style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [5.8, 4]))
+                        .stroke(
+                            LinearGradient(
+                                colors: [Self.lineColour(day), Self.lineColour(next ?? day)],
+                                startPoint: .top, endPoint: .bottom
+                            ),
+                            style: StrokeStyle(lineWidth: 3, lineCap: .round, dash: [5.8, 4])
+                        )
                         .frame(width: 3)
                         .padding(.top, Self.tile)
                         .offset(x: Self.tile / 2 - 1.5)
@@ -444,20 +576,31 @@ struct LogRow: View {
     }
 
     private var dateText: String {
-        day.isToday ? "Today" : DoseFormat.shortDay(day.date)
+        // The weekday is already in the left column.
+        day.isToday ? "Today" : DoseFormat.monthDay(day.date)
     }
 
     private var timeText: String? {
         day.record?.takenAt.map { DoseFormat.time($0).lowercased() }
     }
 
+    /// A day's colour on the dotted line: its mood's, or grey with no check-in.
+    private static func lineColour(_ day: OnboardingModel.WeekDay) -> Color {
+        day.entry.map { MoodPalette.color($0.mood) } ?? BrandColor.unvisited
+    }
+
     @ViewBuilder private func tile(_ entry: MoodEntry?) -> some View {
         Group {
             if let entry {
+                // The mood's own colour: full with the dose taken that day,
+                // faded for a mood on its own (purple is the dose's colour).
+                let taken = day.record?.takenAt != nil
                 MoodFaceShape(value: Double(entry.mood), drawsOutline: false)
-                    .stroke(BrandColor.onBrand, style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
+                    .stroke(taken ? BrandColor.onBrand : MoodPalette.color(entry.mood),
+                            style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
                     .padding(13)
-                    .background(BrandColor.accent, in: RoundedRectangle(cornerRadius: 15, style: .continuous))
+                    .background(taken ? MoodPalette.color(entry.mood) : MoodPalette.faded(entry.mood),
+                                in: RoundedRectangle(cornerRadius: 15, style: .continuous))
             } else {
                 HL.plus.view(size: 18).opacity(canAdd ? 1 : 0)
                     .foregroundStyle(BrandColor.accentDeep)
@@ -510,7 +653,7 @@ struct LogRow: View {
                         .font(.system(size: 13, weight: .semibold))
                         .rotationEffect(.degrees(showsNote ? 180 : 0))
                 }
-                .foregroundStyle(BrandColor.accentDeep)
+                .foregroundStyle(DS.Colour.ink)
                 .padding(.horizontal, 16)
                 .frame(height: 38)
                 .contentShape(Rectangle())
@@ -528,7 +671,9 @@ struct LogRow: View {
                     .transition(.opacity)
             }
         }
-        .background(BrandColor.accentSoft, in: RoundedRectangle(cornerRadius: 12, style: .continuous))
+        // Grey like the symptom chips: purple belongs to the dose.
+        // #EBEBEB: a tad darker than the chips, so the bar reads as a button.
+        .background(Color(white: 235 / 255), in: RoundedRectangle(cornerRadius: 12, style: .continuous))
     }
 }
 

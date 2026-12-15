@@ -139,11 +139,6 @@ extension OnboardingModel {
         saveProgress()
     }
 
-    /// "Show the learning card now".
-    func debugShowLearningCard() {
-        debugHome(.usedLearning)
-    }
-
     /// "Reset today": the dose back to the start of its day; history kept.
     func resetToday() {
         dose.resetToday(at: ladderNow())

@@ -63,31 +63,6 @@ final class MoodCheckInUITests: XCTestCase {
         XCTAssertTrue(app.buttons["home.checkin"].waitForExistence(timeout: 8))
     }
 
-    /// Test mode is on by default: a crisis line is never really called.
-    @MainActor
-    func testCrisisLinesOnlySayWhatTheyWouldDo() {
-        let app = XCUIApplication()
-        app.launchArguments = ["-homeState", "usedUpcoming", "-helpNow", "YES"]
-        app.launch()
-
-        let call = app.buttons["Call 988 Suicide & Crisis Lifeline"]
-        XCTAssertTrue(call.waitForExistence(timeout: 15))
-        call.tap()
-        XCTAssertTrue(app.staticTexts["Test mode: this would call 988"].waitForExistence(timeout: 5))
-        capture("05-test-mode")
-        // Still inside the app: nothing was dialled.
-        XCTAssertEqual(app.state, .runningForeground)
-        app.buttons["OK"].tap()
-
-        let text = app.buttons["Text Crisis Text Line"]
-        XCTAssertTrue(text.waitForExistence(timeout: 5))
-        text.tap()
-        XCTAssertTrue(
-            app.staticTexts["Test mode: this would text 741741 with \u{201C}HOME\u{201D}"].waitForExistence(timeout: 5)
-        )
-        XCTAssertEqual(app.state, .runningForeground)
-    }
-
     @MainActor
     func testTakingTheDoseOnHomeOffersTheCheckIn() {
         let app = XCUIApplication()

@@ -35,13 +35,9 @@ enum ArtName {
     static let search = "art.medication.search"
     static let type = "art.medication.type"
     static let strength = "art.medication.strength"
-    static let schedule = "art.medication.schedule"
-    static let start = "art.medication.start"
     static let bottle = "art.medication.bottle"
     static let tablet = "art.medication.tablet"
     static let capsule = "art.medication.capsule"
-    static let watch = "art.medication.watch"
-    static let reason = "art.reason"
 }
 
 /// One step of "Add a medication": a small illustration slot, a large title,

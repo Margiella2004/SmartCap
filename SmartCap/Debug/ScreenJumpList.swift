@@ -54,22 +54,6 @@ struct ScreenJumpList: View {
                     Text("Home states").textCase(nil)
                 }
             }
-            if query.isEmpty || matches("mood tier support help") {
-                Section {
-                    ForEach(SupportTier.allCases, id: \.self) { tier in
-                        Button("Check-in ending on tier \(tier.rawValue)") {
-                            model.ensureSampleSetup()
-                            model.path = [.home]
-                            model.forcedTier = tier
-                            model.isDebugMenuPresented = false
-                            model.openCheckIn(source: "debug", help: tier == .needsHelpNow)
-                        }
-                    }
-                } header: {
-                    Text("Support tiers").textCase(nil)
-                }
-            }
-
             ForEach(PlannedScreen.Area.allCases, id: \.self) { area in
                 let screens = PlannedScreen.all.filter { $0.area == area && !$0.isBuilt && matches($0) }
                 if !screens.isEmpty {
