@@ -263,7 +263,10 @@ struct ContactPreviewScreen: View {
     }
 
     private func send() {
-        if TestMode.isOn || !MFMessageComposeViewController.canSendText() {
+        if GameLink.shared.isOn {
+            // On stage nothing is sent either, but it goes without saying.
+            onSent()
+        } else if TestMode.isOn || !MFMessageComposeViewController.canSendText() {
             toast = TestMode.description(of: "text \(firstName) an invite")
             Task {
                 try? await Task.sleep(for: .seconds(1.2))

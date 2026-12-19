@@ -138,6 +138,46 @@ struct RefillContactTests {
         #expect(model.offersNeverAskAgain)
     }
 
+    /// "OK" on the first miss answers that one only: the second still asks.
+    @Test func answeringTheFirstMissStillOffersSomeoneAfterTheSecond() {
+        let model = makeModel()
+        model.setup.trustedContact = nil
+        let calendar = Calendar.current
+        seedMisses(model, count: 1)
+        model.acknowledgeMissedDose()
+        #expect(model.pendingContactSheet() == nil)
+        // The next day is missed too: the same stretch, now two long.
+        model.dose.setPhase(.missed)
+        var today = DoseState.DayRecord(date: calendar.startOfDay(for: Date()))
+        today.missed = true
+        today.status = .missed
+        model.dose.replaceHistory(model.dose.state.history.filter { !calendar.isDateInToday($0.date) } + [today])
+        #expect(model.missedStreak().count == 2)
+        #expect(model.pendingContactSheet() == .offer)
+        model.declineContactOffer()
+        #expect(model.pendingContactSheet() == nil)
+    }
+
+    /// The last day of the presentation: yesterday and this morning missed.
+    @Test func thePresentationBringsUpTheRealOffer() {
+        let model = makeModel()
+        model.setup.trustedContact = TrustedContact(name: "Sam", phone: "555 0100", invite: .accepted)
+        let before = model.dose.state
+        model.missTwoDoses(.init(kind: .offer, date: "Tue Jan 12", minute: 840, pills: 3))
+        #expect(model.missedStreak().count == 2)
+        #expect(model.dose.state.pillsLeft == 3)
+        // Not until Home is in view.
+        #expect(model.pendingContactSheet() == nil)
+        model.setup.missedSheetAnsweredFor = nil
+        #expect(model.pendingContactSheet() == .offer)
+        model.finishInvite(name: "Alex")
+        #expect(model.setup.trustedContact?.firstName == "Alex")
+        #expect(model.setup.trustedContact?.invite == .accepted)
+        // Nothing it made up stays behind.
+        model.dose.restore(before)
+        #expect(model.dose.state == before)
+    }
+
     @Test func twoMissesWithAContactWarnThenTextOnce() {
         let model = makeModel()
         model.setup.trustedContact = TrustedContact(name: "Sam Rivera", phone: "555 0100", invite: .accepted)

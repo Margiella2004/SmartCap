@@ -202,62 +202,6 @@ struct AnchorTimeForm: View {
     }
 }
 
-/// The anchor and the dose, joined: the question is about the step right
-/// next to the dose.
-struct PairCard: View {
-    let entry: RoutineEntry
-    let room: String
-    let time: String
-    let doseTime: String
-    var doseFirst = false
-    var onTapAnchor: (() -> Void)?
-
-    var body: some View {
-        VStack(spacing: 0) {
-            if doseFirst {
-                dose
-                connector
-                anchor
-            } else {
-                anchor
-                connector
-                dose
-            }
-        }
-        .padding(20)
-        .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous))
-        .overlay {
-            RoundedRectangle(cornerRadius: DS.Space.cardRadius, style: .continuous).strokeBorder(BrandColor.cardBorder)
-        }
-    }
-
-    @ViewBuilder
-    private var anchor: some View {
-        let row = RoutineEntryRow(entry: entry, room: room, showsHandle: false, trailing: time)
-        if let onTapAnchor {
-            Button(action: onTapAnchor) { row }
-                .buttonStyle(PressScaleButtonStyle())
-                .accessibilityHint("Changes the time")
-        } else {
-            row
-        }
-    }
-
-    private var dose: some View {
-        MedicationChip(name: "Your dose", trailing: doseTime)
-            .accessibilityElement(children: .combine)
-    }
-
-    private var connector: some View {
-        Rectangle()
-            .fill(DS.Colour.ink)
-            .frame(width: 2, height: 14)
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.leading, BrandSpace.medium + 15)
-            .accessibilityHidden(true)
-    }
-}
-
 /// The system time wheel, hour and minute, in 5-minute steps.
 struct MinuteWheel: UIViewRepresentable {
     @Binding var time: ClockTime

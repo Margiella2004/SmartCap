@@ -2,57 +2,6 @@ import AchooDesignSystem
 import SwiftUI
 import UIKit
 
-/// "Week 3 · Adjusting", under Home's date. Tapping it opens the phase sheet.
-struct PhaseChip: View {
-    @Environment(OnboardingModel.self) private var model
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    let text: String
-    var onDark = true
-    @State private var pulse = false
-    @State private var showsSheet = false
-
-    var body: some View {
-        let phase = model.treatmentPhase()
-        let index = TreatmentPhase.allCases.firstIndex(of: phase) ?? 0
-
-        Button {
-            model.log.record("phase_sheet_opened")
-            showsSheet = true
-        } label: {
-            HStack(spacing: 6) {
-                if phase != .steady {
-                    HStack(spacing: 1) {
-                        ForEach(0..<3, id: \.self) { segment in
-                            Rectangle()
-                                .fill(segment == index ? DS.Colour.ink : DS.Colour.line)
-                                .frame(width: 4, height: 4)
-                        }
-                    }
-                    .accessibilityHidden(true)
-                }
-                Text(text).achooTypography(BrandType.metadata).foregroundStyle(DS.Colour.ink)
-            }
-            .padding(.horizontal, 10)
-            .frame(height: 24)
-            .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: BrandRadius.option, style: .continuous))
-            .frame(minHeight: BrandSize.touch)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(.plain)
-        .scaleEffect(pulse ? 1.06 : 1)
-        .accessibilityHint("Shows where you are in treatment")
-        .sheet(isPresented: $showsSheet) { PhaseSheet().environment(model) }
-        .onAppear {
-            guard model.phaseJustChanged(), !reduceMotion else { return }
-            withAnimation(DS.Motion.springStandard.repeatCount(2, autoreverses: true)) { pulse = true }
-            Task { @MainActor in
-                do { try await Task.sleep(for: .seconds(0.9)) } catch { return }
-                withAnimation(DS.Motion.springStandard) { pulse = false }
-            }
-        }
-    }
-}
-
 /// "Where you are": the three phases, today's place in them, and the start date.
 struct PhaseSheet: View {
     @Environment(OnboardingModel.self) private var model

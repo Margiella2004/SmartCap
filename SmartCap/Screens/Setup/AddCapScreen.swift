@@ -274,22 +274,6 @@ private struct ConnectingRing: View {
     }
 }
 
-/// A spinner and a line, where the button would be, while the cap is busy.
-struct CapWorkingRow: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: BrandSpace.small) {
-            ThinSpinner(size: 22, lineWidth: 2, colour: DS.Colour.ink)
-            Text(text)
-                .achooTypography(BrandType.action)
-                .foregroundStyle(DS.Colour.ink)
-        }
-        .frame(maxWidth: .infinity, minHeight: Metrics.buttonHeight)
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// E1: a checklist built from what the person sees on the cap.
 private struct CantFindCap: View {
     @Environment(OnboardingModel.self) private var model

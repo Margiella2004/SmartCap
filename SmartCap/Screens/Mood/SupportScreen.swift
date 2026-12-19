@@ -85,12 +85,13 @@ extension View {
     }
 }
 
-/// The screen a check-in ends on: "Saved." for every check-in, closing by
-/// itself unless touched. The low-mood endings (contact a prescriber, message
-/// a trusted contact) were removed on Dec 14, 2026; the trusted contact is
-/// only for missed doses now. See REMOVED_FEATURES.md.
+/// The screen a check-in ends on: the mood's own square made big, "Feeling
+/// good", then only what was picked, laid out as in the check-in. It stays
+/// until the ✕. The low-mood endings (contact a prescriber, message a trusted
+/// contact) were removed on Dec 14, 2026; see REMOVED_FEATURES.md.
 struct SupportScreen: View {
     @Environment(OnboardingModel.self) private var model
+    @Environment(\.accessibilityReduceMotion) private var reduceMotion
 
     /// The entry that was just saved.
     let entry: MoodEntry?
@@ -100,48 +101,150 @@ struct SupportScreen: View {
     var onUndo: () -> Void = {}
     let onDone: () -> Void
 
-    @State private var touched = false
     @State private var undone = false
+    @State private var landed = false
+
+    private var doseTaken: Bool { model.dose.state.phase == .taken }
 
     var body: some View {
-        ScrollView {
-            VStack(alignment: .leading, spacing: BrandSpace.medium) {
-                AchooText("Saved.", BrandType.hero, color: DS.Colour.ink)
-                    .accessibilityAddTraits(.isHeader)
-                    .padding(.top, 56)
-                Text("Thanks for checking in.")
-                    .achooTypography(BrandType.body)
-
-                doseLine
-
-                if let entry {
-                    HStack(spacing: BrandSpace.small) {
-                        MoodFaceView(value: Double(entry.mood), size: 32)
-                        Text(MoodWords.summary(entry)).achooTypography(BrandType.body)
+        VStack(spacing: 0) {
+            header
+            ScrollView {
+                VStack(spacing: 0) {
+                    if let entry {
+                        square(entry)
+                            .padding(.top, BrandSpace.page)
+                        feeling(entry)
+                            .padding(.top, BrandSpace.section)
+                        VStack(alignment: .leading, spacing: BrandSpace.page) {
+                            symptoms(entry)
+                            if let note = entry.note, !note.isEmpty {
+                                section("Notes") {
+                                    Text(note)
+                                        .achooTypography(BrandType.body)
+                                        .fixedSize(horizontal: false, vertical: true)
+                                        .padding(BrandSpace.medium)
+                                }
+                            }
+                        }
+                        .padding(.top, BrandSpace.page)
+                        doseLine
+                            .padding(.top, BrandSpace.medium)
                     }
-                    .accessibilityElement(children: .combine)
                 }
+                .padding(.horizontal, BrandSpace.page)
+                .padding(.bottom, BrandSpace.page)
             }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(.horizontal, Metrics.margin)
-            .padding(.bottom, 24)
+            .scrollBounceBehavior(.basedOnSize)
         }
         .safeAreaInset(edge: .bottom, spacing: 0) {
-            VStack(spacing: 0) {
-                if !closedSymptoms.isEmpty && !undone { undoBar }
-                FooterBar {
-                    Button("Done", action: onDone)
-                        .buttonStyle(LinkButtonStyle())
-                        .accessibilityIdentifier("support.done")
+            if !closedSymptoms.isEmpty && !undone { undoBar }
+        }
+        .foregroundStyle(DS.Colour.ink)
+        .background(BrandColor.paper.ignoresSafeArea())
+        .onAppear {
+            model.log.record("support_screen", ["from": checkedInFrom])
+            withAnimation(reduceMotion ? nil : .spring(response: 0.55, dampingFraction: 0.68).delay(0.1)) { landed = true }
+        }
+    }
+
+    private var header: some View {
+        SheetCloseRow(identifier: "support.close", action: onDone)
+            .padding(.trailing, -BrandSpace.micro)
+            .overlay {
+                Text("Mood logged")
+                    .achooTypography(BrandType.section)
+                    .accessibilityAddTraits(.isHeader)
+            }
+            .padding(.horizontal, BrandSpace.page)
+            .padding(.top, BrandSpace.small)
+    }
+
+    /// The check-in's mood square, 3.6 times the size, on the same kind of deep
+    /// edge as the main button. Solid with the dose, faded without.
+    private func square(_ entry: MoodEntry) -> some View {
+        let face = MoodFaceShape(value: Double(entry.mood), drawsOutline: false)
+        let colour = MoodPalette.color(entry.mood)
+        let fill = doseTaken ? colour : MoodPalette.faded(entry.mood)
+        let ink = doseTaken ? BrandColor.onBrand : colour
+        let shape = RoundedRectangle(cornerRadius: 58, style: .continuous)
+        return face
+            .stroke(ink, style: StrokeStyle(lineWidth: 8.6, lineCap: .round, lineJoin: .round))
+            // The eyes, filled in: at this size their outline leaves a hole.
+            .overlay { face.fill(ink).mask(alignment: .top) { Rectangle().frame(height: 54) } }
+            .frame(width: 108, height: 108)
+            .frame(width: 194, height: 194)
+            .background(fill, in: shape)
+            .background { shape.fill(fill.mix(with: .black, by: 0.28)).offset(y: 10) }
+            .padding(.bottom, 10)
+            .scaleEffect(landed ? 1 : 0.8)
+            .accessibilityHidden(true)
+    }
+
+    private func feeling(_ entry: MoodEntry) -> some View {
+        let word = MoodWords.word(MoodWords.mood, entry.mood)?.lowercased() ?? ""
+        return (Text("Feeling ") + Text(word).foregroundStyle(BrandColor.accent))
+            .achooTypography(BrandType.hero)
+            .accessibilityAddTraits(.isHeader)
+            .accessibilityIdentifier("support.feeling")
+    }
+
+    /// The check-in's own rows for the symptoms noticed, followed ones first.
+    @ViewBuilder
+    private func symptoms(_ entry: MoodEntry) -> some View {
+        let tracked = model.trackedSymptoms(before: entry.date)
+        let followed = tracked.map(\.name).filter { entry.sideEffects[$0] != nil }
+        let new = entry.sideEffects.keys.filter { !followed.contains($0) }.sorted {
+            (MoodWords.sideEffects.firstIndex(of: $0) ?? .max, $0) < (MoodWords.sideEffects.firstIndex(of: $1) ?? .max, $1)
+        }
+        let names = followed + new
+        if !names.isEmpty {
+            section("Symptoms") {
+                VStack(spacing: 0) {
+                    ForEach(names, id: \.self) { name in
+                        if name != names.first {
+                            Rectangle().fill(BrandColor.cardBorder).frame(height: 1)
+                        }
+                        let day = tracked.first { $0.name == name }?.day(on: entry.date)
+                        SymptomLevelRow(
+                            name: name, detail: day.map { "Day \($0)" }, includesNone: day != nil,
+                            severity: .constant(entry.sideEffects[name])
+                        )
+                    }
                 }
+                .padding(.horizontal, BrandSpace.medium)
+                // To read, not to change.
+                .allowsHitTesting(false)
             }
         }
-        .simultaneousGesture(TapGesture().onEnded { touched = true })
-        .task {
-            model.log.record("support_screen", ["from": checkedInFrom])
-            // Longer when there's an Undo to reach.
-            do { try await Task.sleep(for: .seconds(closedSymptoms.isEmpty ? 2.5 : 6)) } catch { return }
-            if !touched { onDone() }
+    }
+
+    /// The other half of the day: only when the dose isn't logged yet.
+    @ViewBuilder
+    private var doseLine: some View {
+        let phase = model.dose.state.phase
+        if phase != .taken, phase != .missed {
+            let label = (model.setup.timeOfDay ?? .morning).noun
+            HStack(spacing: 4) {
+                Text("Your \(label) dose isn't logged yet").achooTypography(BrandType.lead)
+                Button {
+                    onDone()
+                    model.isDoseFocusRequested = true
+                } label: {
+                    Text("Go to dose").achooTypography(BrandType.lead).underline()
+                        .frame(minHeight: BrandSize.touch)
+                }
+                .buttonStyle(.plain)
+            }
+        }
+    }
+
+    private func section(_ title: String, @ViewBuilder content: () -> some View) -> some View {
+        VStack(alignment: .leading, spacing: BrandSpace.tight) {
+            Text(title)
+                .achooTypography(BrandType.section)
+                .accessibilityAddTraits(.isHeader)
+            content().sectionCard()
         }
     }
 
@@ -155,7 +258,6 @@ struct SupportScreen: View {
                 .foregroundStyle(DS.Colour.inverse)
                 .frame(maxWidth: .infinity, alignment: .leading)
             Button {
-                touched = true
                 undone = true
                 onUndo()
                 Haptics.play(.select)
@@ -174,46 +276,6 @@ struct SupportScreen: View {
         .padding(.horizontal, Metrics.margin)
         .padding(.bottom, BrandSpace.small)
         .transition(.opacity)
-    }
-
-    /// The other half of the day: only when the dose isn't logged yet.
-    @ViewBuilder
-    private var doseLine: some View {
-        let phase = model.dose.state.phase
-        if entry != nil, phase != .taken, phase != .missed {
-            let label = (model.setup.timeOfDay ?? .morning).noun
-            HStack(spacing: 4) {
-                Text("Your \(label) dose isn't logged yet").secondaryStyle()
-                Button {
-                    onDone()
-                    model.isDoseFocusRequested = true
-                } label: {
-                    Text("Go to dose").achooTypography(BrandType.lead).underline().foregroundStyle(DS.Colour.ink)
-                        .frame(minHeight: BrandSize.touch)
-                }
-                .buttonStyle(.plain)
-            }
-        }
-    }
-}
-
-/// The person's own reason, in their words.
-struct QuoteCard: View {
-    let text: String
-
-    var body: some View {
-        HStack(spacing: BrandSpace.small) {
-            Rectangle().fill(DS.Colour.ink).frame(width: 3)
-            Text(text)
-                .achooTypography(BrandType.fieldValue)
-                .fixedSize(horizontal: false, vertical: true)
-            Spacer(minLength: 0)
-        }
-        .padding(BrandSpace.medium)
-        .background(DS.Colour.card, in: RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous))
-        .overlay { RoundedRectangle(cornerRadius: BrandRadius.card, style: .continuous).strokeBorder(BrandColor.cardBorder) }
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel("Your reason: \(text)")
     }
 }
 

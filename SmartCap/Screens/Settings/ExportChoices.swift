@@ -106,50 +106,6 @@ struct ExportChoicesScreen: View {
     }
 }
 
-/// A square tick: purple with a white check when on, an outline when off.
-private struct Checkbox: View {
-    let isOn: Bool
-
-    var body: some View {
-        RoundedRectangle(cornerRadius: 5, style: .continuous)
-            .fill(isOn ? BrandColor.accent : Color.clear)
-            .overlay {
-                RoundedRectangle(cornerRadius: 5, style: .continuous)
-                    .strokeBorder(isOn ? BrandColor.accent : DS.Colour.ink, lineWidth: 1.5)
-            }
-            .overlay {
-                Image(systemName: "checkmark")
-                    .font(.system(size: 12, weight: .bold))
-                    .foregroundStyle(BrandColor.onBrand)
-                    .opacity(isOn ? 1 : 0)
-            }
-            .frame(width: 22, height: 22)
-            .animation(DS.Motion.fadeQuick, value: isOn)
-            .accessibilityHidden(true)
-    }
-}
-
-/// The purple PDF mark on a light purple tile, over "Confirm your export".
-struct PDFBadge: View {
-    var body: some View {
-        RoundedRectangle(cornerRadius: 22, style: .continuous)
-            .fill(BrandColor.accentWash)
-            .frame(width: 88, height: 88)
-            .overlay {
-                Image(systemName: "doc.fill")
-                    .font(.system(size: 50))
-                    .foregroundStyle(BrandColor.accent)
-                    .overlay {
-                        Text("PDF")
-                            .font(.system(size: 11, weight: .bold))
-                            .foregroundStyle(BrandColor.onBrand)
-                            .offset(y: 3)
-                    }
-            }
-            .accessibilityHidden(true)
-    }
-}
-
 /// "Export complete": shown once the share sheet closes. Sums up what went
 /// into the PDF and leads back to Home.
 struct ExportDoneScreen: View {

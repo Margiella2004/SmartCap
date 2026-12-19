@@ -65,7 +65,8 @@ struct FindBottleScreen: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text("Your bottle")
                     .achooTypography(BrandType.fieldValue)
-                Text(state.proximity == .outOfRange ? "Home" : "Home · \(state.spotName)")
+                // In the presentation the bottle isn't in its usual spot.
+                Text(state.proximity == .outOfRange || GameLink.shared.isOn ? "Home" : "Home · \(state.spotName)")
                     .achooTypography(BrandType.metadata)
                     .foregroundStyle(DS.Colour.inkSecondary)
                 Text(FindCopy.updated(state))
@@ -212,6 +213,8 @@ struct LocateBottleScreen: View {
         .toolbar(.hidden, for: .navigationBar)
         .navigationBarBackButtonHidden(true)
         .task {
+            // The game's character sets off when the search starts.
+            if game.isOn { game.send("search") }
             try? await Task.sleep(for: .seconds(1.2))
             hasSearched = true
             if game.isOn {
@@ -438,29 +441,6 @@ extension View {
     }
 }
 
-/// A round glass button for the bottom corners.
-private struct RoundFindButton: View {
-    let systemImage: String
-    let label: String
-    var isOn = false
-    let action: () -> Void
-    @Environment(\.isEnabled) private var isEnabled
-
-    var body: some View {
-        Button(action: action) {
-            Image(systemName: systemImage)
-                .font(.system(size: 22, weight: .semibold))
-                .foregroundStyle(isOn ? .white : DS.Colour.ink)
-                .frame(width: 64, height: 64)
-                .findGlass(Circle())
-                .background(isOn ? DS.Colour.ink : .clear, in: Circle())
-                .opacity(isEnabled ? 1 : 0.35)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .accessibilityLabel(label)
-    }
-}
-
 // MARK: - Copy
 
 enum FindCopy {
@@ -488,49 +468,3 @@ enum FindCopy {
     }
 }
 
-/// The big two-tone reading at the bottom of Find my bottle: the figure
-/// bright, the words around it dim. The state gallery uses it too.
-struct FindReading: View {
-    let stage: FindStage
-    let feet: Double
-    let bearing: Double
-    /// "Updated 5 min ago", for when it's out of range.
-    let updated: String
-
-    var body: some View {
-        let dim = DS.Colour.ink.opacity(0.45)
-        VStack(alignment: .leading, spacing: 0) {
-            switch stage {
-            case .searching:
-                Text("Searching")
-                Text("move around").foregroundStyle(dim)
-            case .outOfRange:
-                Text("Not in range")
-                Text(updated.lowercased()).foregroundStyle(dim)
-            case .finding:
-                let direction = FindCopy.direction(bearing)
-                Text("\(Int(feet.rounded()))") + Text(" ft").foregroundStyle(dim)
-                Text(direction.lead).foregroundStyle(dim) + Text(direction.word) + Text(direction.tail).foregroundStyle(dim)
-            case .here:
-                Text("Right here")
-                Text("within reach").foregroundStyle(dim)
-            }
-        }
-        .achooTypography(BrandType.money)
-        .lineLimit(1)
-        .minimumScaleFactor(0.6)
-        .contentTransition(.numericText())
-        .accessibilityElement(children: .combine)
-        .accessibilityLabel(spoken)
-        .accessibilityIdentifier("locate.reading")
-    }
-
-    private var spoken: String {
-        switch stage {
-        case .searching: "Searching. Move around."
-        case .outOfRange: "Not in range. \(updated)."
-        case .finding: "\(Int(feet.rounded())) feet, \(FindCopy.direction(bearing).spoken)"
-        case .here: "Right here, within reach."
-        }
-    }
-}

@@ -40,7 +40,7 @@ struct HomeScreen: View {
             VStack(alignment: .leading, spacing: 0) {
                 WeekStrip(
                     history: state.history,
-                    today: now,
+                    today: model.ladderNow(now),
                     isTodayTaken: state.phase == .taken,
                     selectedDay: $selectedDay,
                     blankBefore: model.setup.setupCompletedAt,
@@ -192,7 +192,7 @@ struct HomeScreen: View {
             battery: model.cap?.batteryPercent,
             isConnected: state.isCapConnected,
             onBottle: { openDose(state) },
-            today: now
+            today: model.ladderNow(now)
         )
     }
 

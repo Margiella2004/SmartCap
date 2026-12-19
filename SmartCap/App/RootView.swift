@@ -44,7 +44,7 @@ struct RootView: View {
             CheckInScreen(source: request.source, date: request.date)
                 .environment(model)
                 .presentationDetents([.large])
-                .presentationCornerRadius(0)
+                .presentationCornerRadius(BrandRadius.sheet)
                 .presentationDragIndicator(.visible)
         }
         .sheet(isPresented: $model.isRoutineEditorPresented) {
@@ -78,6 +78,10 @@ struct RootView: View {
         .overlay {
             // Shake anywhere after onboarding: what's left in the bottle.
             SupplyPeekOverlay()
+        }
+        .overlay {
+            // Presenting with the Afterlight game: the lock screen and after.
+            if PrototypeControls.isAvailable, GameLink.shared.isOn { PresentationPhone() }
         }
         .onReceive(NotificationCenter.default.publisher(for: .deviceShake)) { _ in
             if model.isOnboardingComplete {
@@ -115,7 +119,7 @@ struct RootView: View {
     @ViewBuilder
     private var controllerButton: some View {
         // During a study the task tab takes this place.
-        if PrototypeControls.isAvailable, !StudyRunner.shared.isActive, !model.isCapturingScreens {
+        if PrototypeControls.isAvailable, !StudyRunner.shared.isActive, !model.isCapturingScreens, !GameLink.shared.isOn {
             // A small tab on the right edge, clear of the buttons pinned to the bottom.
             Button { model.isDebugMenuPresented = true } label: {
                 Image(systemName: "slider.horizontal.3")

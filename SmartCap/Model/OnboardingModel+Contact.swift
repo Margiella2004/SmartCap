@@ -23,7 +23,8 @@ extension OnboardingModel {
     }
 
     /// The sheet to show when Home opens, if any. No alerts while the cap is
-    /// offline or the bottle is empty, and at most one per missed stretch.
+    /// offline or the bottle is empty, and at most one per level in a missed
+    /// stretch: the first miss, then the second in a row.
     func pendingContactSheet(now: Date = Date()) -> ContactSheet? {
         if let contact = setup.trustedContact, contact.invite == .waiting,
            let invited = contact.invitedAt,
@@ -32,7 +33,8 @@ extension OnboardingModel {
         }
         guard dose.state.isCapConnected, dose.state.pillsLeft > 0 else { return nil }
         let streak = missedStreak(now: now)
-        guard streak.count > 0, let start = streak.start, setup.missedSheetAnsweredFor != start else { return nil }
+        guard streak.count > 0, let start = streak.start else { return nil }
+        if setup.missedSheetAnsweredFor == start, streak.count < 2 || (setup.missedSheetAnsweredCount ?? 2) >= 2 { return nil }
         if streak.count == 1 { return .missedOnce }
         if let contact = setup.trustedContact, contact.hasAccepted, contact.isOn { return .warning }
         if setup.trustedContact == nil, setup.contactOfferNeverAgain != true { return .offer }
@@ -42,6 +44,8 @@ extension OnboardingModel {
     /// Called as Home appears.
     func checkContactSheet(now: Date = Date()) {
         guard contactSheet == nil, refillSheet == nil, isOnboardingComplete else { return }
+        // In the presentation, missed doses only come up on the day about them.
+        if GameLink.shared.isOn, GameLink.shared.scene?.kind != .offer { return }
         // The deadline passed with no answer: Level 3.
         if let deadline = setup.contactDeadline, deadline <= ladderNow(now) {
             sendCheckInText()
@@ -68,7 +72,9 @@ extension OnboardingModel {
     }
 
     private func markStretchAnswered() {
-        setup.missedSheetAnsweredFor = missedStreak().start
+        let streak = missedStreak()
+        setup.missedSheetAnsweredFor = streak.start
+        setup.missedSheetAnsweredCount = streak.count
         saveProgress()
     }
 

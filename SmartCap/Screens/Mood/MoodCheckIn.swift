@@ -57,7 +57,6 @@ struct CheckInScreen: View {
                     entry: entry, checkedInFrom: source, closedSymptoms: closed,
                     onUndo: { model.undoClosedSymptoms(on: date) }, onDone: close
                 )
-                    .overlay(alignment: .topTrailing) { closeButton.padding(.trailing, BrandSpace.tight) }
                     .transition(.opacity)
             }
         }
@@ -72,10 +71,6 @@ struct CheckInScreen: View {
             faceValue = Double(draft.mood ?? 3)
             showsNote = !draft.note.isEmpty
         }
-    }
-
-    private var closeButton: some View {
-        SheetCloseButton(action: close)
     }
 
     private func close() {
@@ -331,7 +326,7 @@ struct CheckInScreen: View {
         didSave = true
         Haptics.play(.success)
         if isToday {
-            // Symptoms at None for a while are asked about first, then "Saved."
+            // Symptoms at None for a while are asked about first, then the logged screen.
             let due = model.symptomsDue(on: date)
             if due.isEmpty {
                 step = .confirm(entry, closed: [])
@@ -346,193 +341,7 @@ struct CheckInScreen: View {
     }
 }
 
-/// A symptom that taps through mild (outlined) and strong (filled). The word
-/// is always written out, so the state never rests on colour alone.
-/// A symptom chip: tap to pick it, tap again to take it off. How strong it
-/// was is set on the slider that appears under the chips.
-private struct SymptomChip: View {
-    let name: String
-    let severity: MoodEntry.Severity?
-    let action: () -> Void
-
-    var body: some View {
-        let shape = RoundedRectangle(cornerRadius: BrandRadius.chip, style: .continuous)
-        let picked = severity != nil
-        Button(action: action) {
-            Text(name).achooTypography(BrandType.chip)
-                .padding(.horizontal, 11)
-                .frame(minHeight: 42)
-                .foregroundStyle(picked ? BrandColor.accentDeep : DS.Colour.ink)
-                .background(picked ? BrandColor.accentWash : BrandColor.quiet, in: shape)
-                .overlay { shape.strokeBorder(picked ? BrandColor.accentSoft : Color.clear, lineWidth: 1.5) }
-                .contentShape(shape)
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .animation(DS.Motion.fadeQuick, value: severity)
-        .accessibilityLabel(name)
-        .accessibilityValue(severity.map { SymptomLevelRow.word($0) } ?? "Not noticed")
-        .accessibilityHint(picked ? "Tap to remove" : "Tap to add")
-        .accessibilityAddTraits(picked ? .isSelected : [])
-    }
-}
-
-/// A symptom's strength slider: Mild, Moderate, Strong; for a symptom being
-/// followed, a None stop at the left end too ("didn't notice it today").
-private struct SymptomLevelRow: View {
-    let name: String
-    var detail: String?
-    var includesNone = false
-    @Binding var severity: MoodEntry.Severity?
-
-    @Environment(\.accessibilityReduceMotion) private var reduceMotion
-    @State private var dragFraction: Double?
-
-    private let knob: CGFloat = 28
-
-    private var levels: [MoodEntry.Severity?] {
-        (includesNone ? [nil] : []) + [.mild, .moderate, .strong]
-    }
-    private var last: Int { levels.count - 1 }
-
-    static func word(_ severity: MoodEntry.Severity?) -> String {
-        switch severity {
-        case nil: "None"
-        case .mild: "Mild"
-        case .moderate: "Moderate"
-        case .strong: "Strong"
-        }
-    }
-
-    private var index: Int { levels.firstIndex(of: severity) ?? 0 }
-    private var fraction: Double { dragFraction ?? Double(index) / Double(last) }
-    private var isNone: Bool { severity == nil && dragFraction.map { $0 * Double(last) < 0.5 } ?? true }
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            HStack(alignment: .firstTextBaseline, spacing: BrandSpace.tight) {
-                Text(name).achooTypography(BrandType.fieldValue).foregroundStyle(DS.Colour.ink)
-                if let detail {
-                    Text(detail).achooTypography(BrandType.footnote).foregroundStyle(DS.Colour.inkTertiary)
-                }
-                Spacer(minLength: BrandSpace.tight)
-                Text(Self.word(severity))
-                    .achooTypography(BrandType.medium)
-                    .foregroundStyle(severity == nil ? DS.Colour.inkSecondary : BrandColor.accentDeep)
-                    .contentTransition(.opacity)
-            }
-
-            GeometryReader { proxy in
-                let travel = max(proxy.size.width - knob, 1)
-                ZStack(alignment: .leading) {
-                    Capsule().fill(BrandColor.track).frame(height: 8)
-                    Capsule().fill(BrandColor.accent)
-                        .frame(width: knob / 2 + travel * fraction + 4, height: 8)
-                        .opacity(isNone ? 0 : 1)
-                    // A dot at each stop.
-                    HStack(spacing: 0) {
-                        ForEach(0...last, id: \.self) { stop in
-                            Circle()
-                                .fill(Double(stop) / Double(last) <= fraction && !isNone
-                                      ? BrandColor.onBrand.opacity(0.8) : BrandColor.controlBorder)
-                                .frame(width: 4, height: 4)
-                            if stop < last { Spacer(minLength: 0) }
-                        }
-                    }
-                    .padding(.horizontal, knob / 2 - 2)
-                    Circle()
-                        .fill(BrandColor.card)
-                        .overlay { Circle().strokeBorder(isNone ? BrandColor.controlBorder : BrandColor.accent, lineWidth: 3) }
-                        .frame(width: knob, height: knob)
-                        .shadow(color: BrandColor.accentDeep.opacity(0.15), radius: 4, y: 2)
-                        .offset(x: travel * fraction)
-                }
-                .frame(height: knob)
-                .contentShape(Rectangle())
-                .gesture(
-                    DragGesture(minimumDistance: 0)
-                        .onChanged { value in
-                            let next = min(max((value.location.x - knob / 2) / travel, 0), 1)
-                            let before = Int((fraction * Double(last)).rounded())
-                            dragFraction = next
-                            if Int((next * Double(last)).rounded()) != before { Haptics.play(.sliderStop) }
-                        }
-                        .onEnded { _ in
-                            let stop = Int(((dragFraction ?? fraction) * Double(last)).rounded())
-                            withAnimation(reduceMotion ? DS.Motion.crossfade : DS.Motion.springSnappy) {
-                                dragFraction = nil
-                                severity = levels[stop]
-                            }
-                        }
-                )
-            }
-            .frame(height: knob)
-
-            // Each word under its dot; the end words line up with the edges.
-            GeometryReader { proxy in
-                let travel = max(proxy.size.width - knob, 1)
-                ZStack(alignment: .topLeading) {
-                    ForEach(0...last, id: \.self) { stop in
-                        Text(Self.word(levels[stop]))
-                            .fixedSize()
-                            .alignmentGuide(.leading) { size in
-                                if stop == 0 { return 0 }
-                                if stop == last { return size.width - proxy.size.width }
-                                return size.width / 2 - (knob / 2 + travel * Double(stop) / Double(last))
-                            }
-                    }
-                }
-            }
-            .frame(height: 18)
-            .achooTypography(BrandType.footnote)
-            .foregroundStyle(DS.Colour.inkSecondary)
-        }
-        .padding(.vertical, BrandSpace.medium)
-        .accessibilityElement(children: .ignore)
-        .accessibilityLabel("\(name), how strong")
-        .accessibilityValue(Self.word(severity))
-        .accessibilityAdjustableAction { direction in
-            switch direction {
-            case .increment: severity = levels[min(index + 1, last)]
-            case .decrement: severity = levels[max(index - 1, 0)]
-            @unknown default: break
-            }
-        }
-    }
-}
-
-private struct MoodTile: View {
-    let value: Int
-    let isSelected: Bool
-    let action: () -> Void
-
-    var body: some View {
-        Button(action: action) {
-            VStack(spacing: 6) {
-                MoodFaceShape(value: Double(value), drawsOutline: false)
-                    .stroke(isSelected ? BrandColor.onBrand : MoodPalette.color(value),
-                            style: StrokeStyle(lineWidth: 2.4, lineCap: .round, lineJoin: .round))
-                    .padding(12)
-                    .frame(width: 54, height: 54)
-                    // The calendar's colours: faded until picked, then solid.
-                    .background(isSelected ? MoodPalette.color(value) : MoodPalette.faded(value),
-                                in: RoundedRectangle(cornerRadius: BrandRadius.tile, style: .continuous))
-                    .scaleEffect(isSelected ? 1.06 : 1)
-                Text(MoodWords.mood[value - 1])
-                    .achooTypography(BrandType.footnote)
-                    .foregroundStyle(isSelected ? DS.Colour.ink : DS.Colour.inkSecondary)
-                    .lineLimit(1)
-                    .minimumScaleFactor(0.8)
-            }
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(PressScaleButtonStyle())
-        .animation(.spring(response: 0.3, dampingFraction: 1), value: isSelected)
-        .accessibilityLabel(MoodWords.mood[value - 1])
-        .accessibilityAddTraits(isSelected ? .isSelected : [])
-    }
-}
-
-private extension View {
+extension View {
     /// A white card with the section radius and a hairline.
     func sectionCard() -> some View {
         frame(maxWidth: .infinity, alignment: .leading)

@@ -228,6 +228,9 @@ struct SetupState: Codable, Equatable, Sendable {
     var contactOfferNeverAgain: Bool?
     /// The missed stretch whose sheet was already answered (its first day).
     var missedSheetAnsweredFor: Date?
+    /// How many days it had run to by then. One answered miss must not hide the
+    /// offer, or the warning, that comes with the second.
+    var missedSheetAnsweredCount: Int?
     /// Level 2 with a contact: when the text goes out unless they answer.
     var contactDeadline: Date?
     /// Set after morning ⇄ night until the old pins are confirmed: "From your morning routine".

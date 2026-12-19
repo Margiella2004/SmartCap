@@ -14,6 +14,10 @@ struct SmartCapApp: App {
 
     var body: some Scene {
         WindowGroup {
+            // Sketch lab: `-labRender 8765` makes the app the lab's renderer.
+            if LabLink.port > 0 {
+                LabCanvas().environment(model)
+            } else {
             RootView()
                 .environment(model)
                 .task {
@@ -124,6 +128,7 @@ struct SmartCapApp: App {
                         if defaults.bool(forKey: "startActivity") { DoseActivityCenter.shared.start(model.dose.state) }
                     }
                 }
+            }
         }
     }
 }

@@ -181,33 +181,6 @@ private struct PairingArt: View {
     }
 }
 
-/// Styled like Oura's "My devices": the name on one line, details in grey under it.
-private struct DeviceCard: View {
-    @Environment(\.palette) private var palette
-    let cap: CapInfo
-
-    var body: some View {
-        HStack(spacing: 16) {
-            CapArt(style: .capOnly, light: .steady)
-                .frame(width: 52, height: 36)
-                .accessibilityHidden(true)
-            VStack(alignment: .leading, spacing: 4) {
-                Text(cap.name)
-                    .achooTypography(BrandType.action)
-                Text("\(cap.pillCount) pills · Battery \(cap.batteryPercent)%")
-                    .achooTypography(BrandType.body)
-                    .foregroundStyle(palette.secondary)
-            }
-            Spacer(minLength: 0)
-        }
-        .padding(20)
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .background(palette.card, in: RoundedRectangle(cornerRadius: BrandRadius.card))
-        .overlay { RoundedRectangle(cornerRadius: BrandRadius.card).strokeBorder(palette.hairline) }
-        .accessibilityElement(children: .combine)
-    }
-}
-
 /// A short message and one button, as a half-height sheet on a white background.
 struct InfoSheet: View {
     let message: String

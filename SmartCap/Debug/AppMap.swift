@@ -93,7 +93,7 @@ extension OnboardingModel {
 
     /// Empties the navigation stack, then opens Home again. A page pushed from
     /// Home lives in the stack, not in Home, so only this clears it.
-    fileprivate func freshHome(then next: @escaping (OnboardingModel) -> Void) {
+    func freshHome(then next: @escaping (OnboardingModel) -> Void) {
         path = []
         Task { @MainActor in
             try? await Task.sleep(for: .milliseconds(250))

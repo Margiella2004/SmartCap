@@ -90,13 +90,21 @@ engine). The editor, AR and the Settings 3D cap are gone.
 package keeps its `Achoo…` names but holds the user's Figma system: off-white
 page, white rounded cards, one purple, Inter, radii by role, a purple button
 with a pressable edge. (It replaced the Polestar-style system of December 10.)
+**Shared parts (December 17, 2026):** 61 reusable views that lived inside
+screen files (`MoodTile`, `SymptomChip`, `WeekStrip`, `HomeStatusBlock`,
+`SettingsRow`, `ChoiceRow`, `LogRow`…) were moved, unchanged, into
+`Style/Parts/` (`HomeComponents`, `MoodComponents`, `SetupComponents`,
+`SettingsComponents`, `RefillComponents`, `BottleComponents`), so the screens and the
+sketch lab (`../sketch-lab`) share one copy. Five private helpers they use
+(`NotchedCircle`, `DiagonalLine`, `DashedLine`, `CardFrameKey`, `medicationFrameKey`)
+lost their `private`. The lab reads `Style/` to build its component list.
 The app shell is `MainTabScreen` (`Screens/Home/HomeTiles.swift`): icon-only
 tabs for Today (`HomeScreen`: week strip, `HomeStatusBlock`, four `HomeTile`s),
 Journal (`JournalScreen`, summary words in `Model/JournalCopy.swift`) and
 Settings (`SettingsHomeScreen`; its pages are `SettingsPageView`, which Home's Nudge tile
 also pushes). The old four-row Settings and the Help tab were
 removed December 14, 2026, and so was the bottle's Control screen (REMOVED_FEATURES.md). The crisis lines (988, 741741, 911) and support tier 3 were removed the same day;
-the low-mood endings went too: every check-in now ends on "Saved." (see REMOVED_FEATURES.md).
+the low-mood endings went too: every check-in now ends on the "Mood logged" screen (`SupportScreen.swift`; see REMOVED_FEATURES.md).
 The trusted contact is only for missed doses.
 Icons are Hairline line icons (MIT) in `Assets.xcassets/Icons`, used through
 `HL` (`Style/Icons.swift`); add more by generating SVGs from the registry item
@@ -120,7 +128,7 @@ Welcome
  → add cap (press / connect / connected) → screw-on → cap tutorial
  → "Go to Home" (the spot is saved from the routine's room suggestion) → Home
 Home: week strip, compact dose card → dose module sheet, check-in, Settings
-Mood: check-in (symptom sliders) → "Still noticing?" pop-up → "Saved."; Journal, week so far
+Mood: check-in (symptom sliders) → "Still noticing?" pop-up → "Mood logged"; Journal, week so far
 ```
 
 Legacy routes still exist and are partly reachable from the debug menu:
@@ -136,6 +144,11 @@ Legacy routes still exist and are partly reachable from the debug menu:
   `-capStep P1…P7`, `-homeState …`, `-ladderSpeed 60 -anchorSoon YES`, and more.
 - Presenting: `-gameLink 5173` lets the Afterlight game (its dev server's port) drive
   Find my bottle (`Services/GameLink.swift`).
+- Sketch lab: `-labRender 8765` replaces the whole app with `Debug/SketchLab/LabCanvas`,
+  which draws layout specs from `../sketch-lab` with the real Style components.
+  `LabFactory.generated.swift` is written by `sketch-lab/tools/gen_swift_factory.py`
+  (don't edit it; rerun the generator after changing a component's inputs).
+  Sample models for it are in `LabSamples.swift`.
 - State controller: right-edge "Controls" tab or three-finger double-tap.
 - Sim note: iPhone 17 Pro (402×874) matches Figma frames; avoid `smartcap://`
   URLs in the iPhone 13 mini simulator; the user's phone is a 13 mini (no LiDAR).

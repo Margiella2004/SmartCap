@@ -94,7 +94,7 @@ struct PlannedScreen: Equatable, Sendable {
         PlannedScreen(route: .moodFactors, code: "Mood 2", title: "What might be part of it?", area: .mood,
                       brief: "Part 10, section 4", milestone: 14,
                       states: ["Contributors", "Side effects", "How strong?", "Note"]),
-        PlannedScreen(route: .moodConfirm, code: "Confirm", title: "Saved.", area: .mood,
+        PlannedScreen(route: .moodConfirm, code: "Confirm", title: "Mood logged", area: .mood,
                       brief: "Part 10, sections 5 and 6", milestone: 14,
                       states: ["Saved", "Dose not logged yet"]),
 

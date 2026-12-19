@@ -302,6 +302,11 @@ final class DoseStore {
         change { $0.history = records.sorted { $0.date < $1.date } }
     }
 
+    /// Puts back a copy of `state` taken earlier (used by the presentation).
+    func restore(_ earlier: DoseState) {
+        change { $0 = earlier }
+    }
+
     // MARK: History
 
     func setMood(_ mood: Int?, on day: Date = Date()) {

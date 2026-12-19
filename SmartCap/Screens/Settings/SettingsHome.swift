@@ -175,20 +175,6 @@ enum SampleProfile {
     static let name = "Jacob"
 }
 
-/// A purple-washed circle with the person's first initial.
-struct ProfileAvatar: View {
-    var size: CGFloat = 58
-
-    var body: some View {
-        Text(String(SampleProfile.name.prefix(1)))
-            .font(.system(size: size * 0.38, weight: .regular))
-            .foregroundStyle(BrandColor.accentDeep)
-            .frame(width: size, height: size)
-            .background(BrandColor.accentWash, in: Circle())
-            .accessibilityHidden(true)
-    }
-}
-
 /// A settings page that hasn't been designed yet.
 private struct EmptySettingsPage: View {
     let title: String

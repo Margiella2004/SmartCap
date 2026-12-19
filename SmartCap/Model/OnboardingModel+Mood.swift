@@ -192,7 +192,8 @@ extension OnboardingModel {
 
     // MARK: Opening the check-in
 
-    func openCheckIn(for day: Date = Date(), source: String) {
+    func openCheckIn(for day: Date? = nil, source: String) {
+        let day = day ?? ladderNow()
         checkInRequest = CheckInRequest(date: day, source: source)
         log.record("checkin_opened", ["source": source])
     }

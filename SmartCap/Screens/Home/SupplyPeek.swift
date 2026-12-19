@@ -187,134 +187,6 @@ extension OnboardingModel {
     }
 }
 
-/// The card itself.
-struct SupplyPeekCard: View {
-    let peek: SupplyPeek
-    let onButton: (SupplyPeek.Action) -> Void
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 0) {
-            if let step = peek.refillStep {
-                // A refill under way, laid out like Starbucks' order card: an
-                // icon, the medication over the count, and the three steps top right.
-                HStack(alignment: .center, spacing: 10) {
-                    // Bevelled like the main button: purple on a deep-purple edge.
-                    let square = RoundedRectangle(cornerRadius: 10, style: .continuous)
-                    HL.pill.view(size: 18)
-                        .foregroundStyle(.white)
-                        .frame(width: 36, height: 36)
-                        .background(BrandColor.accent, in: square)
-                        .background { square.fill(BrandColor.accentDeep).offset(y: 3) }
-                        .padding(.bottom, 3)
-                    VStack(alignment: .leading, spacing: 1) {
-                        Text(peek.label)
-                            .achooTypography(BrandType.badge)
-                            .foregroundStyle(.white.opacity(0.6))
-                        Text(peek.figure)
-                            .achooTypography(BrandType.section)
-                            .foregroundStyle(.white)
-                    }
-                    .lineLimit(1)
-                    .frame(maxWidth: .infinity, alignment: .leading)
-                    RefillTracker(step: step, size: 30, connector: 12)
-                }
-            } else {
-                Text(peek.label)
-                    .achooTypography(BrandType.badge)
-                    .foregroundStyle(.white.opacity(0.6))
-                    .lineLimit(1)
-            }
-
-            if peek.refillStep != nil {
-                // The action in purple, the detail under it.
-                VStack(alignment: .leading, spacing: 0) {
-                    if let action = peek.action {
-                        Text(action).foregroundStyle(BrandColor.accent)
-                            .achooTypography(BrandType.sheet)
-                    }
-                    lineText
-                }
-                .fixedSize(horizontal: false, vertical: true)
-                .padding(.top, BrandSpace.medium)
-            } else {
-                heading
-                    .achooTypography(BrandType.sheet)
-                    .padding(.top, 6)
-                    .fixedSize(horizontal: false, vertical: true)
-
-                lineText
-
-                SupplyBar(pillsLeft: peek.pillsLeft, capacity: peek.capacity, track: .white.opacity(0.16))
-                    .frame(height: 14)
-                    .padding(.top, BrandSpace.medium)
-            }
-
-            if let button = peek.button {
-                Button { onButton(button) } label: {
-                    Text(button.label)
-                        .achooTypography(BrandType.action)
-                        .foregroundStyle(DS.Colour.ink)
-                        .frame(maxWidth: .infinity, minHeight: 44)
-                        .background(.white, in: Capsule())
-                }
-                .buttonStyle(PressScaleButtonStyle())
-                .padding(.top, BrandSpace.medium)
-                .accessibilityIdentifier("supplyPeek.button")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding(20)
-        .background(.black, in: RoundedRectangle(cornerRadius: 32, style: .continuous))
-        .shadow(color: .black.opacity(0.18), radius: 20, y: 8)
-    }
-
-    @ViewBuilder private var lineText: some View {
-        if let line = peek.line, !line.isEmpty {
-            Text(line)
-                .achooTypography(BrandType.metadata)
-                .foregroundStyle(.white.opacity(0.6))
-                .padding(.top, 2)
-        }
-    }
-
-    /// "6 pills left" in white, then "Order soon" in purple.
-    private var heading: Text {
-        let figure = Text(peek.figure).foregroundStyle(.white)
-        guard let action = peek.action else { return figure }
-        return figure + Text(" " + action).foregroundStyle(BrandColor.accent)
-    }
-}
-
-/// Ordered, pick up, cap on: three circles joined by a line, like a delivery
-/// tracker. Steps done or under way are white; the rest are faint.
-struct RefillTracker: View {
-    let step: RefillStep
-    var size: CGFloat = 36
-    /// A set length for the joining lines; nil stretches them to fill.
-    var connector: CGFloat? = nil
-
-    var body: some View {
-        HStack(spacing: 0) {
-            ForEach(RefillStep.allCases, id: \.self) { item in
-                if item != .ordered {
-                    Capsule()
-                        .fill(.white.opacity(item.rawValue <= step.rawValue ? 1 : 0.16))
-                        .frame(width: connector, height: 3)
-                }
-                let reached = item.rawValue <= step.rawValue
-                Circle()
-                    .fill(.white.opacity(reached ? 1 : 0.16))
-                    .frame(width: size, height: size)
-                    .overlay {
-                        item.icon.view(size: size * 0.5)
-                            .foregroundStyle(reached ? Color.black : .white.opacity(0.5))
-                    }
-            }
-        }
-        .accessibilityHidden(true)
-    }
-}
-
 /// Holds the card over every screen. Sits in RootView's overlay.
 struct SupplyPeekOverlay: View {
     @Environment(OnboardingModel.self) private var model
@@ -358,6 +230,8 @@ struct SupplyPeekOverlay: View {
         .task(id: model.supplyPeekToken) {
             guard let token = model.supplyPeekToken else { return }
             try? await Task.sleep(for: showsFor)
+            // While presenting, it waits for the tap on "Order refill".
+            if GameLink.shared.scene?.kind == .shake { return }
             if model.supplyPeekToken == token { model.hideSupplyPeek() }
         }
         .toast($toast)

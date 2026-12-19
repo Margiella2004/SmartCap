@@ -1,0 +1,471 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>SmartCap flows and states</title>
+<meta name="claude:search" content="A top-down system map of the SmartCap medication app. It walks through every flow, from setup and cap pairing to the daily dose, refills, missed doses, check-ins, the journal and settings. Each screen is listed in order, with each of its states and the reason it appears. Laid out like a vertical flowchart with white cards on an off-white page.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap">
+<style>
+:root{color-scheme:light dark;
+--bg:light-dark(#f7f7f7,#111113);--card:light-dark(#fff,#1b1b1f);--line:light-dark(#e8e8e8,#2c2c31);
+--ink:light-dark(#19191a,#f2f2f3);--sub:light-dark(#5e5e63,#a9a9b0);--muted:light-dark(#8c8c92,#85858c);
+--accent:light-dark(#9c63ff,#b58cff);--deep:light-dark(#743dd0,#c9a8ff);--wash:light-dark(#efe6fd,#2a2140);--soft:light-dark(#d0b7fa,#4a3a6e);
+--indigo:light-dark(#3e5bb8,#8fa6f0);--teal:light-dark(#2c9fb4,#6fd0e0);--coral:light-dark(#e36a3a,#f39a76);--pink:light-dark(#c2489e,#e88cc9);--sky:light-dark(#2e86de,#7fb8f2)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+html{scroll-padding-top:72px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,-apple-system,sans-serif;overflow-x:clip}
+a{color:var(--deep)}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:860px;margin:0 auto}
+header{background:var(--accent);color:#fff}
+header h1{font-size:clamp(34px,5vw,50px);line-height:1.05;font-weight:600;margin:0 0 14px;letter-spacing:-.02em}
+header p{margin:0;max-width:62ch;font-size:17px;color:rgba(255,255,255,.92)}
+header .facts{display:flex;flex-wrap:wrap;gap:10px 28px;margin-top:22px}
+header .facts b{display:block;font-size:30px;font-weight:600;line-height:1.1}
+header .facts span{font-size:14px;color:rgba(255,255,255,.85)}
+nav{position:sticky;top:0;z-index:5;background:var(--bg);border-bottom:1px solid var(--line)}
+nav .scroll{display:flex;gap:6px;padding:10px max(5vw,16px);white-space:nowrap}
+nav a{flex:none;text-decoration:none;color:var(--ink);font-size:14px;padding:8px 12px;border-radius:999px;background:var(--card);border:1px solid var(--line)}
+nav a:focus-visible,nav a:hover{border-color:var(--accent);color:var(--deep)}
+.scroll{overflow-x:auto}
+h2{font-size:clamp(26px,3.4vw,34px);line-height:1.1;font-weight:600;margin:0 0 10px;letter-spacing:-.01em}
+h3{font-size:18px;line-height:1.25;font-weight:600;margin:0 0 4px}
+section{border-top:1px solid var(--line)}
+.ctx{color:var(--sub);max-width:66ch;margin:0 0 10px}
+.meta{display:flex;flex-wrap:wrap;gap:6px;margin:0 0 22px;padding:0;list-style:none}
+.meta li{font-size:13px;padding:4px 10px;border-radius:8px;background:var(--wash);color:var(--deep)}
+/* The top-down flow */
+.flow{list-style:none;margin:0;padding:0 0 0 30px;position:relative}
+.flow::before{content:"";position:absolute;left:10px;top:12px;bottom:28px;width:2px;background:var(--soft)}
+.flow>li{position:relative;background:var(--card);border:1px solid var(--line);border-radius:20px;padding:16px 18px;margin:0 0 26px}
+.flow>li::before{content:"";position:absolute;left:-26px;top:20px;width:14px;height:14px;border-radius:50%;background:var(--card);border:3px solid var(--accent)}
+.flow>li:not(:last-child)::after{content:"";position:absolute;left:-23px;bottom:-22px;border:5px solid transparent;border-top:7px solid var(--accent)}
+.flow>li.end::before{background:var(--accent)}
+.flow>li p{margin:0;color:var(--sub)}
+.k{display:inline-block;font-size:12px;font-weight:500;padding:2px 8px;border-radius:6px;margin-left:6px;vertical-align:2px;background:var(--wash);color:var(--deep)}
+.k.opt{background:light-dark(#e1f2f4,#133238);color:var(--teal)}
+.k.err{background:light-dark(#fbeae3,#3a2016);color:var(--coral)}
+.k.sheet{background:light-dark(#e4e8f5,#1c2444);color:var(--indigo)}
+.k.old{background:light-dark(#f1f1f1,#26262b);color:var(--muted)}
+.st{list-style:none;margin:12px 0 0;padding:0;display:grid;gap:8px}
+.st li{padding:9px 12px;border-radius:12px;background:var(--bg);font-size:15px;color:var(--sub)}
+.st li b{color:var(--ink);font-weight:600}
+.st li.e b{color:var(--coral)}
+.br{margin:12px 0 0;padding:10px 12px;border-left:3px solid var(--accent);background:var(--wash);border-radius:0 12px 12px 0;font-size:15px;color:var(--ink)}
+.br+.br{margin-top:8px}
+/* Overview tree */
+.tree{list-style:none;margin:0;padding:0}
+.tree>li{position:relative;padding-left:30px;margin-bottom:12px}
+.tree>li::before{content:"";position:absolute;left:10px;top:0;bottom:-12px;width:2px;background:var(--soft)}
+.tree>li:last-child::before{bottom:auto;height:24px}
+.node{display:block;position:relative;text-decoration:none;color:var(--ink);background:var(--card);border:1px solid var(--line);border-radius:16px;padding:12px 16px}
+.node::before{content:"";position:absolute;left:-23px;top:18px;width:16px;height:2px;background:var(--soft)}
+.node b{display:block;font-weight:600}
+.node span{font-size:14px;color:var(--sub)}
+.node:hover,.node:focus-visible{border-color:var(--accent)}
+.node.home{background:var(--accent);border-color:var(--accent);color:#fff}
+.node.home span{color:rgba(255,255,255,.9)}
+.tree .tree{margin:10px 0 0 6px}
+.dot{display:inline-block;width:10px;height:10px;border-radius:50%;margin-right:8px;vertical-align:1px}
+.time{display:grid;grid-template-columns:4.2em minmax(0,1fr);gap:0 12px;margin:12px 0 0;font-size:15px}
+.time dt{font-weight:600;color:var(--deep);padding:8px 0;border-top:1px solid var(--line)}
+.time dd{margin:0;padding:8px 0;border-top:1px solid var(--line);color:var(--sub)}
+.time dd b{color:var(--ink)}
+.bars{display:grid;gap:6px;margin:12px 0 0}
+.bar{display:grid;grid-template-columns:8.5em minmax(0,1fr);align-items:center;gap:10px;font-size:14px}
+.bar i{display:block;height:12px;border-radius:6px;background:var(--accent)}
+.bar i.hot{background:var(--deep)}
+.bar i.calm{background:var(--soft)}
+.note{font-size:14px;color:var(--muted);margin-top:14px}
+footer{color:var(--muted);font-size:14px}
+@media (prefers-reduced-motion:no-preference){html{scroll-behavior:smooth}}
+</style>
+</head>
+<body>
+<header class="band"><div class="wrap">
+<h1>SmartCap flows and states</h1>
+<p>A top-down map of the app. Setup runs first and ends on Home, and every other flow starts from Home. Each flow lists its screens in order, every state a screen can be in, and what puts it there.</p>
+<div class="facts"><div><b>16</b><span>flows</span></div><div><b>154</b><span>screens in Figma</span></div><div><b>1</b><span>dose a day, sensed by the cap</span></div></div>
+</div></header>
+
+<nav aria-label="Flows"><div class="scroll">
+<a href="#map">The map</a><a href="#medication">Medication</a><a href="#refills-setup">Refills setup</a><a href="#contact-setup">Check-in contact</a><a href="#routine">Routine</a><a href="#pairing">Cap pairing</a><a href="#fit">Cap fit</a><a href="#tutorial">Cap tutorial</a><a href="#home">Home</a><a href="#dose">A dose day</a><a href="#find">Find my bottle</a><a href="#supply">Supply and refills</a><a href="#missed">Missed doses</a><a href="#checkin">Check-in</a><a href="#journal">Journal</a><a href="#learn">Learning</a><a href="#settings">Settings</a><a href="#older">Older screens</a>
+</div></nav>
+
+<main>
+<section id="map" class="band"><div class="wrap">
+<h2>Setup runs once, then everything starts from Home</h2>
+<p class="ctx">Setup is one straight line with three optional stops. After "Go to Home", the Today tab is the hub. Its tiles, sheets and tabs lead to every other flow. Tap a box to jump to its flow.</p>
+<ul class="tree">
+<li><a class="node" href="#medication"><b>Welcome and your medication</b><span>Scan the label or type it in, then check it</span></a></li>
+<li><a class="node" href="#refills-setup"><b>Refills</b> <span>Optional: how refills arrive, and which pharmacy</span></a></li>
+<li><a class="node" href="#contact-setup"><b>Someone to check in</b> <span>Optional: a trusted contact for missed doses</span></a></li>
+<li><a class="node" href="#routine"><b>Your routine</b> <span>Optional: where the pill fits in your day, and where the bottle lives</span></a></li>
+<li><a class="node" href="#pairing"><b>Your cap</b><span>Pair it, screw it on, learn how it opens</span></a></li>
+<li><a class="node home" href="#home"><b>Home (Today tab)</b><span>Status, week strip and four tiles</span></a>
+<ul class="tree">
+<li><a class="node" href="#dose"><b><i class="dot" style="background:var(--accent)"></i>A dose day</b><span>The reminder sequence, the cap and the dose's phases</span></a></li>
+<li><a class="node" href="#find"><b><i class="dot" style="background:var(--sky)"></i>Find my bottle</b><span>From the Location tile</span></a></li>
+<li><a class="node" href="#supply"><b><i class="dot" style="background:var(--teal)"></i>Supply and refills</b><span>From the Supply tile and the refill sheets</span></a></li>
+<li><a class="node" href="#missed"><b><i class="dot" style="background:var(--coral)"></i>Missed doses</b><span>Sheets that slide up over Home</span></a></li>
+<li><a class="node" href="#checkin"><b><i class="dot" style="background:var(--pink)"></i>Check-in</b><span>From the Check-in tile or after a dose</span></a></li>
+<li><a class="node" href="#journal"><b><i class="dot" style="background:var(--indigo)"></i>Journal tab and mood calendar</b><span>The week, the logs, the month</span></a></li>
+<li><a class="node" href="#learn"><b><i class="dot" style="background:var(--sky)"></i>Learning</b><span>Where you are, this week, feeling nothing yet</span></a></li>
+<li><a class="node" href="#settings"><b><i class="dot" style="background:var(--muted)"></i>Settings tab</b><span>Medication, refills, sound, light, contact, history export</span></a></li>
+</ul></li>
+</ul>
+<p class="note">Labels used below: <span class="k opt">optional</span> a step people can skip, <span class="k sheet">sheet</span> slides up over the screen, <span class="k err">problem</span> an error or recovery state, <span class="k old">older</span> still in the code but not in the current journey.</p>
+</div></section>
+
+<section id="medication" class="band"><div class="wrap">
+<h2>Setup starts by finding out exactly what the pill is</h2>
+<p class="ctx">The cap counts pills by weight, so the app needs the medication, its form and its strength before anything else. The label scan is the only real feature in the prototype; everything else is simulated.</p>
+<ul class="meta"><li>Starts: first launch</li><li>Ends: Review details, then Refills</li><li>Figma: Your medication, Medication entry</li></ul>
+<ol class="flow">
+<li><h3>Welcome</h3><p>"Let's set up your cap." Says setup takes about 5 minutes and what it covers. One button: Begin setup.</p></li>
+<li><h3>Scan your pill bottle</h3><p>Asks to scan the pharmacy label so the name and strength fill themselves in. Two ways forward: Scan label or Type it in.</p>
+<p class="br">Type it in → skips to "Add a medication" below.</p></li>
+<li><h3>Scan the label</h3><p>The camera reads the pharmacy label and asks "Is this your medication?"</p>
+<ul class="st"><li><b>Label matched:</b> shows the name, strength and pill count it found (Sertraline 50 mg, 30 tablets). This is it, or Scan again.</li>
+<li class="e"><b>Label unreadable:</b> the scan got only part of it, so it goes to Check your label.</li></ul></li>
+<li><h3>Check your label <span class="k err">problem</span></h3><p>"We couldn't read everything. Add what's missing." Shows the fields it found (medication, form) and leaves Add buttons for the missing ones (strength, pills in the bottle). Save and continue.</p></li>
+<li><h3>Add a medication <span class="k opt">typed path</span></h3><p>A search list of common SSRIs with brand names under each (Citalopram / Celexa, Escitalopram / Lexapro…).</p>
+<ul class="st"><li><b>Search matches:</b> typing narrows the list to possible matches.</li>
+<li><b>No matches:</b> nothing fits what was typed.</li></ul></li>
+<li><h3>Choose the medication type</h3><p>Tablet or Liquid. Explains that the cap counts pills by weight, so it can't track liquid doses.</p></li>
+<li><h3>Choose the strength</h3><p>The common strengths for that medication (25, 50, 100 mg).</p>
+<ul class="st"><li><b>Custom strength:</b> "Don't see your strength?" opens a number pad with an mg or mcg unit.</li></ul></li>
+<li class="end"><h3>Review details</h3><p>A summary: name, strength, form, schedule (every day, morning, 1 tablet) and roughly when they started. Next leads into refills.</p></li>
+</ol>
+</div></section>
+
+<section id="refills-setup" class="band"><div class="wrap">
+<h2>Refills are offered once, and saying no costs nothing</h2>
+<p class="ctx">An opt-in screen sits before each optional part of setup. A yes adds that part to the progress line at the top. A no skips straight to the next opt-in. Refill reminders work either way.</p>
+<ul class="meta"><li>Starts: after Review details</li><li>Ends: Someone to check in</li><li>Figma: Refills and routine, Pharmacy</li></ul>
+<ol class="flow">
+<li><h3>Never run out <span class="k opt">opt-in</span></h3><p>Three promises: a reminder when it's time to refill, a heads-up when it should be ready, and your pharmacy saved in one place. Set up refills, or No thanks.</p>
+<p class="br">No thanks → skips to Someone to check in. The Home banner and Supply tile offer it again later.</p></li>
+<li><h3>How do you get refills?</h3><p>Four answers: Auto refill (my pharmacy refills it for me), I order myself, I ask for each refill, Not sure. "We'll remind you either way."</p>
+<p class="br">Auto refill → the Auto refill explainer sheet: they refill it, they text you, you pick it up.</p></li>
+<li><h3>Pharmacies near you</h3><p>A map and a list of nearby pharmacies with their distance. The ones that can take orders from the app carry a "Connects" badge.</p>
+<ul class="st"><li><b>Search an area:</b> look somewhere other than your current location.</li></ul>
+<p class="br">A pharmacy that doesn't connect → it's simply saved. Ordering later means calling it.</p></li>
+<li><h3>Walgreens → Authorize</h3><p>Asks to connect your Walgreens account, and lists what the app will use it for (your Rx number, order status, store hours and phone). You can disconnect any time in Settings.</p></li>
+<li class="end"><h3>Walgreens is connected</h3><p>What you get: one-tap refills with your Rx number filled in, a pickup estimate after each order, and a text from Walgreens when it's ready.</p></li>
+</ol>
+</div></section>
+
+<section id="contact-setup" class="band"><div class="wrap">
+<h2>A trusted contact is offered in setup, then again only when it's relevant</h2>
+<p class="ctx">Missed SSRI doses can cause symptoms within about two days. That's why the contact is only ever involved after two missed doses in a row. Saying "Another time" here is fine: the same offer comes back at the second missed dose (see Missed doses).</p>
+<ul class="meta"><li>Starts: after refills</li><li>Ends: Fit it into your day</li><li>Figma: Refills and routine, Trusted contact</li></ul>
+<ol class="flow">
+<li><h3>Someone to check in <span class="k opt">opt-in</span></h3><p>Explains the rules up front: only after 2 missed doses in a row, we ask you first so you can say you're OK, and they get one short text, nothing more. Choose someone, or Another time.</p></li>
+<li><h3>How check-ins work <span class="k sheet">sheet</span></h3><p>Four steps: you choose someone, they say yes to an invite first, after two missed doses we ask you first (you have 3 hours), then one short text that never mentions your medication or mood.</p></li>
+<li class="end"><h3>Choose the person, then wait for their yes</h3><p>Pick from your contacts and see a preview of what they'll receive.</p>
+<ul class="st"><li><b>Waiting for a yes:</b> "We'll let you know when Alex says yes. Until then, nothing is sent."</li>
+<li><b>Invitation accepted:</b> "Alex said yes." From now on they only hear from us if you miss two doses and don't answer.</li></ul></li>
+</ol>
+</div></section>
+
+<section id="routine" class="band"><div class="wrap">
+<h2>The routine decides when the reminder comes and where the bottle lives</h2>
+<p class="ctx">Instead of picking a clock time, the person places the pill among things they already do. The activity just before the pill becomes the anchor ("after coffee"), and that activity's room is where the bottle should be kept.</p>
+<ul class="meta"><li>Starts: after the contact opt-in</li><li>Ends: Add your cap</li><li>Figma: Refills and routine, Routine</li></ul>
+<ol class="flow">
+<li><h3>Fit it into your day <span class="k opt">opt-in</span></h3><p>Start from an example day, move your pill to where it fits, see where to keep your bottle. Set it up, or Not now.</p></li>
+<li><h3>Add your routine</h3><p>A list of a typical morning (wake up, brush teeth, coffee, breakfast) with "Take your medication" placed in it. Drag the pill to another step if it's in the wrong place. Confirm.</p>
+<ul class="st"><li><b>Add activity:</b> a sheet to add a step, with suggestions (shower, coffee…).</li>
+<li><b>Edit activity:</b> the same sheet, for renaming or removing one.</li></ul></li>
+<li class="end"><h3>Keep it on the nightstand <span class="k">title changes by room</span></h3><p>Suggests a spot based on the anchor: "It's in your kitchen, where you have coffee, right before your dose." Next, or I keep it somewhere else.</p></li>
+</ol>
+</div></section>
+
+<section id="pairing" class="band"><div class="wrap">
+<h2>Pairing the cap has one happy path and four ways to recover</h2>
+<p class="ctx">This part uses its own dark frame. The codes (P1–P7 for steps, E1–E4 for errors) come from the code and match the Figma names. Bluetooth is simulated in the prototype.</p>
+<ul class="meta"><li>Starts: after the routine</li><li>Ends: Screw your cap on</li><li>Figma: Your cap, Cap pairing</li></ul>
+<ol class="flow">
+<li><h3>P1 · Connect your cap</h3><p>Press the top of the cap until the light pulses, and check Bluetooth is on. Connect, or "Don't have a cap yet?"</p>
+<p class="br">Don't have a cap yet → you can finish setup and pair later from Home. Tapping the bottle on Home without a cap opens pairing.</p></li>
+<li><h3>P2 · Searching</h3><p>Looking for caps nearby. "I can't see my cap" leads to E1.</p></li>
+<li><h3>P3 or P4 · Found it</h3>
+<ul class="st"><li><b>P3 · Select your cap:</b> several caps are in range. They're listed with their codes, closest first. "My cap isn't shown" leads to E1.</li>
+<li><b>P4 · Your cap:</b> exactly one cap is in range. Connect, or "This is not my cap".</li>
+<li><b>Stop setup alert:</b> confirms before leaving setup partway.</li></ul></li>
+<li><h3>P6 · Connecting</h3><p>Pairing with the chosen cap (SC-0042-KT).</p></li>
+<li class="end"><h3>P7 · Your cap is connected</h3><p>"Next, put it on your bottle." Continue.</p></li>
+</ol>
+<h3 style="margin:8px 0 12px">When pairing goes wrong</h3>
+<ol class="flow">
+<li><h3>E1 · Can't find your cap <span class="k err">problem</span></h3><p>Asks "What do you see on your cap?" and the answer picks the advice.</p>
+<ul class="st"><li><b>No light:</b> it may need charging. Charge it for 10 minutes, then try again.</li>
+<li><b>A slow pulse:</b> it's ready. Move the phone closer and keep Bluetooth on.</li>
+<li><b>A fast blink:</b> it's connected to another phone. Hold the top for 5 seconds to reset it, then Search again.</li></ul>
+<p class="br">Every error offers Set up later, which finishes setup without a cap.</p></li>
+<li><h3>E2 · Turn on Bluetooth <span class="k err">problem</span></h3><p>Bluetooth is off on the phone. Open Settings.</p></li>
+<li><h3>E3 · Bluetooth access <span class="k err">problem</span></h3><p>The app was refused Bluetooth permission. Allow it in Settings.</p></li>
+<li><h3>E4 · Trouble connecting <span class="k err">problem</span></h3><p>The cap was found but the connection failed. Keep the phone close and try again.</p></li>
+</ol>
+</div></section>
+
+<section id="fit" class="band"><div class="wrap">
+<h2>Screwing the cap on also counts the pills</h2>
+<p class="ctx">The cap weighs what's in the bottle. That first count becomes the starting supply, which is why a mismatch with the typed count is asked about here rather than later.</p>
+<ul class="meta"><li>Starts: after P7</li><li>Ends: Cap tutorial</li><li>Figma: Your cap, Cap fit</li></ul>
+<ol class="flow">
+<li><h3>S1 · Screw your cap onto your pill bottle</h3><p>Take off the pharmacy cap first, then turn until it clicks. It's on.</p>
+<p class="br">Which bottles fit? → Compatible bottles.</p></li>
+<li><h3>S2 · Checking the fit</h3><p>Keep the bottle still on a flat surface while the cap weighs it.</p></li>
+<li class="end"><h3>S3 · Your cap is on</h3><p>"We count 30 pills in the bottle." Continue.</p>
+<ul class="st"><li><b>Count mismatch:</b> "You entered 30. Your cap counts 27." Use 27, or Keep 30. It explains the cap counts by weight, so it may be off by one.</li></ul></li>
+</ol>
+<h3 style="margin:8px 0 12px">When the fit check fails</h3>
+<ol class="flow">
+<li><h3>F1 · Your cap isn't on tight <span class="k err">problem</span></h3><p>Turn it clockwise until it clicks, then try again. Get help is also offered.</p></li>
+<li><h3>F2 · This bottle doesn't fit <span class="k err">problem</span></h3><p>Use the adapter ring from the box, or move the pills into the SmartCap bottle. "I've added the ring" or "Use a different bottle".</p></li>
+<li><h3>F3 · Your bottle looks empty <span class="k err">problem</span></h3><p>The cap weighed nothing. Add the pills, then put the cap back on.</p></li>
+<li><h3>F4 · Lost connection to your cap <span class="k err">problem</span></h3><p>The cap dropped off Bluetooth mid-check. Keep the phone close and reconnect.</p></li>
+</ol>
+</div></section>
+
+<section id="tutorial" class="band"><div class="wrap">
+<h2>One practice opening teaches that the cap does the logging</h2>
+<p class="ctx">The point of the tutorial is one idea: you never have to tap anything to record a dose. Every step can be skipped.</p>
+<ul class="meta"><li>Starts: after S3</li><li>Ends: Home</li><li>Figma: Your cap, Cap tutorial</li></ul>
+<ol class="flow">
+<li><h3>Step 1 · Here's how your cap opens</h3><p>Push down and turn. The light shows when it's ready. Try it.</p></li>
+<li><h3>Step 2 · Open your cap once</h3><p>Waits for a real opening. This one won't count as a dose.</p></li>
+<li class="end"><h3>Step 3 · Your cap works</h3><p>"Each time you open it and take a pill, we log it for you." Go to Home ends setup. The bottle's spot is saved from the routine's room.</p></li>
+</ol>
+</div></section>
+
+<section id="home" class="band"><div class="wrap">
+<h2>Home shows one state line and four tiles, and each tile leads to a flow</h2>
+<p class="ctx">Read top to bottom: a grey date, then one line saying where today's dose stands, which turns purple only when it's your move. Next comes the pill count beside a supply bar, the cap's battery, the week strip and four tiles. The Journal and Settings tabs sit beside Today in the icon tab bar.</p>
+<ul class="meta"><li>Starts: after setup, or on every launch</li><li>Figma: Today tab, Today states, Home overlays, Dose details</li></ul>
+<ol class="flow">
+<li><h3>Status line</h3><p>One line from the dose's phase (see A dose day):</p>
+<ul class="st"><li><b>Next at 8:10:</b> before the window, or once it has passed.</li>
+<li><b>Time to take your pill</b> (purple): the window is open and it's not taken yet.</li>
+<li><b>Taken at 8:19 AM:</b> done for today. Tapping the bottle opens the confirmation.</li>
+<li><b>Missed today:</b> the window closed without a dose.</li></ul></li>
+<li><h3>Week strip → Mood calendar</h3><p>Seven day circles in the same colours as the calendar (see Journal). Tapping opens the month.</p></li>
+<li><h3>The four tiles</h3>
+<ul class="st"><li><b>Supply:</b> days left or the refill's stage. Its round button does the one thing that matters now (set up, order, or "I picked it up"). The menu has Recount pills and Refill settings.</li>
+<li><b>Check-in:</b> today's mood once logged, otherwise "Not yet today". Opens the check-in.</li>
+<li><b>Nudge:</b> the bottle's tone and volume. The round button plays the sound on the bottle; the tile opens Sound settings. It goes quiet when the cap isn't connected.</li>
+<li><b>Location:</b> where the bottle is ("On the kitchen table"). Opens Find my bottle.</li></ul></li>
+<li><h3>Things that appear over Home <span class="k sheet">sheet</span></h3>
+<ul class="st"><li><b>Refill banner:</b> "Never run out. We'll remind you when to order." Shown until refills are set up or the banner is closed.</li>
+<li><b>Supply peek:</b> a quick look at pills left and roughly how long they'll last, with Set up auto-refill.</li>
+<li><b>Anchor time:</b> "When do you usually have coffee?" Sets the anchor time and shows when the reminder will come.</li>
+<li><b>Routine editor:</b> the routine list again, with a line saying where and when the dose will be taken.</li></ul></li>
+<li class="end"><h3>Today's dose (confirmation)</h3><p>Opened by tapping the bottle after a dose. Shows "Taken 9:45 PM • 29 left", with Log how you feel, That wasn't a dose, and Back home.</p>
+<ul class="st"><li><b>Dose pending / Missed dose help:</b> older "Not taken yet" screens (window 8:00–11:00, I took it, Ring bottle, advice for a missed dose). The code has retired them for now, so a missed dose opens nothing.</li></ul></li>
+</ol>
+<h3 style="margin:8px 0 12px">The eight Home states used for testing</h3>
+<ul class="st" style="margin-top:0">
+<li><b>New, before the first window:</b> setup just finished, full bottle (30 left), no history. "Next at 8:10".</li>
+<li><b>New, window open:</b> same person, first reminder fired. "Time to take your pill".</li>
+<li><b>New, scan skipped:</b> no bottle spot was chosen, so the Location tile has nothing exact to show.</li>
+<li><b>Used, upcoming:</b> 18 days of history, morning before the window.</li>
+<li><b>Used, ringing and close:</b> the cap is ringing and the phone is near the bottle.</li>
+<li><b>Used, taken with mood:</b> dose taken this morning; the check-in is next.</li>
+<li><b>Used, missed yesterday:</b> yesterday's circle shows a miss, which triggers the first missed-dose sheet.</li>
+<li><b>Used, refill low:</b> 6 pills left, so the Supply tile says "Order soon".</li></ul>
+</div></section>
+
+<section id="dose" class="band"><div class="wrap">
+<h2>Each day the reminders get louder in steps, and stop the moment the pill comes out</h2>
+<p class="ctx">The person never logs a dose. The cap senses it opening and the count dropping. Home, the lock-screen Live Activity, the notifications and the cap all follow one shared dose state. The reminder sequence (the code calls it the ladder) is timed from the anchor, which is the routine step just before the pill.</p>
+<ul class="meta"><li>Starts: every day, when the window opens</li><li>Ends: taken or missed</li><li>Figma: Today states</li></ul>
+<h3 style="margin:0 0 4px">One morning, with coffee at 8:00</h3>
+<p class="ctx" style="margin:0">The dose is expected 10 minutes after the anchor (or 15 before it, if the pill comes first). Each later step is skipped if the pill is already out.</p>
+<dl class="time">
+<dt>7:30</dt><dd><b>Window opens</b>, 40 minutes before the expected time. A dose this early still counts, as does one up to 2 hours before the window.</dd>
+<dt>8:10</dt><dd><b>Cap light.</b> The dose is expected now. Home turns purple: "Time to take your pill".</dd>
+<dt>8:20</dt><dd><b>Notification</b> and the Live Activity on the lock screen. If the phone is away from home, the cap stays silent and the notification changes to an "away" one.</dd>
+<dt>8:45</dt><dd><b>Cap sound.</b> The bottle rings, unless it's quiet hours or the window is about to close.</dd>
+<dt>9:45</dt><dd><b>Last call</b>, 15 minutes before the window closes.</dd>
+<dt>10:00</dt><dd><b>Window closes.</b> No dose means the day is marked missed. The length (short, normal, long) is a setting.</dd>
+</dl>
+<h3 style="margin:28px 0 12px">The dose's phases, in the order they usually happen</h3>
+<ol class="flow">
+<li><h3>Upcoming</h3><p>Before the window. Home: "Next at 8:10".</p></li>
+<li><h3>About to take</h3><p>The cap light is on and the notification has gone out. Home: "Time to take your pill".</p>
+<ul class="st"><li><b>Ringing:</b> the cap sound step fired, or someone tapped Ring.</li>
+<li><b>Paused:</b> the ringing was paused.</li>
+<li><b>Away:</b> the phone was out of range at reminder time. If they get home before the window closes, the sequence restarts at the notification step and rings 10 minutes later.</li></ul></li>
+<li><h3>Cap open</h3><p>The cap sensed it opening. If it's left open, a notification says so.</p></li>
+<li><h3>Pill out</h3><p>The count dropped by one. Home's count goes down (18 to 17).</p></li>
+<li class="end"><h3>Taken</h3><p>The cap closed. The dose is recorded as on time, late or early against its window. Pending reminders are cancelled. At a week's and 3 days' supply left, a refill notification goes out.</p>
+<p class="br">Window closes without a dose → <b>Missed</b>. Home says "Missed today". The next day starts the missed-dose sheets.</p></li>
+</ol>
+</div></section>
+
+<section id="find" class="band"><div class="wrap">
+<h2>Find my bottle turns into a glowing compass as you walk closer</h2>
+<p class="ctx">It opens from the Location tile. First it shows the bottle's last known room and surface ("Home • Kitchen table, updated just now"). Search starts the finder, which moves through four stages based on distance.</p>
+<ul class="meta"><li>Starts: Location tile</li><li>Figma: Today tab, Compass</li></ul>
+<ol class="flow">
+<li><h3>Searching</h3><p>A ring of dots spins while the phone looks for the bottle. "Move around."</p></li>
+<li><h3>Out of range</h3><p>The dots stop. Instead of "Updated just now" it shows when the bottle was last seen.</p></li>
+<li><h3>Finding</h3><p>A glass arrow points the way and a glow grows as you get within 20 feet. The words say which way:</p>
+<ul class="st"><li><b>Bearing right / left:</b> "Walk to it, to your right".</li>
+<li><b>Straight ahead:</b> within 20 degrees of straight on.</li>
+<li><b>Behind you:</b> more than 150 degrees off.</li>
+<li><b>Ring active:</b> the bottle is ringing as well, to find it by sound.</li></ul></li>
+<li class="end"><h3>Right here</h3><p>Within 2 feet the arrow fades out and only the glow is left: "Your bottle, within reach".</p></li>
+</ol>
+</div></section>
+
+<section id="supply" class="band"><div class="wrap">
+<h2>The supply moves through nine stages, and the most urgent one always wins</h2>
+<p class="ctx">The Supply tile and the Supply screen show one stage at a time, chosen in the order below. Three of them turn the tile purple because they need you now. The refill sheets slide up over Home as an order moves along.</p>
+<ul class="meta"><li>Starts: Supply tile, refill banner, refill notifications</li><li>Figma: Supply status, Refill sheets, Today tab</li></ul>
+<div class="bars" aria-label="Supply stages from most to least urgent">
+<div class="bar"><span>Out of pills</span><i class="hot" style="width:100%"></i></div>
+<div class="bar"><span>Pick up by</span><i class="hot" style="width:89%"></i></div>
+<div class="bar"><span>Delayed</span><i style="width:78%"></i></div>
+<div class="bar"><span>Should be ready</span><i style="width:67%"></i></div>
+<div class="bar"><span>Ordered</span><i style="width:56%"></i></div>
+<div class="bar"><span>Order today</span><i class="hot" style="width:45%"></i></div>
+<div class="bar"><span>Order soon</span><i style="width:34%"></i></div>
+<div class="bar"><span>Not set up</span><i class="calm" style="width:23%"></i></div>
+<div class="bar"><span>Good</span><i class="calm" style="width:12%"></i></div>
+</div>
+<p class="note">Most urgent first. Deep purple = the tile turns purple (it needs you).</p>
+<h3 style="margin:24px 0 12px">What each stage says and offers</h3>
+<ol class="flow">
+<li><h3>Good</h3><p>"You have plenty for now." Shows the next refill date, refills left and the pharmacy with Call and Directions.</p></li>
+<li><h3>Not set up</h3><p>Pills left but no refill plan. Set up refills ("We'll remind you when to order").</p></li>
+<li><h3>Order soon <span class="k">7 days left</span></h3><p>"Refills usually take 1–2 days." Order refill.</p></li>
+<li><h3>Order today <span class="k">3 days left</span></h3><p>"Order today so you don't run out." The tile turns purple.</p>
+<p class="br">Order refill → <b>Order a refill</b> (review the Rx number, quantity, pay at the pharmacy, text me when it's ready) → <b>Order confirmed</b> sheet, or the <b>Walgreens error</b> sheet ("A quick call usually sorts it out", Call / Try again). A pharmacy that doesn't connect turns the button into "Call your pharmacy".</p></li>
+<li><h3>Ordered</h3><p>"Ready around Sunday." The round button becomes "I picked it up".</p></li>
+<li><h3>Should be ready</h3><p>"Should be ready. Check your texts."</p></li>
+<li><h3>Delayed</h3><p>"It usually sorts itself out in a day or two."</p></li>
+<li><h3>Pick up by</h3><p>"Pick up by Sunday, or it goes back on the shelf." The tile turns purple.</p></li>
+<li class="end"><h3>Out of pills</h3><p>"You're out. Call Walgreens or your doctor today." Home shows the urgent refill state.</p></li>
+</ol>
+<h3 style="margin:8px 0 12px">The refill sheets, in order <span class="k sheet">sheet</span></h3>
+<ol class="flow">
+<li><h3>Set up refills</h3><p>The same "How do you get refills?" question as setup, opened from the banner or tile.</p>
+<p class="br">Auto refill → <b>Auto refill explainer</b>: how it works, and good to know (refills run out and your doctor renews them; not every medication qualifies).</p></li>
+<li><h3>Did you pick it up?</h3><p>From "I picked it up" while an order is out: Picked it up, Not yet, or It's delayed.</p>
+<p class="br">It's delayed → <b>It's delayed</b>: usually stock or insurance, sorts itself out in a day or two. Call your pharmacy, or OK, check tomorrow.</p></li>
+<li><h3>Got my refill</h3><p>Asks how many pills are in the new bottle (last time: 30, it's on the label) and how many refills are left.</p></li>
+<li class="end"><h3>Last refill</h3><p>When no refills remain: "Ask your doctor to renew it now. It can take a few days." Remind me later, or I've asked.</p></li>
+</ol>
+</div></section>
+
+<section id="missed" class="band"><div class="wrap">
+<h2>Missed doses are handled calmly, and a contact hears only after a second miss with no answer</h2>
+<p class="ctx">These are bottom sheets over a dimmed Home, shown the morning after a miss. The tone is support, never blame. Each sheet shows once per stretch of misses. A notification only says what's coming, never the medication or the mood.</p>
+<ul class="meta"><li>Starts: the day after a missed dose</li><li>Figma: Missed doses, Trusted contact</li></ul>
+<ol class="flow">
+<li><h3>Level 1 · You missed yesterday's dose <span class="k sheet">sheet</span></h3><p>"That's OK. Take today's at your usual time. Don't double up." OK, or I did take it (which fixes yesterday's record).</p></li>
+<li><h3>Level 2, no contact yet · Would it help to have someone check in? <span class="k sheet">sheet</span></h3><p>Two missed in a row. "If it happens again, we can text someone you trust to check in." Choose someone, Not now, or Don't ask again.</p>
+<p class="br">Choose someone → How check-ins work → pick the person → invite (as in setup).</p>
+<ul class="st"><li><b>Hasn't said yes:</b> after 3 days with no answer to the invite: "Invites get missed." Remind Alex, or Choose someone else.</li></ul></li>
+<li><h3>Level 2, contact set up · We'll check in with Alex at 12:30 <span class="k sheet">sheet</span></h3><p>"Two missed in a row. Tell us you're OK and we won't send anything." The deadline is 3 hours after the alert; an alert after 8 pm moves it to 10 am. The bottle rings too.</p>
+<p class="br">I took it, or I'm OK, don't tell Alex → nothing is sent.</p></li>
+<li class="end"><h3>Level 3 · We let Alex know <span class="k sheet">sheet</span></h3><p>No answer by the deadline. "We asked Alex to check in. Nothing else was shared." Message Alex, or Done.</p></li>
+</ol>
+<p class="note">In Settings, once a contact exists, a card shows them with an on/off switch (off keeps the person but sends nothing), plus Choose someone else and Remove.</p>
+</div></section>
+
+<section id="checkin" class="band"><div class="wrap">
+<h2>A check-in is one screen: mood, symptoms that are still around, and a note</h2>
+<p class="ctx">The check-in is about how you feel, not the pill, so it works whether or not the dose was taken. It opens from the Check-in tile, from "Log how you feel" after a dose, or from the Journal. Symptoms are followed from the day they're ticked until the person says they're gone.</p>
+<ul class="meta"><li>Starts: Check-in tile, dose confirmation, Journal</li><li>Ends: Mood logged</li><li>Figma: Today tab, Check-in, Additional states</li></ul>
+<ol class="flow">
+<li><h3>How are you feeling today?</h3><p>Today's date, then the parts in order:</p>
+<ul class="st"><li><b>Mood 1–5:</b> five face tiles (Very low, Low, Okay, Good, Great), each in its own colour. Faded until picked, then solid.</li>
+<li><b>Mood required:</b> Save needs a mood picked first.</li>
+<li><b>Symptoms:</b> "Still noticing these? Slide to None if not." One slider (None, Mild, Moderate, Strong) per ongoing symptom, with how many days it's been going ("Headache, day 5").</li>
+<li><b>Anything new?</b> Chips for new symptoms (dizzy, feeling restless, sexual side effects, other).</li>
+<li><b>Notes:</b> an optional note, which expands when tapped.</li></ul></li>
+<li><h3>Still noticing these? <span class="k sheet">pop-up</span></h3><p>Appears after a symptom has been left at None for a few check-ins in a row. Each one gets Still there or Gone. Gone stops tracking it.</p></li>
+<li class="end"><h3>Mood logged</h3><p>Every check-in ends here, low mood included. If today's dose isn't recorded yet, it adds "Your morning dose isn't logged yet" with Go to dose.</p></li>
+</ol>
+</div></section>
+
+<section id="journal" class="band"><div class="wrap">
+<h2>The Journal turns check-ins and doses into a week you can read at a glance</h2>
+<p class="ctx">Colour has one meaning everywhere. Purple means a dose only. Each mood has its own colour: faded means a mood without a dose, solid means both a mood and a dose. The same circles appear on Home's week strip and in the month calendar.</p>
+<ul class="meta"><li>Starts: Journal tab, or the Home week strip</li><li>Figma: Journal tab, Journal states, Additional states, Medication history</li></ul>
+<ol class="flow">
+<li><h3>This week</h3><p>A "How are you feeling today?" prompt (or Add check-in), a one-word summary of the week, the week number and dates, and a mood bar for each day.</p>
+<ul class="st"><li><b>Two full weeks:</b> every day has a check-in, a symptom or two, a note and a morning dose. The summary reads "Steady".</li>
+<li><b>Mixed week:</b> some good days and some low ones.</li>
+<li><b>Empty week:</b> few or no check-ins yet, so the summary reads "Still filling in".</li>
+<li><b>Flat for five days:</b> the same mood five days running.</li>
+<li><b>Symptom streak:</b> nausea easing to None while a headache carries on. This is the case that triggers "Still noticing?"</li></ul></li>
+<li><h3>Daily logs</h3><p>Under the bars, one card per day: the mood, its symptoms, the note and the dose time.</p></li>
+<li class="end"><h3>Mood calendar</h3><p>From the week strip: a month of day circles in the colours above.</p>
+<ul class="st"><li><b>Calendar expanded:</b> tapping a day opens its daily log under the month.</li>
+<li><b>Calendar collapsed:</b> back to the month on its own.</li>
+<li><b>History / Day detail:</b> a day's record. Days with nothing read "Nothing recorded".</li></ul></li>
+</ol>
+</div></section>
+
+<section id="learn" class="band"><div class="wrap">
+<h2>Learning screens explain why it can take weeks to feel different</h2>
+<p class="ctx">SSRIs take weeks to work, and side effects can come before the benefits. These screens set that expectation based on how long the person has been taking it. The wording still needs a clinician to review it.</p>
+<ul class="meta"><li>Figma: Education, Support and education</li></ul>
+<ol class="flow">
+<li><h3>Where you are</h3><p>Three stages along a line, worked out from the start date:</p>
+<ul class="st"><li><b>Starting:</b> side effects are common, and change is slow.</li>
+<li><b>Adjusting:</b> many people start to notice small changes.</li>
+<li><b>Steady:</b> keep going, and check in with your prescriber about how it's working.</li>
+<li><b>Phase start date:</b> edit when you started taking it. A dose change starts the stages again.</li></ul></li>
+<li><h3>This week</h3><p>A short reading for each week from week 0 to 7: what's normal now ("It's normal to feel nothing" in week 1) and when to talk to your prescriber.</p></li>
+<li class="end"><h3>Feeling nothing yet?</h3><p>Reassurance for the early weeks, with doses taken so far, the last 3 weeks of check-ins, and what you can do (keep taking it, write down side effects, talk to your prescriber).</p></li>
+</ol>
+<p class="note">Two older planned screens are captured in the same Figma section. <b>Reminder</b> covers the anchor time, window length and which reminder steps are on. <b>Support</b> covers the trusted contact, prescriber and check-in reminders. Both are now handled by the Home sheets and Settings.</p>
+</div></section>
+
+<section id="settings" class="band"><div class="wrap">
+<h2>Settings holds the person, the medication, refills, the bottle and the history export</h2>
+<p class="ctx">A profile header, then grouped rows. The trusted-contact card only appears once someone has been set up.</p>
+<ul class="meta"><li>Starts: Settings tab, Nudge tile, Supply tile menu</li><li>Figma: Settings tab, Secondary screens, Additional states</li></ul>
+<ol class="flow">
+<li><h3>Settings home</h3><p>The person's name, then Personalization, Medication, Refills, Device settings (Sound, Light), the trusted contact and Medication history.</p></li>
+<li><h3>Personalization</h3><p>Not designed yet. A placeholder page.</p></li>
+<li><h3>Your medication</h3><p>Name, dose, pills left and when to warn about refills. Also reached from Recount pills on the Supply tile.</p></li>
+<li><h3>Refills</h3><p>How you refill, your pharmacy, and refill reminders (at a week and 3 days left). Reminders never show the medication or pharmacy on the lock screen.</p></li>
+<li><h3>Sound</h3><p>Alarm on or off, the ringtone (Chime, Soft bell, Rising), maximum volume, and Test sound.</p></li>
+<li><h3>Light</h3><p>The cap light's colour and pattern.</p></li>
+<li><h3>Trusted contact</h3><p>Their card with an on/off switch, Choose someone else, and Remove.</p></li>
+<li class="end"><h3>Medication history → Export PDF</h3><p>Four steps in order:</p>
+<ul class="st"><li><b>Choose what to export:</b> medication history is always included; mood, symptoms and notes are optional.</li>
+<li><b>History date range:</b> this week through all time, or Custom.</li>
+<li><b>Custom dates:</b> a from and to date.</li>
+<li><b>Export complete:</b> the PDF is ready and only goes where you choose. Back to Home.</li></ul></li>
+</ol>
+</div></section>
+
+<section id="older" class="band"><div class="wrap">
+<h2>Older screens are kept for reference, not for the current journey</h2>
+<p class="ctx">The first version of onboarding is still in the code and can only be reached from the debug menu. Figma keeps it in the "Earlier setup" section.</p>
+<ol class="flow">
+<li><h3>B1–B4 · Connect your cap <span class="k old">older</span></h3><p>Connect, Connecting, Connected and Can't find cap. Replaced by P1–P7 and E1–E4.</p>
+<ul class="st"><li><b>No cap yet / Pairing help:</b> continue without a cap and pair later from Home.</li></ul></li>
+<li><h3>C · Which medication is in this bottle? <span class="k old">older</span></h3><p>A plain list of SSRIs. Replaced by the scan and search.</p></li>
+<li><h3>D · When do you usually take it? <span class="k old">older</span></h3><p>Morning, Midday, Evening or Not sure. Replaced by the routine anchor.</p></li>
+<li class="end"><h3>E · What does your morning look like? <span class="k old">older</span></h3><p>3 to 5 activities, each matched to a room. Replaced by Add your routine.</p></li>
+</ol>
+</div></section>
+</main>
+
+<footer class="band"><div class="wrap">
+<p>Built from the SmartCap source (routes, state enums, copy files) and the text of the 154 Figma screens, December 18, 2026. Times in "A dose day" use the sample person (coffee at 8:00, normal window). Alex, Jacob and Walgreens are the prototype's sample data.</p>
+</div></footer>
+</body>
+</html>

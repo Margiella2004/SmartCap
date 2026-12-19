@@ -470,52 +470,6 @@ struct PharmacyResultsScreen: View {
     }
 }
 
-struct PharmacyRow: View {
-    let pharmacy: Pharmacy
-    var isChosen = false
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.play(.select)
-            action()
-        } label: {
-            HStack(spacing: BrandSpace.small) {
-                VStack(alignment: .leading, spacing: 3) {
-                    HStack(spacing: BrandSpace.tight) {
-                        Text(pharmacy.name).achooTypography(BrandType.fieldValue).foregroundStyle(DS.Colour.ink)
-                        if pharmacy.connects { SmallTag(title: "Connects", symbol: "link") }
-                        if isChosen { SmallTag(title: "Yours", symbol: "checkmark") }
-                    }
-                    Text(pharmacy.street).achooTypography(BrandType.metadata).foregroundStyle(DS.Colour.ink)
-                    OpenText(text: pharmacy.openText)
-                }
-                Spacer(minLength: BrandSpace.tight)
-                Text(pharmacy.distanceText).achooTypography(BrandType.metadata).foregroundStyle(DS.Colour.inkSecondary)
-                HL.chevronRight.view(size: 16).foregroundStyle(DS.Colour.ink)
-            }
-            .multilineTextAlignment(.leading)
-            .padding(.horizontal, Metrics.margin)
-            .padding(.vertical, BrandSpace.medium)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SettingsRowStyle())
-        .accessibilityIdentifier("pharmacy.row.\(pharmacy.id)")
-    }
-}
-
-/// "Open until 10 PM" with "Open" in purple, as GoodRx colours it.
-struct OpenText: View {
-    let text: String
-
-    var body: some View {
-        let rest = text.hasPrefix("Open") ? String(text.dropFirst(4)) : text
-        (Text(text.hasPrefix("Open") ? "Open" : "").foregroundStyle(BrandColor.accentDeep)
-            + Text(rest).foregroundStyle(DS.Colour.inkSecondary))
-            .achooTypography(BrandType.metadata)
-    }
-}
-
 /// The map with your location dot and a pin per pharmacy.
 struct PharmacyMap: View {
     let pharmacies: [Pharmacy]

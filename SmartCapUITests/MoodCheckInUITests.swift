@@ -33,7 +33,7 @@ final class MoodCheckInUITests: XCTestCase {
 
         // Save with no mood: the mood card shakes and nothing is saved.
         save.tap()
-        XCTAssertFalse(app.staticTexts["Saved."].waitForExistence(timeout: 2))
+        XCTAssertFalse(app.staticTexts["Mood logged"].waitForExistence(timeout: 2))
         XCTAssertTrue(app.staticTexts["Mood"].exists)
         capture("02-mood-required")
 
@@ -55,11 +55,11 @@ final class MoodCheckInUITests: XCTestCase {
         XCTAssertEqual(nausea.value as? String, "Not noticed")
         capture("03-one-screen")
 
-        // Saving an okay day ends on "Saved." and goes back to Home.
+        // Saving an okay day ends on "Mood logged" and goes back to Home.
         save.tap()
-        XCTAssertTrue(app.staticTexts["Saved."].waitForExistence(timeout: 5))
+        XCTAssertTrue(app.staticTexts["Mood logged"].waitForExistence(timeout: 5))
         capture("04-saved")
-        app.buttons["support.done"].tap()
+        app.buttons["support.close"].tap()
         XCTAssertTrue(app.buttons["home.checkin"].waitForExistence(timeout: 8))
     }
 

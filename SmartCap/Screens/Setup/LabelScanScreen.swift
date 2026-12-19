@@ -208,31 +208,6 @@ enum LabelPhotoReader {
     }
 }
 
-/// #5. What the scan found, as a sheet: "This is it" / "Scan again". When
-/// nothing was found: "Type it in" / "Try again". Like Target's scan result
-/// and Apple Health's "No Results".
-/// Klarna's small grey rows: a line icon, the option, a chevron.
-struct ScanOptionRow: View {
-    let symbol: String
-    let title: String
-
-    var body: some View {
-        HStack(spacing: BrandSpace.small) {
-            Image(systemName: symbol)
-                .font(.system(size: 15))
-                .frame(width: 24)
-                .accessibilityHidden(true)
-            Text(title).achooTypography(BrandType.metadata)
-            Spacer(minLength: BrandSpace.tight)
-            HL.chevronRight.view(size: 14)
-        }
-        .foregroundStyle(DS.Colour.ink)
-        .padding(.horizontal, BrandSpace.medium)
-        .frame(minHeight: 52)
-        .contentShape(Rectangle())
-    }
-}
-
 struct ScanResultSheet: View {
     let result: LabelScanScreen.ScanResult
     let onUse: (LabelMatch) -> Void

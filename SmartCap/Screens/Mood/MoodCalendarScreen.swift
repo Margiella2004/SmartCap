@@ -28,7 +28,7 @@ struct MoodCalendarScreen: View {
     private static var calendar: Calendar { .moodWeeks }
 
     private var calendar: Calendar { Self.calendar }
-    private var today: Date { calendar.startOfDay(for: Date()) }
+    private var today: Date { calendar.startOfDay(for: model.ladderNow()) }
     private var column: CGFloat { max(width - Self.inset * 2, 0) / 7 }
 
     private func monthStart(_ date: Date) -> Date {
@@ -275,7 +275,7 @@ struct DayLogContent: View {
 
     private var calendar: Calendar { .moodWeeks }
 
-    private var today: Date { calendar.startOfDay(for: Date()) }
+    private var today: Date { calendar.startOfDay(for: model.ladderNow()) }
 
     private var firstDay: Date {
         let dates = model.dose.state.history.map(\.date) + model.moodEntries.map(\.date)

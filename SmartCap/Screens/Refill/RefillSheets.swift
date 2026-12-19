@@ -177,39 +177,6 @@ struct CenteredSheet<Buttons: View>: View {
     }
 }
 
-/// Dott's answer rows: a line icon, the answer, a chevron and a hairline.
-struct ListRow: View {
-    let title: String
-    let symbol: String
-    var identifier: String?
-    let action: () -> Void
-
-    var body: some View {
-        Button {
-            Haptics.play(.select)
-            action()
-        } label: {
-            VStack(spacing: 0) {
-                HStack(spacing: BrandSpace.small) {
-                    Image(systemName: symbol)
-                        .font(.system(size: 16))
-                        .frame(width: 24)
-                        .accessibilityHidden(true)
-                    Text(title).achooTypography(BrandType.body)
-                    Spacer()
-                    HL.chevronRight.view(size: 16)
-                }
-                .frame(minHeight: 56)
-                Rectangle().fill(DS.Colour.line).frame(height: 1)
-            }
-            .foregroundStyle(DS.Colour.ink)
-            .contentShape(Rectangle())
-        }
-        .buttonStyle(SettingsRowStyle())
-        .accessibilityIdentifier(identifier ?? "row.\(title)")
-    }
-}
-
 /// #16. eBay's quantity sheet: a big number between − and +, the last
 /// count as the hint, then Done. The first time, GetYourGuide's stepper row
 /// for refills left sits under it.
